@@ -56,10 +56,12 @@ export const EDIT_EXTRA_SENTENCES = 1;
  * between line breaks and terminators, wherever the next sentence starts (no space after the
  * period, a lowercase letter, a new line). A period between two digits is a decimal, not an end.
  * Both the quote and the replacement are counted the same way, so an abbreviation or a domain the
- * quote already has costs nothing.
+ * quote already has costs nothing. A [COMPLETAR: ...] placeholder is one slot the writer fills, so
+ * the periods of its label ("e.g.", "p. ej.") are no sentence ends.
  */
-const sentenceCount = (s: string): number => {
-  if (s.trim() === '') return 0;
+const sentenceCount = (raw: string): number => {
+  if (raw.trim() === '') return 0;
+  const s = raw.replace(ANY_COMPLETAR, 'COMPLETAR');
   const rough = s
     .replace(/(\d)[.,](?=\d)/gu, '$1')
     .split(/\n|[.!?…]+/u)
