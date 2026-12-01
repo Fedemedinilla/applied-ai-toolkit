@@ -11,7 +11,7 @@
       "words": { "min": 70, "max": 170 },
       "paragraphs": { "max": 4, "maxSentences": 3 },
       "opening": "La primera oración dice por qué le escribís a esta persona, con algo que ella o su negocio dijo o hace.",
-      "closing": "Termina en un próximo paso fácil de aceptar, sin fecha fija salvo que el lector la haya propuesto."
+      "closing": "Termina en un próximo paso fácil de aceptar, sin fecha fija; si el texto ya propone una, se conserva tal cual."
     },
     "canonical": "Te escribo porque vi que están renovando el sitio, y es justo el tipo de trabajo que más disfruto. Lo primero que hago en estos casos es medir qué tarda en cargar y por qué, antes de tocar nada. Si te sirve, te cuento cómo lo encararía con el de ustedes.",
     "fictional": true

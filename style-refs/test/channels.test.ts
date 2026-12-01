@@ -48,6 +48,15 @@ describe('the channel guides on disk', () => {
     for (const c of channels.filter((x) => x.lang === 'es')) expect(c.variety, c.id).toBe('rioplatense');
   });
 
+  it('keep the date the text already proposes: a closing that asks for no fixed date says so', () => {
+    // The live eval of 1/12/2026: "unless the reader proposed one" made the model turn the writer's
+    // own "¿Te parece si lo charlamos el jueves?" into "el jueves o cuando te quede cómodo".
+    const keeps = { es: /si el texto ya propone una[^.]*se conserva/u, en: /if the text already proposes one[^.]*keep it/u } as const;
+    for (const c of channels.filter((x) => /fecha|date/u.test(x.shape.closing))) {
+      expect(c.shape.closing, c.id).toMatch(keeps[c.lang]);
+    }
+  });
+
   it('keep a WhatsApp message shorter than an email', () => {
     for (const lang of LANGS) {
       const chat = channels.find((c) => c.lang === lang && c.genre === 'whatsapp');
