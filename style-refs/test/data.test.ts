@@ -54,6 +54,24 @@ describe('the data on disk', () => {
   });
 });
 
+describe('the example pairs on disk', () => {
+  const pairs = Object.values(folder('examples')).flatMap((v) => v as Array<{ id: string; before: string; after: string }>);
+  const day = /\b(lunes|martes|miércoles|jueves|viernes|sábado|domingo|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/giu;
+  const soft = /cuando te quede cómodo|cuando puedas|whenever|when it suits you/iu;
+
+  it('keep the days the before proposes, with no soft alternative added to them', () => {
+    // The live eval of 1/12/2026: a pair that turned "el jueves o el viernes" into "el jueves, el
+    // viernes o cuando te quede cómodo" taught the model to soften the writer's own date.
+    for (const p of pairs) {
+      const days = (t: string) => [...t.matchAll(day)].map((m) => m[0].toLowerCase()).sort();
+      if (days(p.before).length === 0) continue;
+      expect(days(p.after), p.id).toEqual(days(p.before));
+      const withDay = p.after.split(/(?<=[.!?])\s+/u).filter((s) => days(s).length > 0);
+      for (const s of withDay) expect(s, p.id).not.toMatch(soft);
+    }
+  });
+});
+
 describe('validateRefs', () => {
   it('accepts a source and a principle that cites it', () => {
     expect(validateRefs({ ...empty, sources: [source], principles: { 'principles/en.json': [principle] } })).toEqual([]);

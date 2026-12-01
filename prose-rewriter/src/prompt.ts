@@ -26,7 +26,7 @@
 import type { Conversation } from '../../gateway/src/index.ts';
 import type { Finding } from '../../slop-lint/src/types.ts';
 import { channelFor, principlesFor, type Channel, type Example, type Principle, type Source } from '../../style-refs/src/index.ts';
-import { splitSentences, type Sentence } from './edits.ts';
+import { splitSentences, textParts, type Sentence } from './edits.ts';
 import { wrapData } from './injection.ts';
 import { DiagnoseOutput, DraftOutput, EditOutput, OutlineOutput, PlanOutput, STYLE_MAX_EDITS, styleOutput } from './outputs.ts';
 import { factSheet } from './rubric.ts';
@@ -35,8 +35,8 @@ import type { RewriteTask } from './tasks.ts';
 import { defaultMode, type Mode, type Register, type RewriteInput } from './types.ts';
 import { GENRE_REQUIRES, voiceKeepLines, voiceProfile } from './voice.ts';
 
-/** Bumped whenever the rules, the layout or a stage's task change. */
-export const PROMPT_VERSION = '5';
+/** Bumped whenever the rules, the layout or a stage's task change; 6 when redaccion kept the text's own day (1/12/2026). */
+export const PROMPT_VERSION = '6';
 
 /** style-refs' data as the caller loaded and parsed it. */
 export interface PromptRefs {
@@ -268,7 +268,8 @@ export function diagnosePrompt(c: PromptContext, findings: readonly Finding[], s
 
 /** The outline's and the draft's own versions (cohesion plan, steps 3 and 4). */
 export const OUTLINE_PROMPT_VERSION = 'rewrite-outline@1';
-export const DRAFT_PROMPT_VERSION = 'rewrite-draft@1';
+/** 2 (1/12/2026): the draft writes the subject line again when the text has one. */
+export const DRAFT_PROMPT_VERSION = 'rewrite-draft@2';
 
 /** The diagnosis as data lines: it quotes the text, so it travels inside a <texto> block. */
 function diagnosisBlock(d: DiagnoseOutput, shape: Shape): string {
@@ -314,10 +315,13 @@ function outlineBlock(o: OutlineOutput): string {
 }
 
 /** The draft's task: what to write, then the closing constraint and the check before answering. */
-function draftTask(shape: Shape, guideWords: { min: number; max: number } | null, maxSentences: number | null): string {
+function draftTask(shape: Shape, guideWords: { min: number; max: number } | null, maxSentences: number | null, hasSubject: boolean): string {
   return [
     'TASK: draft',
     'Write the BODY of the message, following the OUTLINE part by part: no greeting and no sign-off or signature, since the writer\'s own are kept around it.',
+    ...(hasSubject
+      ? ['The text has a subject line: write a new one in "subject", without "Asunto:" or "Subject:": a few plain words that say what the message is about, with no fact the OUTLINE does not list.']
+      : []),
     `- Length: ${guideWords === null ? 'about as long as the original body' : `${guideWords.min} to ${guideWords.max} words`}. Paragraphs of ${maxSentences === null ? 'two to four' : `at most ${maxSentences}`} sentences, separated by a blank line.`,
     '- Each sentence leads to the next: join cause and consequence, and tie each result to what the reader needs. Vary the length of the sentences, and prefer a verb to an adjective.',
     '- Match the channel\'s canonical sample in cadence, density and closeness, never in content. Keep the treatment and the variety of the VOICE.',
@@ -331,11 +335,12 @@ function draftTask(shape: Shape, guideWords: { min: number; max: number } | null
 /** The draft (cohesion plan, step 4), on the edit's task. */
 export function draftPrompt(c: PromptContext, diagnosis: DiagnoseOutput, outline: OutlineOutput, shape: Shape, guide: { words: { min: number; max: number }; maxSentences: number } | null): StagePrompt<typeof DraftOutput> {
   const sentences = splitSentences(c.input.text, c.input.lang);
+  const hasSubject = textParts(c.input.text, c.input.lang).some((p) => p.part === 'subject');
   return {
     task: 'rewrite.edit',
     promptVersion: DRAFT_PROMPT_VERSION,
     system: systemBlocks(c),
-    messages: conversation(draftTask(shape, guide?.words ?? null, guide?.maxSentences ?? null), [textBlock(sentences), '', diagnosisBlock(diagnosis, shape), '', outlineBlock(outline)]),
+    messages: conversation(draftTask(shape, guide?.words ?? null, guide?.maxSentences ?? null, hasSubject), [textBlock(sentences), '', diagnosisBlock(diagnosis, shape), '', outlineBlock(outline)]),
     schema: DraftOutput,
   };
 }
@@ -418,8 +423,8 @@ export function stylePrompt(
   };
 }
 
-/** The single call's own version: its task changed on 18/11 (cut stock formulas); 4 when the hard rules changed (keep unbacked claims); 5 with redaccion (21/11); 6 with the channel guide in block 2 (25/11). */
-export const SINGLE_PROMPT_VERSION = '6';
+/** The single call's own version: its task changed on 18/11 (cut stock formulas); 4 when the hard rules changed (keep unbacked claims); 5 with redaccion (21/11); 6 with the channel guide in block 2 (25/11); 7 when redaccion kept the text's own day (1/12). */
+export const SINGLE_PROMPT_VERSION = '7';
 
 /**
  * What redaccion adds to a task (decision of 21/11/2026). The human review of 20/11 found the
@@ -432,7 +437,7 @@ const READER_TASK = [
   '- Early on, say why the writer is writing to this reader, from what the text or the recipient states (their search, their site, their message), and what the writer would like to do for them, as an intention ("me gustaría ayudarlos con eso", "I\'d like to help with that").',
   '- Connect each result the text keeps to what the reader needs, in a short clause ("eso mismo lo podría hacer con su sitio"); keep two or three results, not a list of everything.',
   '- Add the transitions that make it read as one message, in the writer\'s voice and register. A transition carries intention or connection, never a new fact, never a stock formula or a hype word.',
-  '- In a first contact, close with an open, easy next step ("la semana que viene, o cuando te quede cómodo") instead of a fixed day; keep a day the reader already proposed.',
+  '- In a first contact, close with an open, easy next step, and add no day the text does not name. A day the text already proposes stays as written, with no alternative added.',
   '- Where a result would be stronger with a link to see it and none is given, write [COMPLETAR: link to the work].',
   '- Keep it short: a few sentences more than the original at most. On WhatsApp, keep the chat register.',
 ].join('\n');

@@ -10,7 +10,7 @@
       "words": { "min": 60, "max": 160 },
       "paragraphs": { "max": 4, "maxSentences": 3 },
       "opening": "The first sentence says why you are writing to this person, from something they or their company said or do.",
-      "closing": "End on one easy next step, with no fixed date unless the reader proposed one."
+      "closing": "End on one easy next step with no fixed date; if the text already proposes one, keep it as it is."
     },
     "canonical": "I'm writing because your team is hiring for support, and that's the work I like most. The part I enjoy is finding the questions that keep coming back and answering them once, well. If that's useful to you, I'm happy to show you how I'd start.",
     "fictional": true

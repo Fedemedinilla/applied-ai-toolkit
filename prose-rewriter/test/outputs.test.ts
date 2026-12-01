@@ -87,6 +87,16 @@ describe('what an edit may write', () => {
     expect(both('El sitio carga en 1.6 s en panaderia.ar.', 'El sitio de panaderia.ar carga en 1.6 s.')).toEqual([true, true]);
   });
 
+  it('reads a labelled placeholder as one slot, whatever periods its label has', () => {
+    // The live eval of 1/12/2026 (en-whatsapp-heavy): the "e.g." of the label read as two sentence
+    // ends, the edit was refused and the sentence it fixed stayed as written.
+    const before = "I am reaching out because I am passionate about leveraging synergies to deliver world-class IT support in today's fast-paced digital landscape.";
+    expect(both("I'm reaching out because I'd like to work in IT support, and I wanted to ask you [COMPLETAR: what you want to ask Grace, e.g. if her team is hiring].", before)).toEqual([true, true]);
+    expect(both('Te escribo porque [COMPLETAR: qué viste en el sitio, p. ej. el formulario. O el blog. O la tienda]. Me gustaría ayudarlos.', 'Me apasiona potenciar sinergias.')).toEqual([true, true]);
+    // Sentences outside the slot still count.
+    expect(both('Te escribo por [COMPLETAR: el motivo, p. ej. el sitio]. Me gustaría ayudarlos. Tengo cinco años con Astro.', 'Me apasiona potenciar sinergias.')).toEqual([false, false]);
+  });
+
   it('names the field and never the text when it refuses one', () => {
     const result = ok(EditOutput, { edits: [{ ...edit, before: 'Hola.', after: 'Estimado equipo. Escribo para postularme. Tengo cinco años con Astro.' }] });
     expect(result.ok).toBe(false);

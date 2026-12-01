@@ -40,7 +40,7 @@
  * - 'ok' otherwise.
  */
 import { ResponseError } from '../../gateway/src/index.ts';
-import { diffHunks, renderEdits, splitSentences, tidyDeletions, type Sentence } from './edits.ts';
+import { diffHunks, renderEdits, splitSentences, SUBJECT, tidyDeletions, type Sentence } from './edits.ts';
 import { guideOf, readMessage, squash } from './diagnose.ts';
 import type { OutlineOutput } from './outputs.ts';
 import { factInvariant, factReport, type Fact } from './facts.ts';
@@ -265,12 +265,35 @@ function repairDraft(a: Analysis, unit: Sentence, draft: string): { body: string
 }
 
 const DRAFT_ID = 'd1';
+const SUBJECT_ID = 'd2';
+
+/**
+ * The draft's new subject line as an edit of the text after the original's "Asunto:" or "Subject:",
+ * over the subject line as one unit; null when the text has no subject, the draft wrote none, or
+ * what it wrote is no edit an edit stage could make.
+ */
+function subjectEdit(a: Analysis, subject: string | undefined): { readonly unit: Sentence; readonly proposal: Proposal } | null {
+  if (subject === undefined) return null;
+  const lines = a.sentences.filter((s) => s.part === 'subject');
+  const first = lines[0];
+  const last = lines.at(-1);
+  if (first === undefined || last === undefined) return null;
+  const text = a.text.slice(first.start, last.end);
+  const prefix = SUBJECT.exec(text)?.[0];
+  if (prefix === undefined) return null;
+  const before = text.slice(prefix.length).trim();
+  const after = restoreData(subject).normalize('NFC').replace(SUBJECT, '').replace(/\s+/gu, ' ').trim();
+  const edit = { sentenceId: first.id, before, after, reason: 'the subject line written again with the body, to say what the message is about' };
+  if (before === '' || after === '' || after === before || editProblem(edit) !== null) return null;
+  return { unit: { id: first.id, part: 'subject', start: first.start, end: last.end, text }, proposal: { id: SUBJECT_ID, edit, stage: 'edit', round: 1, status: 'live' } };
+}
 
 /**
  * The 'drafted' strategy (cohesion plan, steps 2 to 4): the diagnosis, the outline and a draft of
  * the body, checked as one edit over the whole body by the same placement, S5, S6 and judge as any
  * edit. A result when the draft stands; otherwise the draft as a reverted change, or nothing when a
- * stage could not be read, and rewrite() goes on with 'single'.
+ * stage could not be read, and rewrite() goes on with 'single'. A new subject line, when the text has
+ * one, is a second edit through the same checks: if only it is reverted, the draft still stands.
  */
 async function drafted(a: Analysis, m: ModelStages, usage: Usage): Promise<{ readonly result?: RewriteResult; readonly note?: Change }> {
   const read = await readMessage(a, m);
@@ -290,8 +313,9 @@ async function drafted(a: Analysis, m: ModelStages, usage: Usage): Promise<{ rea
   if (repaired.body === '') return {};
   const reason = `the body written again from the diagnosis and an outline of ${outline.parts.length} parts${repaired.removed === 0 ? '' : `; ${repaired.removed} sentence(s) of the draft taken out for stating a fact neither the text nor the CV states`}`;
   const proposal: Proposal = { id: DRAFT_ID, edit: { sentenceId: unit.id, before: unit.text, after: repaired.body, reason }, stage: 'edit', round: 1, status: 'live' };
-  const units = [unit];
-  const proposals = [proposal];
+  const subject = subjectEdit(a, draft.subject);
+  const units = subject === null ? [unit] : [subject.unit, unit];
+  const proposals = subject === null ? [proposal] : [proposal, subject.proposal];
   place(a, units, proposals, proposals);
   checkFacts(a, units, proposals, proposals);
   relintAndVoice(a, units, proposals, proposals);
@@ -301,7 +325,8 @@ async function drafted(a: Analysis, m: ModelStages, usage: Usage): Promise<{ rea
     const client = gatewayModelClient(m.gateway, { task: 'rewrite.judge', userId: m.userId, jobId: m.jobId, promptVersion: REWRITE_JUDGE_PROMPT_VERSION });
     judged = await judgeStage(a, units, proposals, client);
   }
-  if (proposal.status === 'live' && !judged.fellBack && !judged.unread) return { result: assemble(a, units, proposals, { usage, extraInvented: false, judged, unread: false }) };
+  // A line the second verdict sent back to the original reverts the edit on it; the draft stands if that was the subject's.
+  if (proposal.status === 'live' && !judged.unread) return { result: assemble(a, units, proposals, { usage, extraInvented: false, judged, unread: false }) };
   return {
     note: Change.parse({
       id: DRAFT_ID,

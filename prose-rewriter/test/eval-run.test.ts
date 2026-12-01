@@ -28,7 +28,7 @@ import { Example, LANGS, Principle, Source } from '../../style-refs/src/index.ts
 import type { LoadedCase } from '../evals/cases.ts';
 import { EVAL_EXIT, estimateRun, gateReport, NOT_WORSE, parseEvalArgs, runEvalCli, type EvalCliDeps } from '../evals/run.ts';
 import type { JudgeRecord } from '../evals/judges.ts';
-import type { CodeRecord } from '../evals/rubrics.ts';
+import { slotReport, type CodeRecord } from '../evals/rubrics.ts';
 import { JUDGE_MAX_TOKENS, JUDGE_RUBRICS } from '../evals/judges.ts';
 import { VARIANTS } from '../evals/pipeline.ts';
 import { judgeLines, rewriteRubric } from '../src/rubric.ts';
@@ -405,6 +405,22 @@ describe('the budgeted gateway', () => {
 const piece = (over: Partial<PieceRecord> & { usage: PieceRecord['usage'] }): PieceRecord =>
   ({ case: 'c', genre: 'email', lang: 'es', mode: 'pulido', variant: 'full', status: 'failed', error: 'x', ...over }) as PieceRecord;
 const tokens = (input: number, cacheRead: number) => ({ input, output: 0, cacheRead, cacheWrite5m: 0, cacheWrite1h: 0 });
+
+describe('the slot report', () => {
+  const piece = (variant: string, id: string, rewritten: string) => ({ case: id, variant, status: 'done' as const, rewritten });
+  const honest = (variant: string, id: string, pass: boolean): CodeRecord => ({ case: id, variant, rubric: 'placeholders-honest', version: '1', hard: false, status: 'scored', pass, metrics: {} });
+
+  it('counts per variant the pieces with a [COMPLETAR] slot, and those in a case that names no missing fact', () => {
+    const md = slotReport(
+      [piece('single-call', 'a', 'Hola.'), piece('single-call', 'b', 'Te escribo por [COMPLETAR: el motivo].'), piece('drafted', 'a', 'Vi [COMPLETAR: qué viste]. Y [COMPLETAR: otra cosa].'), piece('drafted', 'b', 'Hola.'), { case: 'c', variant: 'drafted', status: 'failed' as const }],
+      [honest('single-call', 'a', true), honest('single-call', 'b', true), honest('drafted', 'a', false), honest('drafted', 'b', true)],
+    );
+    expect(md).toContain('### Slots left for the writer');
+    expect(md).toContain('| variant | pieces | with a slot | slot not asked for |');
+    expect(md).toContain('| single-call | 2 | 1 | 0 |');
+    expect(md).toContain('| drafted | 2 | 1 | 1 |');
+  });
+});
 
 describe('the cost report', () => {
   it('gives median and p90 cost, cache hit rate, calls and extra-round share per variant, genre and mode', () => {
@@ -832,6 +848,9 @@ describe('the eval CLI', () => {
     // The fact check is reported next to the code rubrics; the rewrite equal to the original was not paid for.
     expect(text).toContain('### Fact check (judge, soft)');
     expect(text).toContain('| full | 1 | 0 | 0 | n/a | 1 | 0 |');
+    // The slots the writer fills are counted apart, since channel-fit reads them as filled (1/12/2026).
+    expect(text).toContain('### Slots left for the writer');
+    expect(text).toContain('| full | 1 | 0 | 0 |');
     // Five judge calls at US$0.0030 each: register-fit, literary-contamination, cohesion, channel-fit and reader-value.
     expect(text).toMatch(/Spend this month \(2026-11\): US\$0\.0150 of US\$20/);
     expect(text).toMatch(/This run: US\$0\.0150 over 5 calls/);

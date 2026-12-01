@@ -303,7 +303,7 @@ describe('the conversation', () => {
       expect(x?.messages.at(-1)?.role).toBe('user');
     }
     expect([p?.task, e?.task, s?.task]).toEqual(['rewrite.plan', 'rewrite.edit', 'rewrite.style']);
-    expect([p?.promptVersion, e?.promptVersion, s?.promptVersion]).toEqual(['rewrite-plan@5', 'rewrite-edit@5', 'rewrite-style@5']);
+    expect([p?.promptVersion, e?.promptVersion, s?.promptVersion]).toEqual(['rewrite-plan@6', 'rewrite-edit@6', 'rewrite-style@5']);
     expect(p?.schema).toBe(PlanOutput);
     expect(e?.schema).toBe(EditOutput);
   });
@@ -331,9 +331,20 @@ describe('redaccion, the reader-oriented mode (decision of 21/11/2026)', () => {
     expect(red).toMatch(/why the writer is writing to this reader/iu);
     expect(red).toMatch(/connect[^\n]*to what the reader needs/iu);
     expect(red).toMatch(/never a new fact/iu);
-    expect(red).toMatch(/fixed day/iu);
+    expect(red).toMatch(/add no day the text does not name/iu);
     const pulido = String(singleCallPrompt({ input: { ...input, mode: 'pulido' }, register: 'neutral', refs: EMPTY_REFS_FOR_MODE }, []).messages[0]?.content);
     expect(pulido).not.toMatch(/why the writer is writing to this reader/iu);
+  });
+
+  it('keeps a day the text already proposes, as written (decision of 1/12/2026)', async () => {
+    // The live eval of 1/12/2026: "¿Te parece si lo charlamos el jueves?" came back as "el jueves o
+    // cuando te quede cómodo" in 8 of 9 pieces. Federico decided the writer's own day stays.
+    const { singleCallPrompt } = await import('../src/prompt.ts');
+    const { RewriteInput } = await import('../src/types.ts');
+    const input = RewriteInput.parse({ text: 'Hola Marta,\n\n¿Te parece si lo charlamos el jueves?\n\nSaludos,\nValeria', genre: 'email', lang: 'es', variety: 'rioplatense', profile: { cvMarkdown: '# CV' } });
+    const red = String(singleCallPrompt({ input, register: 'neutral', refs: EMPTY_REFS_FOR_MODE }, []).messages[0]?.content);
+    expect(red).toMatch(/a day the text already proposes stays as written, with no alternative added/iu);
+    expect(red).not.toMatch(/cuando te quede cómodo/u);
   });
 
   it('lets redaccion reword a paragraph, as reescritura does', async () => {
@@ -386,9 +397,9 @@ describe('the channel guide and the examples in XML', () => {
 
   it('carry new prompt versions, since every stage shows the block', () => {
     const c = ctx({ genre: 'whatsapp' }, 'casual');
-    expect(planPrompt(c, []).promptVersion).toBe('rewrite-plan@5');
-    expect(editPrompt(c, plan).promptVersion).toBe('rewrite-edit@5');
+    expect(planPrompt(c, []).promptVersion).toBe('rewrite-plan@6');
+    expect(editPrompt(c, plan).promptVersion).toBe('rewrite-edit@6');
     expect(stylePrompt(c).promptVersion).toBe('rewrite-style@5');
-    expect(singleCallPrompt(c, []).promptVersion).toBe('rewrite-single@6');
+    expect(singleCallPrompt(c, []).promptVersion).toBe('rewrite-single@7');
   });
 });

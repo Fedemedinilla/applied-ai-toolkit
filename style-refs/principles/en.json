@@ -184,8 +184,8 @@
     "lang": "en",
     "genres": ["cover-letter", "email"],
     "registers": ["formal", "neutral"],
-    "text": "In a first contact, close with a polite, open offer: you are happy to talk or to send more, at a time that suits them. Do not set the day for them or announce that you will call.",
-    "check": "In a first contact the last paragraph names no fixed weekday, date or hour chosen by the writer and no 'I'll call you'; it offers availability or more information and thanks the reader. A day the original already agreed with the reader stays.",
+    "text": "In a first contact, close with a polite, open offer: you are happy to talk or to send more, at a time that suits them. Do not set the day for them when the text names none, and do not announce that you will call. A day the text already proposes stays as written, with no alternative added.",
+    "check": "In a first contact the last paragraph adds no weekday, date or hour the original did not name, and no 'I'll call you'; it offers availability or more information and thanks the reader. A day the text already proposes stays as written, with no alternative added.",
     "sources": ["dol-resume-essentials", "ncs-covering-letter", "cody-success-in-letter-writing"]
   },
   {
