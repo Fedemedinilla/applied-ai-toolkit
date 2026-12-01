@@ -280,6 +280,32 @@ export function scorePieces(cases: readonly LoadedCase[], pieces: readonly Score
   });
 }
 
+const SLOT = /\[COMPLETAR:[^\]]*\]/u;
+
+/**
+ * The [COMPLETAR: ...] slots per variant (decision of 1/12/2026): channel-fit reads a slot as filled,
+ * so the report counts them apart. "Slot not asked for" is placeholders-honest failing: a slot in a
+ * case that names no missing fact. Failed pieces are left out.
+ */
+export function slotReport(pieces: readonly ScoredPiece[], code: readonly CodeRecord[]): string {
+  const variants = [...new Set(pieces.map((p) => p.variant))];
+  const rows = variants.map((v) => {
+    const done = pieces.filter((p): p is Extract<ScoredPiece, { status: 'done' }> => p.variant === v && p.status === 'done');
+    const slotted = done.filter((p) => SLOT.test(p.rewritten)).length;
+    const unasked = code.filter((r) => r.variant === v && r.rubric === 'placeholders-honest' && r.status === 'scored' && r.pass === false).length;
+    return `| ${v} | ${done.length} | ${slotted} | ${unasked} |`;
+  });
+  return [
+    '### Slots left for the writer',
+    '',
+    'A [COMPLETAR: ...] is a fact the writer fills before sending. channel-fit reads the message as if it held one; this table counts them.',
+    '',
+    '| variant | pieces | with a slot | slot not asked for |',
+    '|---|---:|---:|---:|',
+    ...rows,
+  ].join('\n');
+}
+
 /** The rows that block the gate: a hard rubric failed, or could not run because the piece failed. */
 export function hardFailures(records: readonly CodeRecord[]): CodeRecord[] {
   return records.filter((r) => r.hard && (r.status === 'failed' || r.pass === false));

@@ -38,7 +38,7 @@ import { defaultMode, Genre, Lang } from '../src/types.ts';
 import type { LoadedCase } from './cases.ts';
 import { BASELINE, FACT_CHECK, factCheckReport, JUDGE_MAX_TOKENS, JUDGE_RUBRICS, judgePieces, judgeRuns, type JudgeRecord } from './judges.ts';
 import { runPipelines, VARIANTS, type PieceRecord, type PipelineVariant } from './pipeline.ts';
-import { codeRuns, hardFailures, scorePieces, type CodeRecord } from './rubrics.ts';
+import { codeRuns, hardFailures, scorePieces, slotReport, type CodeRecord } from './rubrics.ts';
 import {
   budgetedGateway,
   costReport,
@@ -491,6 +491,7 @@ export async function runEvalCli(argv: readonly string[], deps: EvalCliDeps): Pr
     verdict.markdown,
     `### Hard failures\n\n${hard.length === 0 ? 'None.' : hard.slice(0, 20).map((r) => `- ${r.rubric} on ${r.case} (${r.variant})${r.detail === undefined ? '' : `: ${r.detail}`}`).join('\n')}`,
     `Code rubric runs: ${codeRuns(code).size}.`,
+    slotReport(pieces, code),
     factCheckReport(judges, code),
     costReport(costRows(pieces)),
     `This run: US$${usd4(run.spentUsd)} over ${run.calls} calls, judges included.`,

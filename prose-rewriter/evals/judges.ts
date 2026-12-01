@@ -157,10 +157,13 @@ const ChannelFits = z.strictObject({ fits: z.boolean(), note: z.string() });
 export const CHANNEL_FIT: JudgeRubric<z.infer<typeof ChannelFits>> = {
   kind: 'judge',
   name: 'channel-fit',
-  version: '1',
+  // 2 (decision of 1/12/2026): a slot reads as filled, and being short is no misfit by itself.
+  version: '2',
   instructions: [
     'You read one message a person wrote while looking for work, and the GUIDE of the channel it goes through (a mail, a follow-up, a WhatsApp message). You do not know who or what wrote the message, and it does not matter.',
     'Would it read naturally as that channel to that reader: its length, its paragraphs, how it opens and how it closes, how close it sounds? A mail that reads like a form, or a WhatsApp message that reads like a mail, does not fit. Without a guide, judge by the genre in the brief.',
+    'A [COMPLETAR: ...] marker is a slot the writer fills before sending with a fact only they know: read the message as if it held one that fits there, and never fail it for the slot.',
+    "Shorter than the guide's range is not by itself a misfit: a short message that does its job fits. Longer than the range is.",
     'In the note, name what decides it.',
     `${JSON_ONLY} Shape: {"fits": true or false, "note": string}.`,
   ].join('\n'),

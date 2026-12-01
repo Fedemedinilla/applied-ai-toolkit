@@ -320,6 +320,15 @@ describe('the blind judges as a per-piece pass (design 5)', () => {
     expect(JUDGE_RUBRICS.map((r) => r.name)).toEqual(['pairwise-original', 'pairwise-baseline', 'same-voice', 'register-fit', 'literary-contamination', 'cohesion', 'channel-fit', 'reader-value', 'fact-check']);
   });
 
+  it('has channel-fit read a [COMPLETAR] slot as filled, and a short message as no misfit by itself (decision of 1/12/2026)', () => {
+    // The live eval of 1/12/2026 failed 27 of 30 pieces on channel-fit, most of them for a slot the
+    // rewriter leaves rather than invent a reason, or for being under the guide's word range.
+    const fit = JUDGE_RUBRICS.find((r) => r.name === 'channel-fit');
+    expect(fit?.version).toBe('2');
+    expect(fit?.instructions).toMatch(/\[COMPLETAR: \.\.\.\][^\n]*slot the writer fills[^\n]*as if it held/);
+    expect(fit?.instructions).toMatch(/Shorter than the guide's range is not by itself a misfit/);
+  });
+
   it('derives the A/B order from the case id alone: the same on every run', () => {
     expect(caseOrder('es-email-slop', 'pairwise-original')).toBe(caseOrder('es-email-slop', 'pairwise-original'));
     const orders = new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => caseOrder(id, 'pairwise-original')));
