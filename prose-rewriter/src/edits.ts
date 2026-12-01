@@ -181,7 +181,7 @@ export interface Sentence {
 }
 
 /** A mail's subject line, in either language: "Asunto: ..." or "Subject: ...". */
-const SUBJECT = /^(?:asunto|subject)\s*:/iu;
+export const SUBJECT = /^(?:asunto|subject)\s*:/iu;
 
 /**
  * The subject (a first line that opens with "Asunto:" or "Subject:"), the greeting (the next line,

@@ -78,7 +78,7 @@ describe("rewrite() with strategy 'drafted'", () => {
     const result = await rewrite(i, { gateway: scripted.gateway, refs: REFS, userId: USER, strategy: 'drafted' });
     scripted.assertDone();
     expect(tasksOf(scripted)).toEqual(['rewrite.diagnose', 'rewrite.plan', 'rewrite.edit', 'rewrite.judge']);
-    expect(scripted.calls.slice(0, 3).map((c) => c.request.promptVersion)).toEqual(['rewrite-diagnose@1', 'rewrite-outline@1', 'rewrite-draft@1']);
+    expect(scripted.calls.slice(0, 3).map((c) => c.request.promptVersion)).toEqual(['rewrite-diagnose@1', 'rewrite-outline@1', 'rewrite-draft@2']);
     expect(result.rewritten).toBe(expected);
     expect(result.status).toBe('ok');
     expect(result.changes).toEqual([expect.objectContaining({ id: 'd1', stage: 'edit', status: 'applied', before: BODY, after: DRAFT })]);
@@ -156,6 +156,54 @@ describe("rewrite() with strategy 'drafted'", () => {
     scripted.assertDone();
     expect(result.rewritten).toBe(fixed);
     expect(result.changes.map((c) => c.id)).not.toContain('d1');
+  });
+
+  it('writes the subject line again with the body, as a second checked change', async () => {
+    // The live eval of 1/12/2026 (es-email-heavy): the draft rewrote the body and shipped the
+    // subject as written, «Propuesta de valor para potenciar su presencia digital».
+    const OLD_SUBJECT = 'Propuesta de valor para potenciar su presencia digital';
+    const NEW_SUBJECT = 'Ayuda con WordPress para la agencia';
+    const mail = `Asunto: ${OLD_SUBJECT}\n\n${MAIL}`;
+    const expected = `Asunto: ${NEW_SUBJECT}\n\n${around(DRAFT)}`;
+    const scripted = scriptedGateway({ 'rewrite.diagnose': [diagnosis], 'rewrite.plan': [outline()], 'rewrite.edit': [{ data: { body: DRAFT, subject: NEW_SUBJECT } }], 'rewrite.judge': [verdict(expected)] });
+    const i = input({ text: mail });
+    const result = await rewrite(i, { gateway: scripted.gateway, refs: REFS, userId: USER, strategy: 'drafted' });
+    scripted.assertDone();
+    expect(String(scripted.calls[2]?.request.messages[0]?.content)).toMatch(/The text has a subject line: write a new one in "subject"/);
+    expect(result.rewritten).toBe(expected);
+    expect(result.status).toBe('ok');
+    expect(result.changes.map((c) => [c.id, c.status, c.before])).toEqual([
+      ['d1', 'applied', BODY],
+      ['d2', 'applied', OLD_SUBJECT],
+    ]);
+    sound(i, result);
+  });
+
+  it('keeps the draft when only the new subject is reverted, and the subject as written', async () => {
+    const OLD_SUBJECT = 'Propuesta de valor para potenciar su presencia digital';
+    const mail = `Asunto: ${OLD_SUBJECT}\n\n${MAIL}`;
+    const expected = `Asunto: ${OLD_SUBJECT}\n\n${around(DRAFT)}`;
+    const scripted = scriptedGateway({
+      'rewrite.diagnose': [diagnosis],
+      'rewrite.plan': [outline()],
+      'rewrite.edit': [{ data: { body: DRAFT, subject: 'Ocho años en Mercado Libre, a su disposición' } }],
+      'rewrite.judge': [verdict(expected)],
+    });
+    const i = input({ text: mail });
+    const result = await rewrite(i, { gateway: scripted.gateway, refs: REFS, userId: USER, strategy: 'drafted' });
+    scripted.assertDone();
+    expect(result.rewritten).toBe(expected);
+    expect(result.changes.map((c) => [c.id, c.status])).toEqual([
+      ['d1', 'applied'],
+      ['d2', 'reverted'],
+    ]);
+    sound(i, result);
+  });
+
+  it('asks for no subject when the text has none', async () => {
+    const scripted = scriptedGateway({ 'rewrite.diagnose': [diagnosis], 'rewrite.plan': [outline()], 'rewrite.edit': [draft(DRAFT)], 'rewrite.judge': [verdict(around(DRAFT))] });
+    await rewrite(input(), { gateway: scripted.gateway, refs: REFS, userId: USER, strategy: 'drafted' });
+    expect(String(scripted.calls[2]?.request.messages[0]?.content)).not.toMatch(/subject line/);
   });
 
   it('is single outside redaccion and with keep phrases', async () => {

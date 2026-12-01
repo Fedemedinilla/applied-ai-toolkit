@@ -217,6 +217,9 @@ export const OutlineOutput = z.strictObject({
 });
 export type OutlineOutput = z.infer<typeof OutlineOutput>;
 
-/** The draft: the body of the message only; code puts back the writer's greeting and signature. */
-export const DraftOutput = z.strictObject({ body: z.string().min(1) });
+/**
+ * The draft: the body of the message, and a new subject line when the text has one (without its
+ * "Asunto:" or "Subject:"); code puts back the writer's greeting and signature.
+ */
+export const DraftOutput = z.strictObject({ body: z.string().min(1), subject: z.string().min(1).optional() });
 export type DraftOutput = z.infer<typeof DraftOutput>;
