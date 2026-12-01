@@ -163,6 +163,16 @@ describe('the principles on disk', () => {
     }
   });
 
+  it('keeps a day the text already proposes in every open-close lesson (decision of 1/12/2026)', () => {
+    // "Do not set the day for them" made the model add "o cuando te quede cómodo" to the writer's own day.
+    const close = lessons.filter((p) => /set the day/u.test(p.text));
+    expect(close.length).toBeGreaterThan(0);
+    for (const p of close) {
+      expect(p.text, p.id).toMatch(/A day the text already proposes stays as written, with no alternative added\./u);
+      expect(p.check, p.id).toMatch(/A day the text already proposes stays as written, with no alternative added\./u);
+    }
+  });
+
   it('uses Arlt only for the casual rioplatense register of WhatsApp', () => {
     const arlt = lessons.filter((p) => p.sources.includes('arlt-aguafuertes'));
     expect(arlt.length).toBeGreaterThan(0);

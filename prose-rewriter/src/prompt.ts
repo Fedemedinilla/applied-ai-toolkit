@@ -35,8 +35,8 @@ import type { RewriteTask } from './tasks.ts';
 import { defaultMode, type Mode, type Register, type RewriteInput } from './types.ts';
 import { GENRE_REQUIRES, voiceKeepLines, voiceProfile } from './voice.ts';
 
-/** Bumped whenever the rules, the layout or a stage's task change. */
-export const PROMPT_VERSION = '5';
+/** Bumped whenever the rules, the layout or a stage's task change; 6 when redaccion kept the text's own day (1/12/2026). */
+export const PROMPT_VERSION = '6';
 
 /** style-refs' data as the caller loaded and parsed it. */
 export interface PromptRefs {
@@ -423,8 +423,8 @@ export function stylePrompt(
   };
 }
 
-/** The single call's own version: its task changed on 18/11 (cut stock formulas); 4 when the hard rules changed (keep unbacked claims); 5 with redaccion (21/11); 6 with the channel guide in block 2 (25/11). */
-export const SINGLE_PROMPT_VERSION = '6';
+/** The single call's own version: its task changed on 18/11 (cut stock formulas); 4 when the hard rules changed (keep unbacked claims); 5 with redaccion (21/11); 6 with the channel guide in block 2 (25/11); 7 when redaccion kept the text's own day (1/12). */
+export const SINGLE_PROMPT_VERSION = '7';
 
 /**
  * What redaccion adds to a task (decision of 21/11/2026). The human review of 20/11 found the
@@ -437,7 +437,7 @@ const READER_TASK = [
   '- Early on, say why the writer is writing to this reader, from what the text or the recipient states (their search, their site, their message), and what the writer would like to do for them, as an intention ("me gustaría ayudarlos con eso", "I\'d like to help with that").',
   '- Connect each result the text keeps to what the reader needs, in a short clause ("eso mismo lo podría hacer con su sitio"); keep two or three results, not a list of everything.',
   '- Add the transitions that make it read as one message, in the writer\'s voice and register. A transition carries intention or connection, never a new fact, never a stock formula or a hype word.',
-  '- In a first contact, close with an open, easy next step ("la semana que viene, o cuando te quede cómodo") instead of a fixed day; keep a day the reader already proposed.',
+  '- In a first contact, close with an open, easy next step, and add no day the text does not name. A day the text already proposes stays as written, with no alternative added.',
   '- Where a result would be stronger with a link to see it and none is given, write [COMPLETAR: link to the work].',
   '- Keep it short: a few sentences more than the original at most. On WhatsApp, keep the chat register.',
 ].join('\n');
