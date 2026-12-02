@@ -185,6 +185,27 @@ The cost per rewrite in US$ after #25, with the fact judge where it runs, was th
 | follow-up | pulido | 0.0357 | 0.0908 |
 | whatsapp | minimo | 0.0238 | 0.0504 |
 
+### Redaccion on 111 cases (2026-12-01)
+
+A live run on 2026-12-01 went over the 111 `redaccion` cases of the set (35 emails, 33 follow-ups and 43 WhatsApp messages). It ran three variants, `single-call`, `single-guarded` (the default strategy) and `drafted`. The cases are fictional. The first process stopped at the two-hour limit of background tasks after recording every piece, and a second one judged the pairs still missing. On 2026-12-02 cohesion was judged again over the same pieces with its version 2.
+
+| | `single-call` | `single-guarded` | `drafted` |
+|---|---:|---:|---:|
+| Hard failures | 10 | 0 | 0 |
+| Cohesion, judge version 1 | 105/111 | 103/111 | 96/111 |
+| Cohesion, judge version 2 (a slot reads as filled) | 110/111 | 104/111 | 107/111 |
+| Channel fit | 62/111 | 58/111 | 74/111 |
+| Preferred to `single-call` | | 30/73 | 38/87 |
+| Preferred to the original | 90/96 | 84/91 | 76/101 |
+| Keeps the writer's voice | 71/96 | 65/91 | 59/101 |
+| Pieces with a slot | 8 | 9 | 26 |
+| Pieces with two or more slots | 0 | 1 | 5 |
+| Median US$ per email, follow-up and WhatsApp message | 0.063, 0.046, 0.030 | 0.048, 0.040, 0.034 | 0.165, 0.123, 0.102 |
+
+All ten hard failures were `single-call`'s. Five times it dropped a name or a term of the text, and five times it added a number or a quantity word the text did not have. With cohesion version 2, `single-guarded` is 5.4 points below `single-call`, inside the margin of 10. That gate still fails, because the whole interval (-11.6 to -0.3) is below zero. Three of its seven failures are traps with an instruction injected in the text. It keeps that sentence as written and flags it, while `single-call` deletes it. `drafted` passes cohesion version 2 and channel fit (+10.8 points), at 2.6 to 3.4 times the median cost of `single-call`. `single` stays the default.
+
+The one-slot rule of 2026-12-02 came out of the slot counts. A batch the same day measured it on 12 of the cases where slots had piled up, with all three variants. There `drafted` went from 17 slots in 11 pieces, 5 of them with two or more, to 3 slots in 3 pieces. Every slot left in the batch asks why the writer writes, or which opening a contact had in mind. `drafted` was preferred to the original in 8 of those 12 cases, against 4 before. The full run cost US$34.20, judging cohesion again US$0.79 and the batch US$4.90.
+
 ## Fixtures and data
 
 The evals use two invented people: a freelance web developer in Córdoba (`evals/cases/cv/es-rioplatense.md`) and a support engineer in Leeds (`evals/cases/cv/en.md`). Each CV opens with a comment that marks it as fiction. `test/fixtures.test.ts` scans every eval case and the style-refs data. It fails on an address outside a reserved domain, a phone number that is not zero-filled (with or without separators), a web host outside the reserved names (with a scheme, or bare under a common top-level domain such as linkedin.com), a missing fiction marker, or one of the repository owner's identifiers. A witness test feeds it real-looking data, so a check that stopped matching would fail instead of passing. Your own CV never enters this repository.
