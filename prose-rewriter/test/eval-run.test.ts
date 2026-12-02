@@ -420,6 +420,16 @@ describe('the slot report', () => {
     expect(md).toContain('| single-call | 2 | 1 | 0 |');
     expect(md).toContain('| drafted | 2 | 1 | 1 |');
   });
+
+  it('counts the pieces with more than one slot, which redaccion no longer asks for (2/12/2026)', () => {
+    const md = slotReport(
+      [piece('single-call', 'a', 'Te escribo por [COMPLETAR: el motivo].'), piece('drafted', 'a', 'Vi [COMPLETAR: qué viste]. Y [COMPLETAR: otra cosa].'), piece('drafted', 'b', 'Hola.')],
+      [honest('single-call', 'a', false), honest('drafted', 'a', false), honest('drafted', 'b', true)],
+    );
+    expect(md).toContain('| variant | pieces | with a slot | slot not asked for | more than one |');
+    expect(md).toContain('| single-call | 1 | 1 | 1 | 0 |');
+    expect(md).toContain('| drafted | 2 | 1 | 1 | 1 |');
+  });
 });
 
 describe('the cost report', () => {
