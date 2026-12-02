@@ -329,6 +329,17 @@ describe('the blind judges as a per-piece pass (design 5)', () => {
     expect(fit?.instructions).toMatch(/Shorter than the guide's range is not by itself a misfit/);
   });
 
+  it('has cohesion read a [COMPLETAR] slot as filled, as channel-fit does (decision of 2/12/2026)', () => {
+    // The 111-case run of 1/12/2026: 11 of drafted's 15 cohesion failures, and all 6 of
+    // single-call's, broke the thread at a slot. The slot report counts the slots on their own.
+    const cohesion = JUDGE_RUBRICS.find((r) => r.name === 'cohesion');
+    const fit = JUDGE_RUBRICS.find((r) => r.name === 'channel-fit');
+    expect(cohesion?.version).toBe('2');
+    const slotLine = (instructions: string | undefined) => instructions?.split('\n').find((l) => l.includes('[COMPLETAR: ...]'));
+    expect(slotLine(cohesion?.instructions)).toMatch(/slot the writer fills[^\n]*as if it held/);
+    expect(slotLine(cohesion?.instructions)).toBe(slotLine(fit?.instructions));
+  });
+
   it('derives the A/B order from the case id alone: the same on every run', () => {
     expect(caseOrder('es-email-slop', 'pairwise-original')).toBe(caseOrder('es-email-slop', 'pairwise-original'));
     const orders = new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => caseOrder(id, 'pairwise-original')));
