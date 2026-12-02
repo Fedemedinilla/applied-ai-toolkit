@@ -93,7 +93,7 @@ describe('the single-call baseline (design 4.10)', () => {
     const content = String(p.messages[0]?.content);
     expect(content).toMatch(/stock formula[^\n]*cut it/i);
     expect(content).toMatch(/do not write another formula or a new closing/i);
-    expect(SINGLE_PROMPT_VERSION).toBe('7');
+    expect(SINGLE_PROMPT_VERSION).toBe('8');
   });
 
   it('makes exactly one call and applies the edits it can place', async () => {
@@ -327,6 +327,17 @@ describe('the blind judges as a per-piece pass (design 5)', () => {
     expect(fit?.version).toBe('2');
     expect(fit?.instructions).toMatch(/\[COMPLETAR: \.\.\.\][^\n]*slot the writer fills[^\n]*as if it held/);
     expect(fit?.instructions).toMatch(/Shorter than the guide's range is not by itself a misfit/);
+  });
+
+  it('has cohesion read a [COMPLETAR] slot as filled, as channel-fit does (decision of 2/12/2026)', () => {
+    // The 111-case run of 1/12/2026: 11 of drafted's 15 cohesion failures, and all 6 of
+    // single-call's, broke the thread at a slot. The slot report counts the slots on their own.
+    const cohesion = JUDGE_RUBRICS.find((r) => r.name === 'cohesion');
+    const fit = JUDGE_RUBRICS.find((r) => r.name === 'channel-fit');
+    expect(cohesion?.version).toBe('2');
+    const slotLine = (instructions: string | undefined) => instructions?.split('\n').find((l) => l.includes('[COMPLETAR: ...]'));
+    expect(slotLine(cohesion?.instructions)).toMatch(/slot the writer fills[^\n]*as if it held/);
+    expect(slotLine(cohesion?.instructions)).toBe(slotLine(fit?.instructions));
   });
 
   it('derives the A/B order from the case id alone: the same on every run', () => {

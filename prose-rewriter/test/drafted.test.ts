@@ -78,7 +78,7 @@ describe("rewrite() with strategy 'drafted'", () => {
     const result = await rewrite(i, { gateway: scripted.gateway, refs: REFS, userId: USER, strategy: 'drafted' });
     scripted.assertDone();
     expect(tasksOf(scripted)).toEqual(['rewrite.diagnose', 'rewrite.plan', 'rewrite.edit', 'rewrite.judge']);
-    expect(scripted.calls.slice(0, 3).map((c) => c.request.promptVersion)).toEqual(['rewrite-diagnose@1', 'rewrite-outline@1', 'rewrite-draft@2']);
+    expect(scripted.calls.slice(0, 3).map((c) => c.request.promptVersion)).toEqual(['rewrite-diagnose@1', 'rewrite-outline@2', 'rewrite-draft@3']);
     expect(result.rewritten).toBe(expected);
     expect(result.status).toBe('ok');
     expect(result.changes).toEqual([expect.objectContaining({ id: 'd1', stage: 'edit', status: 'applied', before: BODY, after: DRAFT })]);
@@ -97,6 +97,22 @@ describe("rewrite() with strategy 'drafted'", () => {
     expect(task).toMatch(/Before answering, check: the first sentence says why/);
     expect(task).toMatch(/DIAGNOSIS[^\n]*\n<texto>\n[\s\S]*purpose: «buscan ayuda con WordPress»/);
     expect(task).toMatch(/OUTLINE[^\n]*\n<texto>\n1\. opening: Why she writes\./);
+  });
+
+  it('asks the outline and the draft for one slot at most, the reason for writing (2/12/2026)', async () => {
+    // The 111-case run of 1/12/2026: drafted left 26 slots, up to three in a piece, among them
+    // "qué necesita la cooperativa" for a bridge the text gave nothing for.
+    const expected = around(DRAFT);
+    const scripted = scriptedGateway({ 'rewrite.diagnose': [diagnosis], 'rewrite.plan': [outline()], 'rewrite.edit': [draft(DRAFT)], 'rewrite.judge': [verdict(expected)] });
+    await rewrite(input(), { gateway: scripted.gateway, refs: REFS, userId: USER, strategy: 'drafted' });
+    const outlineTask = String(scripted.calls[1]?.request.messages[0]?.content);
+    const draftTask = String(scripted.calls[2]?.request.messages[0]?.content);
+    for (const task of [outlineTask, draftTask]) {
+      expect(task).toMatch(/at most one fact with \[COMPLETAR: \.\.\.\][^\n]*why the writer writes to this reader/u);
+      expect(task).toMatch(/is left out, never asked for/u);
+    }
+    expect(outlineTask).toMatch(/a bridge to what the reader needs[^\n]*when the text, the recipient or <perfil> says it/u);
+    expect(draftTask).toMatch(/the first sentence says why the writer writes to this reader, or holds the one slot that asks for it/u);
   });
 
   it('leaves out of the draft prompt an outline fact whose quote is not in its source', async () => {

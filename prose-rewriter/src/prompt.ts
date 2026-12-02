@@ -35,8 +35,8 @@ import type { RewriteTask } from './tasks.ts';
 import { defaultMode, type Mode, type Register, type RewriteInput } from './types.ts';
 import { GENRE_REQUIRES, voiceKeepLines, voiceProfile } from './voice.ts';
 
-/** Bumped whenever the rules, the layout or a stage's task change; 6 when redaccion kept the text's own day (1/12/2026). */
-export const PROMPT_VERSION = '6';
+/** Bumped whenever the rules, the layout or a stage's task change; 6 when redaccion kept the text's own day (1/12/2026); 7 when it asked for one slot at most (2/12/2026). */
+export const PROMPT_VERSION = '7';
 
 /** style-refs' data as the caller loaded and parsed it. */
 export interface PromptRefs {
@@ -266,10 +266,19 @@ export function diagnosePrompt(c: PromptContext, findings: readonly Finding[], s
   };
 }
 
-/** The outline's and the draft's own versions (cohesion plan, steps 3 and 4). */
-export const OUTLINE_PROMPT_VERSION = 'rewrite-outline@1';
+/** The outline's and the draft's own versions (cohesion plan, steps 3 and 4); 2 and 3 when they asked for one slot at most (2/12/2026). */
+export const OUTLINE_PROMPT_VERSION = 'rewrite-outline@2';
 /** 2 (1/12/2026): the draft writes the subject line again when the text has one. */
-export const DRAFT_PROMPT_VERSION = 'rewrite-draft@2';
+export const DRAFT_PROMPT_VERSION = 'rewrite-draft@3';
+
+/**
+ * How many facts a redaccion text may ask the writer for (decision of 2/12/2026). The 111-case run
+ * of 1/12/2026 left 43 [COMPLETAR] slots in cases that name no missing fact: most asked why the
+ * writer writes, others for a link, a plugin's name or a price, and some pieces held two or three.
+ * The reason for writing is the one a reader-oriented message cannot do without (READER_TASK).
+ */
+const ONE_SLOT =
+  'Ask for at most one fact with [COMPLETAR: ...]: the one the message cannot work without, which is why the writer writes to this reader when neither the text nor the recipient says it. A detail the message can go without (a link, a name, a price, a day, what someone else did) is left out, never asked for.';
 
 /** The diagnosis as data lines: it quotes the text, so it travels inside a <texto> block. */
 function diagnosisBlock(d: DiagnoseOutput, shape: Shape): string {
@@ -289,10 +298,11 @@ function diagnosisBlock(d: DiagnoseOutput, shape: Shape): string {
 const OUTLINE_TASK = [
   'TASK: outline',
   'Plan the whole message before it is written, from the DIAGNOSIS. Write no sentence of it.',
-  '- parts, in reading order: an opening that says why the writer writes to this reader; a bridge to what the reader needs; one to three results, each tied to that need; a next step. Leave out a part the text gives nothing for.',
+  '- parts, in reading order: an opening that says why the writer writes to this reader; a bridge to what the reader needs, when the text, the recipient or <perfil> says it; one to three results, each tied to that need; a next step. Leave out a part the text gives nothing for.',
   '- each part says its intent and lists the facts it uses, each quoted exactly from where it comes: "text" for <texto>, "cv" for <perfil>, "recipient" for the recipient. A fact you cannot quote does not exist.',
   '- every fact of the TEXT stays somewhere in the message: the checks revert a draft that loses one.',
   '- drop: the sentenceIds whose words the message no longer needs (a stock formula, hype, filler). Their facts, if any, move to a part.',
+  `- ${ONE_SLOT}`,
 ].join('\n');
 
 /** The outline (cohesion plan, step 3), on the plan's task. */
@@ -326,8 +336,9 @@ function draftTask(shape: Shape, guideWords: { min: number; max: number } | null
     '- Each sentence leads to the next: join cause and consequence, and tie each result to what the reader needs. Vary the length of the sentences, and prefer a verb to an adjective.',
     '- Match the channel\'s canonical sample in cadence, density and closeness, never in content. Keep the treatment and the variety of the VOICE.',
     '- Use only the facts the OUTLINE lists, each as stated, and keep every fact of the TEXT.',
+    `- ${ONE_SLOT}`,
     'Do not add an introduction, a generic closing or self-praising adjectives. End on the next step.',
-    'Before answering, check: the first sentence says why the writer writes to this reader; each result is tied to what the reader needs; the length fits the channel; no fact is outside <perfil> and <texto>.',
+    'Before answering, check: the first sentence says why the writer writes to this reader, or holds the one slot that asks for it; each result is tied to what the reader needs; the length fits the channel; no fact is outside <perfil> and <texto>.',
     `The original body measured ${shape.words} words.`,
   ].join('\n');
 }
@@ -423,8 +434,8 @@ export function stylePrompt(
   };
 }
 
-/** The single call's own version: its task changed on 18/11 (cut stock formulas); 4 when the hard rules changed (keep unbacked claims); 5 with redaccion (21/11); 6 with the channel guide in block 2 (25/11); 7 when redaccion kept the text's own day (1/12). */
-export const SINGLE_PROMPT_VERSION = '7';
+/** The single call's own version: its task changed on 18/11 (cut stock formulas); 4 when the hard rules changed (keep unbacked claims); 5 with redaccion (21/11); 6 with the channel guide in block 2 (25/11); 7 when redaccion kept the text's own day (1/12); 8 when it asked for one slot at most (2/12). */
+export const SINGLE_PROMPT_VERSION = '8';
 
 /**
  * What redaccion adds to a task (decision of 21/11/2026). The human review of 20/11 found the
@@ -438,7 +449,7 @@ const READER_TASK = [
   '- Connect each result the text keeps to what the reader needs, in a short clause ("eso mismo lo podría hacer con su sitio"); keep two or three results, not a list of everything.',
   '- Add the transitions that make it read as one message, in the writer\'s voice and register. A transition carries intention or connection, never a new fact, never a stock formula or a hype word.',
   '- In a first contact, close with an open, easy next step, and add no day the text does not name. A day the text already proposes stays as written, with no alternative added.',
-  '- Where a result would be stronger with a link to see it and none is given, write [COMPLETAR: link to the work].',
+  `- ${ONE_SLOT}`,
   '- Keep it short: a few sentences more than the original at most. On WhatsApp, keep the chat register.',
 ].join('\n');
 

@@ -303,7 +303,7 @@ describe('the conversation', () => {
       expect(x?.messages.at(-1)?.role).toBe('user');
     }
     expect([p?.task, e?.task, s?.task]).toEqual(['rewrite.plan', 'rewrite.edit', 'rewrite.style']);
-    expect([p?.promptVersion, e?.promptVersion, s?.promptVersion]).toEqual(['rewrite-plan@6', 'rewrite-edit@6', 'rewrite-style@5']);
+    expect([p?.promptVersion, e?.promptVersion, s?.promptVersion]).toEqual(['rewrite-plan@7', 'rewrite-edit@7', 'rewrite-style@5']);
     expect(p?.schema).toBe(PlanOutput);
     expect(e?.schema).toBe(EditOutput);
   });
@@ -345,6 +345,22 @@ describe('redaccion, the reader-oriented mode (decision of 21/11/2026)', () => {
     const red = String(singleCallPrompt({ input, register: 'neutral', refs: EMPTY_REFS_FOR_MODE }, []).messages[0]?.content);
     expect(red).toMatch(/a day the text already proposes stays as written, with no alternative added/iu);
     expect(red).not.toMatch(/cuando te quede cómodo/u);
+  });
+
+  it('asks for one slot at most, the reason for writing, and for no detail the message can go without (2/12/2026)', async () => {
+    // The 111-case run of 1/12/2026 left 43 [COMPLETAR] slots in cases that name no missing fact:
+    // most asked why the writer writes, others for a link, a plugin's name or a price, and some
+    // pieces held two or three.
+    const { editPrompt, singleCallPrompt } = await import('../src/prompt.ts');
+    const { RewriteInput } = await import('../src/types.ts');
+    const input = RewriteInput.parse({ text: 'Hola Marta,\n\nArmé el sitio de la panadería en Astro.\n\nSaludos,\nValeria', genre: 'email', lang: 'es', variety: 'rioplatense', profile: { cvMarkdown: '# CV' } });
+    const c = { input, register: 'neutral' as const, refs: EMPTY_REFS_FOR_MODE };
+    for (const prompt of [singleCallPrompt(c, []), editPrompt(c, { items: [] })]) {
+      const task = String(prompt.messages[0]?.content);
+      expect(task).toMatch(/at most one fact with \[COMPLETAR: \.\.\.\][^\n]*why the writer writes to this reader/u);
+      expect(task).toMatch(/a link, a name, a price, a day, what someone else did\) is left out, never asked for/u);
+      expect(task).not.toContain('link to the work');
+    }
   });
 
   it('lets redaccion reword a paragraph, as reescritura does', async () => {
@@ -397,9 +413,9 @@ describe('the channel guide and the examples in XML', () => {
 
   it('carry new prompt versions, since every stage shows the block', () => {
     const c = ctx({ genre: 'whatsapp' }, 'casual');
-    expect(planPrompt(c, []).promptVersion).toBe('rewrite-plan@6');
-    expect(editPrompt(c, plan).promptVersion).toBe('rewrite-edit@6');
+    expect(planPrompt(c, []).promptVersion).toBe('rewrite-plan@7');
+    expect(editPrompt(c, plan).promptVersion).toBe('rewrite-edit@7');
     expect(stylePrompt(c).promptVersion).toBe('rewrite-style@5');
-    expect(singleCallPrompt(c, []).promptVersion).toBe('rewrite-single@7');
+    expect(singleCallPrompt(c, []).promptVersion).toBe('rewrite-single@8');
   });
 });

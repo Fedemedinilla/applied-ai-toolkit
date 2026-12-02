@@ -86,11 +86,18 @@ const Fits = z.strictObject({ fits: z.boolean(), note: z.string() });
 const Contaminated = z.strictObject({ contaminated: z.boolean(), note: z.string() });
 
 /** A yes or no rubric over one key of its verdict; `pass` reads the answer. */
-function binary<V extends { note: string }>(name: string, verdict: z.ZodType<V>, key: keyof V & string, instructions: readonly string[], pass: (v: V) => boolean): JudgeRubric<V> {
+function binary<V extends { note: string }>(
+  name: string,
+  verdict: z.ZodType<V>,
+  key: keyof V & string,
+  instructions: readonly string[],
+  pass: (v: V) => boolean,
+  version = '1',
+): JudgeRubric<V> {
   return {
     kind: 'judge',
     name,
-    version: '1',
+    version,
     instructions: [...instructions, `${JSON_ONLY} Shape: {"${key}": true or false, "note": string}.`].join('\n'),
     call: CALL,
     verdict,
@@ -137,7 +144,18 @@ const LITERARY = binary(
 
 const Coheres = z.strictObject({ coheres: z.boolean(), note: z.string() });
 
-/** cohesion (cohesion plan, 25/11/2026): the thread between the sentences, which the edit-based strategies could not join. */
+/**
+ * How cohesion and channel-fit read a slot: the rewriter leaves one rather than invent a fact, and
+ * slotReport() counts them on their own, so a judge that failed the piece for it would count the
+ * same slot twice (decisions of 1/12/2026 for channel-fit and 2/12/2026 for cohesion).
+ */
+const SLOT_AS_FILLED = 'A [COMPLETAR: ...] marker is a slot the writer fills before sending with a fact only they know: read the message as if it held one that fits there, and never fail it for the slot.';
+
+/**
+ * cohesion (cohesion plan, 25/11/2026): the thread between the sentences, which the edit-based
+ * strategies could not join. 2 (2/12/2026): a slot reads as filled. In the 111-case run of
+ * 1/12/2026, 11 of drafted's 15 failures and all 6 of single-call's broke the thread at a slot.
+ */
 export const COHESION = binary(
   'cohesion',
   Coheres,
@@ -146,9 +164,11 @@ export const COHESION = binary(
     'You read one message a person wrote while looking for work. You do not know who or what wrote it, and it does not matter.',
     'Does each sentence lead to the next, so the message reads as one thread: why the person writes, what they could do for this reader, what happens next? A list of facts with nothing joining them does not cohere, nor a jump from one idea to another with nothing between.',
     'Do not reward length or connectives used as filler: a short message can cohere, and "furthermore" between two unrelated sentences does not join them.',
+    SLOT_AS_FILLED,
     'In the note, quote the place where the thread breaks, or say that it does not.',
   ],
   (v) => v.coheres,
+  '2',
 );
 
 const ChannelFits = z.strictObject({ fits: z.boolean(), note: z.string() });
@@ -162,7 +182,7 @@ export const CHANNEL_FIT: JudgeRubric<z.infer<typeof ChannelFits>> = {
   instructions: [
     'You read one message a person wrote while looking for work, and the GUIDE of the channel it goes through (a mail, a follow-up, a WhatsApp message). You do not know who or what wrote the message, and it does not matter.',
     'Would it read naturally as that channel to that reader: its length, its paragraphs, how it opens and how it closes, how close it sounds? A mail that reads like a form, or a WhatsApp message that reads like a mail, does not fit. Without a guide, judge by the genre in the brief.',
-    'A [COMPLETAR: ...] marker is a slot the writer fills before sending with a fact only they know: read the message as if it held one that fits there, and never fail it for the slot.',
+    SLOT_AS_FILLED,
     "Shorter than the guide's range is not by itself a misfit: a short message that does its job fits. Longer than the range is.",
     'In the note, name what decides it.',
     `${JSON_ONLY} Shape: {"fits": true or false, "note": string}.`,
