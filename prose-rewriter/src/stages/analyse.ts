@@ -14,7 +14,7 @@ import { lint } from '../../../slop-lint/src/lint.ts';
 import type { LintResult } from '../../../slop-lint/src/types.ts';
 import { splitSentences, textParts, type PartSpan, type Sentence } from '../edits.ts';
 import { blankInjected, factReport, inventory, type ExtractOptions, type FactSources, type LabelledFact } from '../facts.ts';
-import { injectedSentenceIds, injectionFlags } from '../injection.ts';
+import { injectedSentenceIds, injectionFlags, injectionNotice } from '../injection.ts';
 import { defaultMode, defaultRegister, type Flag, type Mode, type Register, type RewriteInput, type RewriteResult } from '../types.ts';
 import { voiceProfile, type VoiceProfile } from '../voice.ts';
 
@@ -130,7 +130,8 @@ export function earlyExit(a: Analysis): RewriteResult | null {
     changes: [],
     facts: factReport(a.text, a.text, a.sources, a.extractOptions),
     lint: { before: a.lint, after: a.lint },
-    flags: a.flags,
+    // Nothing was rewritten, so an instruction to a model in the text stays as written.
+    flags: a.flags.map((f) => (f.kind === 'injection' && f.span !== undefined ? { ...f, message: injectionNotice(a.text.slice(f.span.start, f.span.end), 'kept', a.input.lang) } : f)),
     status: 'ok',
     usage: { calls: 0, costUsd: 0 },
     message: NOTHING_TO_CHANGE[a.input.lang],

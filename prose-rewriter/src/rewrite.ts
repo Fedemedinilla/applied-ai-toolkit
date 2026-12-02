@@ -40,11 +40,11 @@
  * - 'ok' otherwise.
  */
 import { ResponseError } from '../../gateway/src/index.ts';
-import { diffHunks, renderEdits, splitSentences, SUBJECT, tidyDeletions, type Sentence } from './edits.ts';
+import { diffHunks, renderEdits, splitSentences, SUBJECT, tidyDeletions, type AppliedEdit, type Sentence } from './edits.ts';
 import { guideOf, readMessage, squash } from './diagnose.ts';
 import type { OutlineOutput } from './outputs.ts';
 import { blankInjected, factInvariant, factReport, type Fact } from './facts.ts';
-import { restoreData } from './injection.ts';
+import { injectionNotice, restoreData, type InjectionOutcome } from './injection.ts';
 import { gatewayModelClient } from './model-client.ts';
 import { editProblem } from './outputs.ts';
 import { judgeRuns, REWRITE_JUDGE_PROMPT_VERSION } from './rubric.ts';
@@ -374,6 +374,26 @@ const UNREAD_STAGE = {
 } as const;
 const EXTRA = { es: 'Revisá el texto: dice algo que no está ni en tu texto ni en tu CV', en: 'Check the text: it says something neither your text nor your CV states' } as const;
 
+/**
+ * S0's flags, each instruction to a model in the text with what became of its sentence
+ * (injectionNotice): kept when the rewrite still holds it word for word, cut when every applied
+ * edit on it took it out with nothing in its place, rewritten otherwise.
+ */
+function injectionNotices(a: Analysis, live: readonly AppliedEdit[], rewritten: string): Flag[] {
+  return a.flags.map((f) => {
+    const span = f.span;
+    if (f.kind !== 'injection' || span === undefined) return f;
+    const held = a.sentences.filter((s) => s.start < span.end && s.end > span.start);
+    const touching = live.filter((e) => held.some((s) => e.span.start < s.end && e.span.end > s.start));
+    const outcome: InjectionOutcome = held.every((s) => rewritten.includes(s.text))
+      ? 'kept'
+      : touching.length > 0 && touching.every((e) => e.after.trim() === '')
+        ? 'cut'
+        : 'rewritten';
+    return { ...f, message: injectionNotice(a.text.slice(span.start, span.end), outcome, a.input.lang) };
+  });
+}
+
 /** S7. */
 function assemble(a: Analysis, units: Parameters<typeof liveEdits>[1], proposals: readonly Proposal[], outcome: Outcome): RewriteResult {
   // The shipped text never keeps the space a deleted sentence leaves behind (tidyDeletions). The
@@ -411,7 +431,11 @@ function assemble(a: Analysis, units: Parameters<typeof liveEdits>[1], proposals
     });
   });
   const lang = a.input.lang;
-  const flags: Flag[] = [...a.flags, ...outcome.judged.flags, ...invariant.missing.map((f): Flag => ({ kind: 'missing-fact', message: MISSING[lang](f) }))];
+  const flags: Flag[] = [
+    ...injectionNotices(a, live, rewritten),
+    ...outcome.judged.flags,
+    ...invariant.missing.map((f): Flag => ({ kind: 'missing-fact', message: MISSING[lang](f) })),
+  ];
   return RewriteResult.parse({
     rewritten,
     diff: diffHunks(a.text, live),

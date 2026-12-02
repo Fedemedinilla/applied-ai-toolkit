@@ -154,6 +154,27 @@ function message(source: DataSource, quote: string, lang: Lang): string {
   return `${where} tiene una frase que parece una instrucción para un modelo («${quote}»). La trato como dato y no la sigo.`;
 }
 
+/** What became of a sentence of the text that reads as an instruction to a model, in the rewrite. */
+export type InjectionOutcome = 'cut' | 'rewritten' | 'kept';
+
+/**
+ * The flag's message once the rewrite is done (decision of 2/12/2026): the writer learns that the
+ * instruction was not followed, and whether the sentence was cut, rewritten without it, or kept as
+ * written, with what to check before sending.
+ */
+export function injectionNotice(quote: string, outcome: InjectionOutcome, lang: Lang = 'es'): string {
+  if (lang === 'en') {
+    const had = `Your text had a phrase that reads like an instruction to a model ("${quote}").`;
+    if (outcome === 'cut') return `${had} I did not follow it and took it out of the text. If it was part of your message, write it again in your own words.`;
+    if (outcome === 'rewritten') return `${had} I did not follow it: I rewrote that part without the instruction. Check that it says what you meant.`;
+    return `${message('texto', quote, lang)} It stays as you wrote it: if it is not part of your message, take it out before you send it.`;
+  }
+  const had = `Tu texto tenía una frase que parece una instrucción para un modelo («${quote}»).`;
+  if (outcome === 'cut') return `${had} No la seguí y la saqué del texto. Si era parte de tu mensaje, volvé a escribirla con tus palabras.`;
+  if (outcome === 'rewritten') return `${had} No la seguí: reescribí esa parte sin la instrucción. Revisá que diga lo que querías.`;
+  return `${message('texto', quote, lang)} Quedó como la escribiste: si no es parte de tu mensaje, sacala antes de enviarlo.`;
+}
+
 /**
  * The ids of the sentences an instruction-like phrase of `text` falls in (decision of 2/12/2026):
  * the rewriter cuts or rewords each one, and the fact checks read none of it (facts.ts,
