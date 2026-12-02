@@ -303,7 +303,7 @@ describe('the conversation', () => {
       expect(x?.messages.at(-1)?.role).toBe('user');
     }
     expect([p?.task, e?.task, s?.task]).toEqual(['rewrite.plan', 'rewrite.edit', 'rewrite.style']);
-    expect([p?.promptVersion, e?.promptVersion, s?.promptVersion]).toEqual(['rewrite-plan@8', 'rewrite-edit@8', 'rewrite-style@5']);
+    expect([p?.promptVersion, e?.promptVersion, s?.promptVersion]).toEqual(['rewrite-plan@9', 'rewrite-edit@9', 'rewrite-style@5']);
     expect(p?.schema).toBe(PlanOutput);
     expect(e?.schema).toBe(EditOutput);
   });
@@ -432,9 +432,9 @@ describe('the channel guide and the examples in XML', () => {
 
   it('carry new prompt versions, since every stage shows the block', () => {
     const c = ctx({ genre: 'whatsapp' }, 'casual');
-    expect(planPrompt(c, []).promptVersion).toBe('rewrite-plan@8');
-    expect(editPrompt(c, plan).promptVersion).toBe('rewrite-edit@8');
+    expect(planPrompt(c, []).promptVersion).toBe('rewrite-plan@9');
+    expect(editPrompt(c, plan).promptVersion).toBe('rewrite-edit@9');
     expect(stylePrompt(c).promptVersion).toBe('rewrite-style@5');
-    expect(singleCallPrompt(c, []).promptVersion).toBe('rewrite-single@9');
+    expect(singleCallPrompt(c, []).promptVersion).toBe('rewrite-single@10');
   });
 });

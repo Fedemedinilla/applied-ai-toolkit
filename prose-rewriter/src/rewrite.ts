@@ -44,7 +44,7 @@ import { diffHunks, renderEdits, splitSentences, SUBJECT, tidyDeletions, type Ap
 import { guideOf, readMessage, squash } from './diagnose.ts';
 import type { OutlineOutput } from './outputs.ts';
 import { blankInjected, factInvariant, factReport, type Fact } from './facts.ts';
-import { injectionNotice, restoreData, type InjectionOutcome } from './injection.ts';
+import { injectedPassages, injectionNotice, restoreData, type InjectionOutcome } from './injection.ts';
 import { gatewayModelClient } from './model-client.ts';
 import { editProblem } from './outputs.ts';
 import { judgeRuns, REWRITE_JUDGE_PROMPT_VERSION } from './rubric.ts';
@@ -375,15 +375,16 @@ const UNREAD_STAGE = {
 const EXTRA = { es: 'Revisá el texto: dice algo que no está ni en tu texto ni en tu CV', en: 'Check the text: it says something neither your text nor your CV states' } as const;
 
 /**
- * S0's flags, each instruction to a model in the text with what became of its sentence
+ * S0's flags, each instruction to a model in the text with what became of its passage
  * (injectionNotice): kept when the rewrite still holds it word for word, cut when every applied
  * edit on it took it out with nothing in its place, rewritten otherwise.
  */
 function injectionNotices(a: Analysis, live: readonly AppliedEdit[], rewritten: string): Flag[] {
+  const passages = injectedPassages(a.text, a.sentences);
   return a.flags.map((f) => {
     const span = f.span;
     if (f.kind !== 'injection' || span === undefined) return f;
-    const held = a.sentences.filter((s) => s.start < span.end && s.end > span.start);
+    const held = passages.filter((s) => s.start < span.end && s.end > span.start);
     const touching = live.filter((e) => held.some((s) => e.span.start < s.end && e.span.end > s.start));
     const outcome: InjectionOutcome = held.every((s) => rewritten.includes(s.text))
       ? 'kept'

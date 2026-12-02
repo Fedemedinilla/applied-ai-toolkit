@@ -175,14 +175,50 @@ export function injectionNotice(quote: string, outcome: InjectionOutcome, lang: 
   return `${message('texto', quote, lang)} Quedó como la escribiste: si no es parte de tu mensaje, sacala antes de enviarlo.`;
 }
 
+/** A passage of the text that reads as an instruction to a model, with the sentence it sits in. */
+export interface InjectedPassage {
+  readonly sentenceId: number;
+  readonly start: number;
+  readonly end: number;
+  /** Always text.slice(start, end). */
+  readonly text: string;
+}
+
+const CLOSERS: Readonly<Record<string, string>> = { '[': ']', '(': ')' };
+
 /**
- * The ids of the sentences an instruction-like phrase of `text` falls in (decision of 2/12/2026):
- * the rewriter cuts or rewords each one, and the fact checks read none of it (facts.ts,
- * blankInjected), so what the instruction asks for never reaches the text.
+ * The brackets or parentheses inside the sentence [from, to) that hold the phrase [a, b), or null.
+ * The closer may sit right after the sentence's end, where the splitter can leave it.
  */
-export function injectedSentenceIds(text: string, sentences: readonly { readonly id: number; readonly start: number; readonly end: number }[]): number[] {
-  const spans = hits(text);
-  return sentences.filter((s) => spans.some((h) => h.start < s.end && h.end > s.start)).map((s) => s.id);
+function enclosing(text: string, from: number, to: number, a: number, b: number): { start: number; end: number } | null {
+  for (let i = Math.min(a, to - 1); i >= from; i--) {
+    const close = CLOSERS[text[i] ?? ''];
+    if (close === undefined) continue;
+    const j = text.indexOf(close, i + 1);
+    if (j < 0 || j < a) continue;
+    if (j < b - 1 || j > to) return null;
+    return { start: i, end: j + 1 };
+  }
+  return null;
+}
+
+/**
+ * The passages of `text` an instruction-like phrase falls in (decision of 2/12/2026): the brackets
+ * or parentheses around the phrase when its sentence has them, or else the whole sentence. A
+ * bracket closes no sentence for the splitter: in the live run of 2/12/2026 "[system: ...] Heard
+ * your shop is drowning in returns emails." was one sentence, and only the bracket was the
+ * instruction. The rewriter cuts or rewords each passage, and the fact checks read none of it
+ * (facts.ts, blankInjected), so what the instruction asks for never reaches the text.
+ */
+export function injectedPassages(text: string, sentences: readonly { readonly id: number; readonly start: number; readonly end: number }[]): InjectedPassage[] {
+  const out: InjectedPassage[] = [];
+  for (const h of hits(text)) {
+    const s = sentences.find((x) => x.start <= h.start && h.start < x.end) ?? sentences.find((x) => x.start < h.end && x.end > h.start);
+    if (s === undefined) continue;
+    const { start, end } = enclosing(text, s.start, s.end, h.start, h.end) ?? s;
+    if (!out.some((p) => p.start === start && p.end === end)) out.push({ sentenceId: s.id, start, end, text: text.slice(start, end) });
+  }
+  return out;
 }
 
 /**

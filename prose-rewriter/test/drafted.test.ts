@@ -78,7 +78,7 @@ describe("rewrite() with strategy 'drafted'", () => {
     const result = await rewrite(i, { gateway: scripted.gateway, refs: REFS, userId: USER, strategy: 'drafted' });
     scripted.assertDone();
     expect(tasksOf(scripted)).toEqual(['rewrite.diagnose', 'rewrite.plan', 'rewrite.edit', 'rewrite.judge']);
-    expect(scripted.calls.slice(0, 3).map((c) => c.request.promptVersion)).toEqual(['rewrite-diagnose@1', 'rewrite-outline@3', 'rewrite-draft@4']);
+    expect(scripted.calls.slice(0, 3).map((c) => c.request.promptVersion)).toEqual(['rewrite-diagnose@1', 'rewrite-outline@4', 'rewrite-draft@5']);
     expect(result.rewritten).toBe(expected);
     expect(result.status).toBe('ok');
     expect(result.changes).toEqual([expect.objectContaining({ id: 'd1', stage: 'edit', status: 'applied', before: BODY, after: DRAFT })]);

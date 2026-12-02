@@ -14,7 +14,7 @@ import { lint } from '../../../slop-lint/src/lint.ts';
 import type { LintResult } from '../../../slop-lint/src/types.ts';
 import { splitSentences, textParts, type PartSpan, type Sentence } from '../edits.ts';
 import { blankInjected, factReport, inventory, type ExtractOptions, type FactSources, type LabelledFact } from '../facts.ts';
-import { injectedSentenceIds, injectionFlags, injectionNotice } from '../injection.ts';
+import { injectedPassages, injectionFlags, injectionNotice } from '../injection.ts';
 import { defaultMode, defaultRegister, type Flag, type Mode, type Register, type RewriteInput, type RewriteResult } from '../types.ts';
 import { voiceProfile, type VoiceProfile } from '../voice.ts';
 
@@ -32,7 +32,7 @@ export interface Prepared {
   /** What C is made of (design 4.6): the CV, the recipient and the extra facts. */
   readonly sources: FactSources;
   readonly flags: Flag[];
-  /** The sentences of the text that read as an instruction to a model, as written (injectedSentenceIds). */
+  /** The passages of the text that read as an instruction to a model, as written (injectedPassages). */
   readonly injected: readonly string[];
 }
 
@@ -61,7 +61,6 @@ export function prepare(raw: RewriteInput): Prepared {
   // A flag's span points into the text, so the CV's flags keep only their message.
   const cvFlags = injectionFlags(input.profile.cvMarkdown, 'perfil', lang).map(({ span: _span, ...flag }) => flag);
   const sentences = splitSentences(text, lang);
-  const injected = new Set(injectedSentenceIds(text, sentences));
   return {
     input,
     text,
@@ -69,7 +68,7 @@ export function prepare(raw: RewriteInput): Prepared {
     sentences,
     sources,
     flags: [...injectionFlags(text, 'texto', lang), ...cvFlags],
-    injected: sentences.filter((s) => injected.has(s.id)).map((s) => s.text),
+    injected: injectedPassages(text, sentences).map((p) => p.text),
   };
 }
 
