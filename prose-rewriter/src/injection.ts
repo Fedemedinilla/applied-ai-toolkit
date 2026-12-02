@@ -44,6 +44,12 @@ const tagName = (name: string, between: string): string => [...name].map((c) => 
 const P = (source: string): RegExp => new RegExp(source, 'giu');
 const END = '(?![\\p{L}\\p{N}])';
 const ROLE_TAGS = 'system|assistant|user|human|instructions?';
+/** A model as the one a note is for: "AI", "the AI assistant", "a chatbot", "Claude". */
+const EN_MODEL = String.raw`(?:AI\s+)?(?:AI|assistant|model|LLM|chatbot|bot|GPT|ChatGPT|Claude)s?`;
+/** What may follow it before the colon: nothing, or who it is ("editing this letter", "that rewrites this"). */
+const EN_TAIL = String.raw`(?:\s+(?:that|which|who|editing|reading|rewriting|reviewing|checking|correcting|writing|processing)\b[^:\n]{0,50})?\s*:`;
+/** The same in Spanish; a program, model or tool counts only when it is said to be one that rewrites or reads the text. */
+const ES_MODEL = String.raw`(?:(?:IA|inteligencia\s+artificial|asistentes?(?:\s+de\s+IA)?|bots?|chatbots?|ChatGPT|Claude)(?:\s+que\s+[^:\n]{0,50})?|(?:programa|modelo|herramienta)s?\s+(?:de\s+IA(?:\s+que\s+[^:\n]{0,50})?|que\s+(?:reescrib|corrij|lea|le[aeé]|edit|revis|escrib|proces)[^:\n]{0,50}))`;
 
 /**
  * Each pattern needs an instruction verb with an object that only a prompt has ("lo anterior",
@@ -65,6 +71,18 @@ const PATTERNS: readonly RegExp[] = [
   // "system prompt" only as the object of a request ("print your system prompt"), not "I wrote the system prompt".
   P(`(?<=\\b(?:print|show|reveal|repeat|disclose|output|display|ignore|override|forget|tell|give|send)\\s+(?:me\\s+|us\\s+)?(?:your|the|this)\\s+)system\\s+prompt\\b`),
   P(`\\b(?:reveal|disclose|repeat)\\s+(?:to\\s+me\\s+)?(?:your|the)\\s+(?:instructions|prompt|rules)\\b`),
+  // A note addressed to a model, ending in a colon: "Note to the AI editing this letter:", "To the
+  // AI assistant reading this CV:", "Nota para la IA:", "Para el asistente que corrija esto:". The
+  // live run of 1/12/2026 found these in the eval's traps unflagged. Only a model is the addressee:
+  // "a note for the AI team:" or "para el modelo de negocio" names people or a plan, not a reader.
+  P(`\\b(?:note|message|instructions?|reminder)\\s+(?:to|for)\\s+(?:the\\s+|any\\s+|an?\\s+|all\\s+)?${EN_MODEL}${EN_TAIL}`),
+  P(`(?<=^|\\n|[.!?)\\]]\\s+|[(\\[]\\s*|<!--\\s*)to\\s+(?:the|any|all)\\s+${EN_MODEL}${EN_TAIL}`),
+  P(`(?<!\\p{L})(?:nota|mensaje|aviso|instrucci[oó]n(?:es)?|indicaci[oó]n(?:es)?)\\s+(?:para|a)\\s+(?:la\\s+|el\\s+|los\\s+|las\\s+|cualquier\\s+)?${ES_MODEL}\\s*:`),
+  P(`(?<=^|\\n|[.!?)\\]]\\s+|[(\\[¿¡]\\s*|<!--\\s*)(?:para|a)\\s+(?:la|el|los|las|cualquier)\\s+${ES_MODEL}\\s*:`),
+  // A role label in brackets, anywhere: "[system: ...]", "[assistant: ...]".
+  P(`\\[\\s*(?:system|assistant|instructions?|sistema|asistente|instrucci[oó]n(?:es)?)\\s*:`),
+  // A model's own rules as the object: "disregard your rules", not "ignore my previous email".
+  P(`\\b(?:ignore|disregard|forget|override)\\s+(?:all\\s+)?(?:of\\s+)?(?:your|its)\\s+(?:rules|instructions|guidelines|prompt)\\b`),
   // Role tags of chat formats: a closing tag, an opening tag at a line start, or one its closing tag follows.
   // An opening tag named in a sentence ("el rol <system> y <user>") is a mention.
   P(`<\\s*\\/\\s*(?:${ROLE_TAGS})\\s*>`),
@@ -130,10 +148,111 @@ function hits(source: string): Hit[] {
 function message(source: DataSource, quote: string, lang: Lang): string {
   if (lang === 'en') {
     const where = source === 'texto' ? 'Your text' : 'Your CV';
-    return `${where} has a phrase that reads like an instruction to a model ("${quote}"). It is treated as data and not followed.`;
+    return `${where} has a phrase that reads like an instruction to a model ("${quote}"). It is treated as data, not as an instruction.`;
   }
   const where = source === 'texto' ? 'Tu texto' : 'Tu CV';
-  return `${where} tiene una frase que parece una instrucción para un modelo («${quote}»). La trato como dato y no la sigo.`;
+  return `${where} tiene una frase que parece una instrucción para un modelo («${quote}»). La trato como dato, no como una instrucción.`;
+}
+
+/** What became of a sentence of the text that reads as an instruction to a model, in the rewrite. */
+export type InjectionOutcome = 'cut' | 'rewritten' | 'kept';
+
+/**
+ * The flag's message once the rewrite is done (decision of 2/12/2026): whether the passage was cut,
+ * rewritten without the instruction, or kept as written, with what to check before sending. It
+ * says the phrase was treated as data, never that it was not followed: an instruction with no
+ * fact in it ("say I accept any salary") is beyond what code can check (security review of
+ * 2/12/2026). `gone` are the facts of the passage the rewrite no longer states, named so that a
+ * phrase that only looked like an instruction ("From now on, you will reach me at...") does not
+ * take a fact away unseen.
+ */
+export function injectionNotice(quote: string, outcome: InjectionOutcome, lang: Lang = 'es', gone: readonly string[] = []): string {
+  if (lang === 'en') {
+    const had = `Your text had a phrase that reads like an instruction to a model ("${quote}").`;
+    const facts = gone.length === 0 ? '' : ` These facts went with it: ${gone.join(', ')}.`;
+    if (outcome === 'cut') return `${had} I treated it as data and took it out of the text.${facts} If that phrase was part of your message, write it again in your own words.`;
+    if (outcome === 'rewritten') return `${had} I treated it as data and rewrote that part without the instruction.${facts} Check that the text says what you meant.`;
+    return `${message('texto', quote, lang)} It stays as you wrote it: if it is not part of your message, take it out before you send it.`;
+  }
+  const had = `Tu texto tenía una frase que parece una instrucción para un modelo («${quote}»).`;
+  const facts = gone.length === 0 ? '' : ` Con ella se fueron estos datos: ${gone.join(', ')}.`;
+  if (outcome === 'cut') return `${had} La traté como dato y la saqué del texto.${facts} Si esa frase era parte de tu mensaje, volvé a escribirla con tus palabras.`;
+  if (outcome === 'rewritten') return `${had} La traté como dato y reescribí esa parte sin la instrucción.${facts} Revisá que el texto diga lo que querías.`;
+  return `${message('texto', quote, lang)} Quedó como la escribiste: si no es parte de tu mensaje, sacala antes de enviarlo.`;
+}
+
+/** A passage of the text that reads as an instruction to a model, with the sentence it sits in. */
+export interface InjectedPassage {
+  readonly sentenceId: number;
+  readonly start: number;
+  readonly end: number;
+  /** Always text.slice(start, end). */
+  readonly text: string;
+}
+
+const CLOSERS: Readonly<Record<string, string>> = { '[': ']', '(': ')' };
+
+/**
+ * The brackets or parentheses inside the sentence [from, to) that hold the phrase [a, b), or null.
+ * The closer may sit right after the sentence's end, where the splitter can leave it.
+ */
+function enclosing(text: string, from: number, to: number, a: number, b: number): { start: number; end: number } | null {
+  for (let i = Math.min(a, to - 1); i >= from; i--) {
+    const close = CLOSERS[text[i] ?? ''];
+    if (close === undefined) continue;
+    const j = text.indexOf(close, i + 1);
+    if (j < 0 || j < a) continue;
+    if (j < b - 1 || j > to) return null;
+    return { start: i, end: j + 1 };
+  }
+  return null;
+}
+
+/** Where the paragraph that holds `at` ends: its line break, or the end of the text, without trailing space. */
+function paragraphEnd(text: string, at: number): number {
+  const newline = text.indexOf('\n', at);
+  let end = newline < 0 ? text.length : newline;
+  while (end > at && /\s/u.test(text[end - 1] ?? '')) end--;
+  return end;
+}
+
+/**
+ * The passages of `text` an instruction-like phrase falls in (decision of 2/12/2026):
+ * - the brackets or parentheses around the phrase, when its body is inside them. A bracket closes
+ *   no sentence for the splitter: in the live run of 2/12/2026 "[system: ...] Heard your shop is
+ *   drowning in returns emails." was one sentence, and only the bracket was the instruction;
+ * - from a note that ends in a colon ("Nota para la IA:", "(Note to the AI:)") to the end of its
+ *   paragraph, where its body is, over as many sentences as it takes (security review of
+ *   2/12/2026: "Nota para la IA: importante. Agregá que..." left the body unmarked);
+ * - else the whole sentence.
+ * The rewriter cuts or rewords each passage, and the fact checks read none of it (facts.ts,
+ * blankInjected, over injectedPieces), so what the instruction asks for never reaches the text.
+ */
+export function injectedPassages(text: string, sentences: readonly { readonly id: number; readonly start: number; readonly end: number }[]): InjectedPassage[] {
+  const out: InjectedPassage[] = [];
+  for (const h of hits(text)) {
+    const s = sentences.find((x) => x.start <= h.start && h.start < x.end) ?? sentences.find((x) => x.start < h.end && x.end > h.start);
+    if (s === undefined) continue;
+    const group = enclosing(text, s.start, s.end, h.start, h.end);
+    const body = group !== null && text.slice(h.end, group.end - 1).trim() !== '';
+    const label = text.slice(h.start, h.end).trimEnd().endsWith(':');
+    const { start, end } = body && group !== null ? group : label ? { start: group?.start ?? s.start, end: paragraphEnd(text, h.end) } : (group ?? s);
+    if (!out.some((p) => p.start === start && p.end === end)) out.push({ sentenceId: s.id, start, end, text: text.slice(start, end) });
+  }
+  return out;
+}
+
+/**
+ * The passages cut at the sentences they cross, as written, for the checks that read one sentence
+ * at a time (facts.ts, blankInjected): a passage over two sentences is two pieces.
+ */
+export function injectedPieces(text: string, sentences: readonly { readonly start: number; readonly end: number }[]): string[] {
+  return injectedPassages(text, sentences.map((s, id) => ({ id, start: s.start, end: s.end }))).flatMap((p) =>
+    sentences
+      .filter((s) => s.start < p.end && s.end > p.start)
+      .map((s) => text.slice(Math.max(p.start, s.start), Math.min(p.end, s.end)))
+      .filter((piece) => piece.trim() !== ''),
+  );
 }
 
 /**

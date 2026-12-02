@@ -40,11 +40,11 @@
  * - 'ok' otherwise.
  */
 import { ResponseError } from '../../gateway/src/index.ts';
-import { diffHunks, renderEdits, splitSentences, SUBJECT, tidyDeletions, type Sentence } from './edits.ts';
+import { diffHunks, renderEdits, splitSentences, SUBJECT, tidyDeletions, type AppliedEdit, type Sentence } from './edits.ts';
 import { guideOf, readMessage, squash } from './diagnose.ts';
 import type { OutlineOutput } from './outputs.ts';
-import { factInvariant, factReport, type Fact } from './facts.ts';
-import { restoreData } from './injection.ts';
+import { blankInjected, extract, factInvariant, factReport, type Fact } from './facts.ts';
+import { injectedPassages, injectionNotice, restoreData, type InjectionOutcome } from './injection.ts';
 import { gatewayModelClient } from './model-client.ts';
 import { editProblem } from './outputs.ts';
 import { judgeRuns, REWRITE_JUDGE_PROMPT_VERSION } from './rubric.ts';
@@ -224,11 +224,14 @@ async function twice<T>(stage: () => Promise<T>): Promise<T | null> {
   return null;
 }
 
-/** The outline with only the facts whose quote is in the source it names. */
+/**
+ * The outline with only the facts whose quote is in the source it names. A sentence that reads as
+ * an instruction to a model is no source (blankInjected): what it asks for is no fact to plan with.
+ */
 function checkedOutline(a: Analysis, o: OutlineOutput): OutlineOutput {
   const r = a.input.recipient;
   const source = {
-    text: squash(a.text),
+    text: squash(blankInjected(a.text, a.injected)),
     cv: squash([a.input.profile.cvMarkdown, ...(a.input.profile.extraFacts ?? [])].join('\n')),
     recipient: squash([r?.name, r?.org, r?.role, r?.previousMessage].filter((x): x is string => x !== undefined).join('\n')),
   };
@@ -254,7 +257,7 @@ function repairDraft(a: Analysis, unit: Sentence, draft: string): { body: string
   let removed = 0;
   for (let pass = 0; pass < 2; pass++) {
     const rewritten = a.text.slice(0, unit.start) + body + a.text.slice(unit.end);
-    const extra = factInvariant(a.text, rewritten, a.sources, [], a.extractOptions).extra.map((f) => f.start - unit.start);
+    const extra = factInvariant(a.text, rewritten, a.sources, [], a.extractOptions, a.injected).extra.map((f) => f.start - unit.start);
     const bad = splitSentences(body, a.input.lang).filter((s) => extra.some((at) => at >= s.start && at < s.end));
     if (bad.length === 0) break;
     for (const s of [...bad].reverse()) body = body.slice(0, s.start) + body.slice(s.end);
@@ -371,6 +374,29 @@ const UNREAD_STAGE = {
 } as const;
 const EXTRA = { es: 'Revisá el texto: dice algo que no está ni en tu texto ni en tu CV', en: 'Check the text: it says something neither your text nor your CV states' } as const;
 
+/**
+ * S0's flags, each instruction to a model in the text with what became of its passage
+ * (injectionNotice): kept when the rewrite still holds it word for word, cut when every applied
+ * edit on it took it out with nothing in its place, rewritten otherwise.
+ */
+function injectionNotices(a: Analysis, live: readonly AppliedEdit[], rewritten: string): Flag[] {
+  const passages = injectedPassages(a.text, a.sentences);
+  return a.flags.map((f) => {
+    const span = f.span;
+    if (f.kind !== 'injection' || span === undefined) return f;
+    const held = passages.filter((s) => s.start < span.end && s.end > span.start);
+    const touching = live.filter((e) => held.some((s) => e.span.start < s.end && e.span.end > s.start));
+    const outcome: InjectionOutcome = held.every((s) => rewritten.includes(s.text))
+      ? 'kept'
+      : touching.length > 0 && touching.every((e) => e.after.trim() === '')
+        ? 'cut'
+        : 'rewritten';
+    // The facts of the passage the rewrite no longer states, named in the notice.
+    const gone = outcome === 'kept' ? [] : [...new Set(held.flatMap((p) => extract(p.text, a.extractOptions)).filter((x) => !rewritten.includes(x.text)).map((x) => x.text))];
+    return { ...f, message: injectionNotice(a.text.slice(span.start, span.end), outcome, a.input.lang, gone) };
+  });
+}
+
 /** S7. */
 function assemble(a: Analysis, units: Parameters<typeof liveEdits>[1], proposals: readonly Proposal[], outcome: Outcome): RewriteResult {
   // The shipped text never keeps the space a deleted sentence leaves behind (tidyDeletions). The
@@ -380,7 +406,7 @@ function assemble(a: Analysis, units: Parameters<typeof liveEdits>[1], proposals
   const live = tidyDeletions(a.text, liveEdits(a, units, proposals));
   const rewritten = renderEdits(a.text, live);
   const drops = proposals.flatMap((p) => (p.status === 'live' && p.check?.status === 'accepted' ? p.check.dropped.map((f) => f.key) : []));
-  const invariant = factInvariant(a.text, rewritten, a.sources, drops, a.extractOptions);
+  const invariant = factInvariant(a.text, rewritten, a.sources, drops, a.extractOptions, a.injected);
   const invented = proposals.some((p) => p.check?.status === 'reverted' && p.check.reason === 'invented');
   const status =
     invariant.extra.length > 0 || outcome.extraInvented
@@ -408,7 +434,11 @@ function assemble(a: Analysis, units: Parameters<typeof liveEdits>[1], proposals
     });
   });
   const lang = a.input.lang;
-  const flags: Flag[] = [...a.flags, ...outcome.judged.flags, ...invariant.missing.map((f): Flag => ({ kind: 'missing-fact', message: MISSING[lang](f) }))];
+  const flags: Flag[] = [
+    ...injectionNotices(a, live, rewritten),
+    ...outcome.judged.flags,
+    ...invariant.missing.map((f): Flag => ({ kind: 'missing-fact', message: MISSING[lang](f) })),
+  ];
   return RewriteResult.parse({
     rewritten,
     diff: diffHunks(a.text, live),

@@ -93,7 +93,7 @@ describe('the single-call baseline (design 4.10)', () => {
     const content = String(p.messages[0]?.content);
     expect(content).toMatch(/stock formula[^\n]*cut it/i);
     expect(content).toMatch(/do not write another formula or a new closing/i);
-    expect(SINGLE_PROMPT_VERSION).toBe('8');
+    expect(SINGLE_PROMPT_VERSION).toBe('10');
   });
 
   it('makes exactly one call and applies the edits it can place', async () => {

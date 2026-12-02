@@ -134,6 +134,7 @@ export function checkFacts(a: Analysis, units: readonly Sentence[], proposals: r
       O: a.text,
       C: a.sources,
       sentences: unitAndRest(a, units, unit, others),
+      injected: a.injected,
       ...a.extractOptions,
     });
     p.check = check;
@@ -144,7 +145,7 @@ export function checkFacts(a: Analysis, units: readonly Sentence[], proposals: r
     }
     const invariant = (set: readonly Proposal[]) => {
       const drops = set.flatMap((q) => (q.check?.status === 'accepted' ? q.check.dropped.map((f) => f.key) : []));
-      return factInvariant(a.text, rendered(a, units, set), a.sources, drops, a.extractOptions);
+      return factInvariant(a.text, rendered(a, units, set), a.sources, drops, a.extractOptions, a.injected);
     };
     const before = invariant(others);
     const after = invariant([...others, p]);

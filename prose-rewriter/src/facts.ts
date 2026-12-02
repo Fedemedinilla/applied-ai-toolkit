@@ -919,7 +919,7 @@ function notInCvMessage(f: Fact, original: string, cv: string, options: ExtractO
     : `${head} Figures of that kind your CV does have: ${andList(like, 'en', (x) => `"${x}"`)}.`;
 }
 
-export type RevertReason = 'not-found' | 'changed-number' | 'invented' | 'lost' | 'drop-not-elsewhere';
+export type RevertReason = 'not-found' | 'changed-number' | 'invented' | 'injected' | 'lost' | 'drop-not-elsewhere';
 export type EditCheck =
   | { readonly status: 'accepted'; readonly fromCv: Fact[]; readonly dropped: Fact[] }
   | { readonly status: 'reverted'; readonly reason: RevertReason; readonly facts: Fact[]; readonly message: string };
@@ -930,6 +930,26 @@ export interface EditContext extends ExtractOptions {
   readonly C: FactSources;
   /** The current text's sentences, indexed by Edit.sentenceId. */
   readonly sentences: readonly string[];
+  /**
+   * The sentences of O that read as an instruction to a model (S0's injection flags), as written.
+   * Their words are no fact to keep, and no fact only they state may be written anywhere else
+   * (blankInjected). Left out, there are none.
+   */
+  readonly injected?: readonly string[];
+}
+
+/**
+ * `text` with every copy of an injected sentence, as written, turned into spaces of the same
+ * length, so every offset holds (decision of 2/12/2026). The checks then read no fact of the
+ * sentence in O, so a cut of it loses none, and none of a copy kept word for word. A fact only the
+ * sentence states, written anywhere else or in a reworded sentence, is outside O and is reverted
+ * (checkEdit's 'injected') or counted extra (factInvariant): what the instruction asks for never
+ * reaches the text.
+ */
+export function blankInjected(text: string, injected: readonly string[] = []): string {
+  let out = text;
+  for (const s of injected) if (s.trim() !== '') out = out.split(s).join(' '.repeat(s.length));
+  return out;
 }
 
 const listOf = (facts: readonly Fact[]): string => facts.map((f) => f.text).join(', ');
@@ -947,14 +967,17 @@ export function checkEdit(edit: Edit, context: EditContext): EditCheck {
   if (sentence === undefined || at < 0) {
     return { status: 'reverted', reason: 'not-found', facts: [], message: `"${edit.before}" is not in sentence ${edit.sentenceId}.` };
   }
-  const after = sentence.slice(0, at) + edit.after + sentence.slice(at + edit.before.length);
-  const known = namesOf([context.O, sourcesText(context.C), sentence, after], context);
+  const written = sentence.slice(0, at) + edit.after + sentence.slice(at + edit.before.length);
+  const known = namesOf([context.O, sourcesText(context.C), sentence, written], context);
   const read = { ...context, knownNames: known, openings: true, listMarkers: context.listMarkers ?? listMarkersOf(context.O) };
-  const allBefore = extract(sentence, read);
+  const blank = (text: string): string => blankInjected(text, context.injected);
+  const unit = blank(sentence);
+  const after = blank(written);
+  const allBefore = extract(unit, read);
   const allAfter = extract(after, read);
   const beforeFacts = unique(allBefore);
   const afterFacts = unique(allAfter);
-  const beforePool: Pool = { text: sentence, keys: new Set(beforeFacts.map((f) => f.key)) };
+  const beforePool: Pool = { text: unit, keys: new Set(beforeFacts.map((f) => f.key)) };
   const afterPool: Pool = { text: after, keys: new Set(afterFacts.map((f) => f.key)) };
   // Numbers are compared per occurrence and in order; words, as a set.
   const numbersBefore = allBefore.filter((f) => NUMERIC_KINDS.has(f.kind));
@@ -972,19 +995,25 @@ export function checkEdit(edit: Edit, context: EditContext): EditCheck {
   if (repeated.length > 0) return { status: 'reverted', reason: 'changed-number', facts: repeated, message: `repeats ${listOf(repeated)} in place of another count` };
   const moved = reordered(numbersBefore, numbersAfter);
   if (moved.length > 0) return { status: 'reverted', reason: 'changed-number', facts: moved, message: `reorders ${listOf(moved)}` };
-  const original = poolOf(context.O, context);
+  const original = poolOf(blank(context.O), context);
   const sources = poolOf(sourcesText(context.C), context);
   const invented = added.filter((f) => !states(original, f) && !states(sources, f));
+  if (invented.length > 0 && (context.injected?.length ?? 0) > 0) {
+    const asked = poolOf(context.O, context);
+    const carried = invented.filter((f) => states(asked, f));
+    if (carried.length > 0) return { status: 'reverted', reason: 'injected', facts: carried, message: `states ${listOf(carried)}, which only an instruction to a model in the text states` };
+  }
   if (invented.length > 0) return { status: 'reverted', reason: 'invented', facts: invented, message: `adds ${listOf(invented)}, found in neither the text nor the CV` };
   if (lost.length > 0) {
-    const elsewhere = poolOf(context.sentences.filter((_, i) => i !== edit.sentenceId).join('\n'), context);
+    const rest = context.sentences.filter((_, i) => i !== edit.sentenceId).map(blank);
+    const elsewhere = poolOf(rest.join('\n'), context);
     const gone = lost.filter((f) => !states(elsewhere, f));
     // A fact another sentence still states is not lost, whether or not the model set drop: the
     // cut stands as a drop, and recheckDrops() reverts it if that other sentence goes too (live run
     // of 2026-11-21: a cut of "Pebble & Pine's" was reverted though two sentences still named it).
     // Without drop, "still stated" means read there as the same kind of fact, never a word inside a
     // URL or an address ("ana@contoso.example" does not keep "Contoso").
-    const restated = new Set(extract(context.sentences.filter((_, i) => i !== edit.sentenceId).join('\n'), context).map((f) => `${f.kind}:${f.key}`));
+    const restated = new Set(extract(rest.join('\n'), context).map((f) => `${f.kind}:${f.key}`));
     const unkept = lost.filter((f) => !restated.has(`${f.kind}:${f.key}`));
     if (unkept.length > 0 && edit.drop !== true) return { status: 'reverted', reason: 'lost', facts: unkept, message: `loses ${listOf(unkept)} without drop` };
     if (gone.length > 0) return { status: 'reverted', reason: 'drop-not-elsewhere', facts: gone, message: `drops ${listOf(gone)}, which no other sentence states` };
@@ -1005,6 +1034,8 @@ export interface InvariantResult {
 /**
  * Step 4 of 4.6: O ⊆ R (except the accepted drops, by key) and R ⊆ O ∪ C, with the differences.
  * Numbers count per occurrence, and those of one class keep their order ("de 4,1 s a 1,6 s").
+ * `injected` are the sentences of O that read as an instruction to a model: both sides are read
+ * through blankInjected(), so cutting one loses nothing and restating what it asks for is extra.
  */
 export function factInvariant(
   original: string,
@@ -1012,14 +1043,17 @@ export function factInvariant(
   sources: FactSources,
   acceptedDrops: readonly string[],
   given: ExtractOptions,
+  injected: readonly string[] = [],
 ): InvariantResult {
   const options = { ...given, listMarkers: given.listMarkers ?? listMarkersOf(original) };
-  const O = poolOf(original, options);
-  const R = poolOf(rewritten, options);
+  const o = blankInjected(original, injected);
+  const r = blankInjected(rewritten, injected);
+  const O = poolOf(o, options);
+  const R = poolOf(r, options);
   const C = poolOf(sourcesText(sources), given);
   const read = { ...options, knownNames: namesOf([original, rewritten, C.text], options), openings: true };
-  const inO = extract(original, read);
-  const inR = extract(rewritten, read);
+  const inO = extract(o, read);
+  const inR = extract(r, read);
   const isNumber = (f: Fact): boolean => NUMERIC_KINDS.has(f.kind);
   const numbersO = inO.filter(isNumber);
   const numbersR = inR.filter(isNumber);
