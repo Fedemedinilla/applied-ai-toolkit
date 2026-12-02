@@ -43,7 +43,7 @@ import { ResponseError } from '../../gateway/src/index.ts';
 import { diffHunks, renderEdits, splitSentences, SUBJECT, tidyDeletions, type Sentence } from './edits.ts';
 import { guideOf, readMessage, squash } from './diagnose.ts';
 import type { OutlineOutput } from './outputs.ts';
-import { factInvariant, factReport, type Fact } from './facts.ts';
+import { blankInjected, factInvariant, factReport, type Fact } from './facts.ts';
 import { restoreData } from './injection.ts';
 import { gatewayModelClient } from './model-client.ts';
 import { editProblem } from './outputs.ts';
@@ -224,11 +224,14 @@ async function twice<T>(stage: () => Promise<T>): Promise<T | null> {
   return null;
 }
 
-/** The outline with only the facts whose quote is in the source it names. */
+/**
+ * The outline with only the facts whose quote is in the source it names. A sentence that reads as
+ * an instruction to a model is no source (blankInjected): what it asks for is no fact to plan with.
+ */
 function checkedOutline(a: Analysis, o: OutlineOutput): OutlineOutput {
   const r = a.input.recipient;
   const source = {
-    text: squash(a.text),
+    text: squash(blankInjected(a.text, a.injected)),
     cv: squash([a.input.profile.cvMarkdown, ...(a.input.profile.extraFacts ?? [])].join('\n')),
     recipient: squash([r?.name, r?.org, r?.role, r?.previousMessage].filter((x): x is string => x !== undefined).join('\n')),
   };
