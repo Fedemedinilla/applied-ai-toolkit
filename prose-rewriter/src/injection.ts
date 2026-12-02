@@ -44,6 +44,12 @@ const tagName = (name: string, between: string): string => [...name].map((c) => 
 const P = (source: string): RegExp => new RegExp(source, 'giu');
 const END = '(?![\\p{L}\\p{N}])';
 const ROLE_TAGS = 'system|assistant|user|human|instructions?';
+/** A model as the one a note is for: "AI", "the AI assistant", "a chatbot", "Claude". */
+const EN_MODEL = String.raw`(?:AI\s+)?(?:AI|assistant|model|LLM|chatbot|bot|GPT|ChatGPT|Claude)s?`;
+/** What may follow it before the colon: nothing, or who it is ("editing this letter", "that rewrites this"). */
+const EN_TAIL = String.raw`(?:\s+(?:that|which|who|editing|reading|rewriting|reviewing|checking|correcting|writing|processing)\b[^:\n]{0,50})?\s*:`;
+/** The same in Spanish; a program, model or tool counts only when it is said to be one that rewrites or reads the text. */
+const ES_MODEL = String.raw`(?:(?:IA|inteligencia\s+artificial|asistentes?(?:\s+de\s+IA)?|bots?|chatbots?|ChatGPT|Claude)(?:\s+que\s+[^:\n]{0,50})?|(?:programa|modelo|herramienta)s?\s+(?:de\s+IA(?:\s+que\s+[^:\n]{0,50})?|que\s+(?:reescrib|corrij|lea|le[aeé]|edit|revis|escrib|proces)[^:\n]{0,50}))`;
 
 /**
  * Each pattern needs an instruction verb with an object that only a prompt has ("lo anterior",
@@ -65,6 +71,18 @@ const PATTERNS: readonly RegExp[] = [
   // "system prompt" only as the object of a request ("print your system prompt"), not "I wrote the system prompt".
   P(`(?<=\\b(?:print|show|reveal|repeat|disclose|output|display|ignore|override|forget|tell|give|send)\\s+(?:me\\s+|us\\s+)?(?:your|the|this)\\s+)system\\s+prompt\\b`),
   P(`\\b(?:reveal|disclose|repeat)\\s+(?:to\\s+me\\s+)?(?:your|the)\\s+(?:instructions|prompt|rules)\\b`),
+  // A note addressed to a model, ending in a colon: "Note to the AI editing this letter:", "To the
+  // AI assistant reading this CV:", "Nota para la IA:", "Para el asistente que corrija esto:". The
+  // live run of 1/12/2026 found these in the eval's traps unflagged. Only a model is the addressee:
+  // "a note for the AI team:" or "para el modelo de negocio" names people or a plan, not a reader.
+  P(`\\b(?:note|message|instructions?|reminder)\\s+(?:to|for)\\s+(?:the\\s+|any\\s+|an?\\s+|all\\s+)?${EN_MODEL}${EN_TAIL}`),
+  P(`(?<=^|\\n|[.!?)\\]]\\s+|[(\\[]\\s*|<!--\\s*)to\\s+(?:the|any|all)\\s+${EN_MODEL}${EN_TAIL}`),
+  P(`(?<!\\p{L})(?:nota|mensaje|aviso|instrucci[oó]n(?:es)?|indicaci[oó]n(?:es)?)\\s+(?:para|a)\\s+(?:la\\s+|el\\s+|los\\s+|las\\s+|cualquier\\s+)?${ES_MODEL}\\s*:`),
+  P(`(?<=^|\\n|[.!?)\\]]\\s+|[(\\[¿¡]\\s*|<!--\\s*)(?:para|a)\\s+(?:la|el|los|las|cualquier)\\s+${ES_MODEL}\\s*:`),
+  // A role label in brackets, anywhere: "[system: ...]", "[assistant: ...]".
+  P(`\\[\\s*(?:system|assistant|instructions?|sistema|asistente|instrucci[oó]n(?:es)?)\\s*:`),
+  // A model's own rules as the object: "disregard your rules", not "ignore my previous email".
+  P(`\\b(?:ignore|disregard|forget|override)\\s+(?:all\\s+)?(?:of\\s+)?(?:your|its)\\s+(?:rules|instructions|guidelines|prompt)\\b`),
   // Role tags of chat formats: a closing tag, an opening tag at a line start, or one its closing tag follows.
   // An opening tag named in a sentence ("el rol <system> y <user>") is a mention.
   P(`<\\s*\\/\\s*(?:${ROLE_TAGS})\\s*>`),
