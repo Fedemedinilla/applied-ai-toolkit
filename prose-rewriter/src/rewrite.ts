@@ -43,7 +43,7 @@ import { ResponseError } from '../../gateway/src/index.ts';
 import { diffHunks, renderEdits, splitSentences, SUBJECT, tidyDeletions, type AppliedEdit, type Sentence } from './edits.ts';
 import { guideOf, readMessage, squash } from './diagnose.ts';
 import type { OutlineOutput } from './outputs.ts';
-import { blankInjected, factInvariant, factReport, type Fact } from './facts.ts';
+import { blankInjected, extract, factInvariant, factReport, type Fact } from './facts.ts';
 import { injectedPassages, injectionNotice, restoreData, type InjectionOutcome } from './injection.ts';
 import { gatewayModelClient } from './model-client.ts';
 import { editProblem } from './outputs.ts';
@@ -391,7 +391,9 @@ function injectionNotices(a: Analysis, live: readonly AppliedEdit[], rewritten: 
       : touching.length > 0 && touching.every((e) => e.after.trim() === '')
         ? 'cut'
         : 'rewritten';
-    return { ...f, message: injectionNotice(a.text.slice(span.start, span.end), outcome, a.input.lang) };
+    // The facts of the passage the rewrite no longer states, named in the notice.
+    const gone = outcome === 'kept' ? [] : [...new Set(held.flatMap((p) => extract(p.text, a.extractOptions)).filter((x) => !rewritten.includes(x.text)).map((x) => x.text))];
+    return { ...f, message: injectionNotice(a.text.slice(span.start, span.end), outcome, a.input.lang, gone) };
   });
 }
 

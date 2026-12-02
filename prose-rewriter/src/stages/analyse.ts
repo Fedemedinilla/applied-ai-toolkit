@@ -14,7 +14,7 @@ import { lint } from '../../../slop-lint/src/lint.ts';
 import type { LintResult } from '../../../slop-lint/src/types.ts';
 import { splitSentences, textParts, type PartSpan, type Sentence } from '../edits.ts';
 import { blankInjected, factReport, inventory, type ExtractOptions, type FactSources, type LabelledFact } from '../facts.ts';
-import { injectedPassages, injectionFlags, injectionNotice } from '../injection.ts';
+import { injectedPieces, injectionFlags, injectionNotice } from '../injection.ts';
 import { defaultMode, defaultRegister, type Flag, type Mode, type Register, type RewriteInput, type RewriteResult } from '../types.ts';
 import { voiceProfile, type VoiceProfile } from '../voice.ts';
 
@@ -32,7 +32,7 @@ export interface Prepared {
   /** What C is made of (design 4.6): the CV, the recipient and the extra facts. */
   readonly sources: FactSources;
   readonly flags: Flag[];
-  /** The passages of the text that read as an instruction to a model, as written (injectedPassages). */
+  /** The passages of the text that read as an instruction to a model, as written, one piece per sentence they cross (injectedPieces). */
   readonly injected: readonly string[];
 }
 
@@ -68,7 +68,7 @@ export function prepare(raw: RewriteInput): Prepared {
     sentences,
     sources,
     flags: [...injectionFlags(text, 'texto', lang), ...cvFlags],
-    injected: injectedPassages(text, sentences).map((p) => p.text),
+    injected: injectedPieces(text, sentences),
   };
 }
 

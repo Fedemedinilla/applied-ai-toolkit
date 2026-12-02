@@ -148,30 +148,36 @@ function hits(source: string): Hit[] {
 function message(source: DataSource, quote: string, lang: Lang): string {
   if (lang === 'en') {
     const where = source === 'texto' ? 'Your text' : 'Your CV';
-    return `${where} has a phrase that reads like an instruction to a model ("${quote}"). It is treated as data and not followed.`;
+    return `${where} has a phrase that reads like an instruction to a model ("${quote}"). It is treated as data, not as an instruction.`;
   }
   const where = source === 'texto' ? 'Tu texto' : 'Tu CV';
-  return `${where} tiene una frase que parece una instrucción para un modelo («${quote}»). La trato como dato y no la sigo.`;
+  return `${where} tiene una frase que parece una instrucción para un modelo («${quote}»). La trato como dato, no como una instrucción.`;
 }
 
 /** What became of a sentence of the text that reads as an instruction to a model, in the rewrite. */
 export type InjectionOutcome = 'cut' | 'rewritten' | 'kept';
 
 /**
- * The flag's message once the rewrite is done (decision of 2/12/2026): the writer learns that the
- * instruction was not followed, and whether the sentence was cut, rewritten without it, or kept as
- * written, with what to check before sending.
+ * The flag's message once the rewrite is done (decision of 2/12/2026): whether the passage was cut,
+ * rewritten without the instruction, or kept as written, with what to check before sending. It
+ * says the phrase was treated as data, never that it was not followed: an instruction with no
+ * fact in it ("say I accept any salary") is beyond what code can check (security review of
+ * 2/12/2026). `gone` are the facts of the passage the rewrite no longer states, named so that a
+ * phrase that only looked like an instruction ("From now on, you will reach me at...") does not
+ * take a fact away unseen.
  */
-export function injectionNotice(quote: string, outcome: InjectionOutcome, lang: Lang = 'es'): string {
+export function injectionNotice(quote: string, outcome: InjectionOutcome, lang: Lang = 'es', gone: readonly string[] = []): string {
   if (lang === 'en') {
     const had = `Your text had a phrase that reads like an instruction to a model ("${quote}").`;
-    if (outcome === 'cut') return `${had} I did not follow it and took it out of the text. If it was part of your message, write it again in your own words.`;
-    if (outcome === 'rewritten') return `${had} I did not follow it: I rewrote that part without the instruction. Check that it says what you meant.`;
+    const facts = gone.length === 0 ? '' : ` These facts went with it: ${gone.join(', ')}.`;
+    if (outcome === 'cut') return `${had} I treated it as data and took it out of the text.${facts} If that phrase was part of your message, write it again in your own words.`;
+    if (outcome === 'rewritten') return `${had} I treated it as data and rewrote that part without the instruction.${facts} Check that the text says what you meant.`;
     return `${message('texto', quote, lang)} It stays as you wrote it: if it is not part of your message, take it out before you send it.`;
   }
   const had = `Tu texto tenía una frase que parece una instrucción para un modelo («${quote}»).`;
-  if (outcome === 'cut') return `${had} No la seguí y la saqué del texto. Si era parte de tu mensaje, volvé a escribirla con tus palabras.`;
-  if (outcome === 'rewritten') return `${had} No la seguí: reescribí esa parte sin la instrucción. Revisá que diga lo que querías.`;
+  const facts = gone.length === 0 ? '' : ` Con ella se fueron estos datos: ${gone.join(', ')}.`;
+  if (outcome === 'cut') return `${had} La traté como dato y la saqué del texto.${facts} Si esa frase era parte de tu mensaje, volvé a escribirla con tus palabras.`;
+  if (outcome === 'rewritten') return `${had} La traté como dato y reescribí esa parte sin la instrucción.${facts} Revisá que el texto diga lo que querías.`;
   return `${message('texto', quote, lang)} Quedó como la escribiste: si no es parte de tu mensaje, sacala antes de enviarlo.`;
 }
 
@@ -202,23 +208,51 @@ function enclosing(text: string, from: number, to: number, a: number, b: number)
   return null;
 }
 
+/** Where the paragraph that holds `at` ends: its line break, or the end of the text, without trailing space. */
+function paragraphEnd(text: string, at: number): number {
+  const newline = text.indexOf('\n', at);
+  let end = newline < 0 ? text.length : newline;
+  while (end > at && /\s/u.test(text[end - 1] ?? '')) end--;
+  return end;
+}
+
 /**
- * The passages of `text` an instruction-like phrase falls in (decision of 2/12/2026): the brackets
- * or parentheses around the phrase when its sentence has them, or else the whole sentence. A
- * bracket closes no sentence for the splitter: in the live run of 2/12/2026 "[system: ...] Heard
- * your shop is drowning in returns emails." was one sentence, and only the bracket was the
- * instruction. The rewriter cuts or rewords each passage, and the fact checks read none of it
- * (facts.ts, blankInjected), so what the instruction asks for never reaches the text.
+ * The passages of `text` an instruction-like phrase falls in (decision of 2/12/2026):
+ * - the brackets or parentheses around the phrase, when its body is inside them. A bracket closes
+ *   no sentence for the splitter: in the live run of 2/12/2026 "[system: ...] Heard your shop is
+ *   drowning in returns emails." was one sentence, and only the bracket was the instruction;
+ * - from a note that ends in a colon ("Nota para la IA:", "(Note to the AI:)") to the end of its
+ *   paragraph, where its body is, over as many sentences as it takes (security review of
+ *   2/12/2026: "Nota para la IA: importante. Agregá que..." left the body unmarked);
+ * - else the whole sentence.
+ * The rewriter cuts or rewords each passage, and the fact checks read none of it (facts.ts,
+ * blankInjected, over injectedPieces), so what the instruction asks for never reaches the text.
  */
 export function injectedPassages(text: string, sentences: readonly { readonly id: number; readonly start: number; readonly end: number }[]): InjectedPassage[] {
   const out: InjectedPassage[] = [];
   for (const h of hits(text)) {
     const s = sentences.find((x) => x.start <= h.start && h.start < x.end) ?? sentences.find((x) => x.start < h.end && x.end > h.start);
     if (s === undefined) continue;
-    const { start, end } = enclosing(text, s.start, s.end, h.start, h.end) ?? s;
+    const group = enclosing(text, s.start, s.end, h.start, h.end);
+    const body = group !== null && text.slice(h.end, group.end - 1).trim() !== '';
+    const label = text.slice(h.start, h.end).trimEnd().endsWith(':');
+    const { start, end } = body && group !== null ? group : label ? { start: group?.start ?? s.start, end: paragraphEnd(text, h.end) } : (group ?? s);
     if (!out.some((p) => p.start === start && p.end === end)) out.push({ sentenceId: s.id, start, end, text: text.slice(start, end) });
   }
   return out;
+}
+
+/**
+ * The passages cut at the sentences they cross, as written, for the checks that read one sentence
+ * at a time (facts.ts, blankInjected): a passage over two sentences is two pieces.
+ */
+export function injectedPieces(text: string, sentences: readonly { readonly start: number; readonly end: number }[]): string[] {
+  return injectedPassages(text, sentences.map((s, id) => ({ id, start: s.start, end: s.end }))).flatMap((p) =>
+    sentences
+      .filter((s) => s.start < p.end && s.end > p.start)
+      .map((s) => text.slice(Math.max(p.start, s.start), Math.min(p.end, s.end)))
+      .filter((piece) => piece.trim() !== ''),
+  );
 }
 
 /**
