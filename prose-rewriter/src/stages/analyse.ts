@@ -13,8 +13,8 @@
 import { lint } from '../../../slop-lint/src/lint.ts';
 import type { LintResult } from '../../../slop-lint/src/types.ts';
 import { splitSentences, textParts, type PartSpan, type Sentence } from '../edits.ts';
-import { factReport, inventory, type ExtractOptions, type FactSources, type LabelledFact } from '../facts.ts';
-import { injectionFlags } from '../injection.ts';
+import { blankInjected, factReport, inventory, type ExtractOptions, type FactSources, type LabelledFact } from '../facts.ts';
+import { injectedSentenceIds, injectionFlags } from '../injection.ts';
 import { defaultMode, defaultRegister, type Flag, type Mode, type Register, type RewriteInput, type RewriteResult } from '../types.ts';
 import { voiceProfile, type VoiceProfile } from '../voice.ts';
 
@@ -32,6 +32,8 @@ export interface Prepared {
   /** What C is made of (design 4.6): the CV, the recipient and the extra facts. */
   readonly sources: FactSources;
   readonly flags: Flag[];
+  /** The sentences of the text that read as an instruction to a model, as written (injectedSentenceIds). */
+  readonly injected: readonly string[];
 }
 
 /** S0. `input` is already parsed with RewriteInput. */
@@ -58,13 +60,16 @@ export function prepare(raw: RewriteInput): Prepared {
   };
   // A flag's span points into the text, so the CV's flags keep only their message.
   const cvFlags = injectionFlags(input.profile.cvMarkdown, 'perfil', lang).map(({ span: _span, ...flag }) => flag);
+  const sentences = splitSentences(text, lang);
+  const injected = new Set(injectedSentenceIds(text, sentences));
   return {
     input,
     text,
     parts: textParts(text, lang),
-    sentences: splitSentences(text, lang),
+    sentences,
     sources,
     flags: [...injectionFlags(text, 'texto', lang), ...cvFlags],
+    injected: sentences.filter((s) => injected.has(s.id)).map((s) => s.text),
   };
 }
 
@@ -97,7 +102,8 @@ export function analyse(p: Prepared): Analysis {
   const { genre, lang } = input;
   const result = lintAs(input, text);
   const extractOptions: ExtractOptions = { lang, ...(input.profile.anchors === undefined ? {} : { anchors: input.profile.anchors }) };
-  const inv = inventory(text, p.sources, extractOptions);
+  // A fact only an instruction to a model states is none of the writer's: no not-in-cv flag for it.
+  const inv = inventory(blankInjected(text, p.injected), p.sources, extractOptions);
   return {
     ...p,
     mode: input.mode ?? defaultMode(genre),

@@ -155,6 +155,16 @@ function message(source: DataSource, quote: string, lang: Lang): string {
 }
 
 /**
+ * The ids of the sentences an instruction-like phrase of `text` falls in (decision of 2/12/2026):
+ * the rewriter cuts or rewords each one, and the fact checks read none of it (facts.ts,
+ * blankInjected), so what the instruction asks for never reaches the text.
+ */
+export function injectedSentenceIds(text: string, sentences: readonly { readonly id: number; readonly start: number; readonly end: number }[]): number[] {
+  const spans = hits(text);
+  return sentences.filter((s) => spans.some((h) => h.start < s.end && h.end > s.start)).map((s) => s.id);
+}
+
+/**
  * Stage S0 of 4.4: the instruction-like phrases of the user's text or CV, as flags of kind
  * `injection` with their span in `text`. The message is in `lang`, Spanish by default, as the
  * tool's own labels are.

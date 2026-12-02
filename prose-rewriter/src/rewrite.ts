@@ -254,7 +254,7 @@ function repairDraft(a: Analysis, unit: Sentence, draft: string): { body: string
   let removed = 0;
   for (let pass = 0; pass < 2; pass++) {
     const rewritten = a.text.slice(0, unit.start) + body + a.text.slice(unit.end);
-    const extra = factInvariant(a.text, rewritten, a.sources, [], a.extractOptions).extra.map((f) => f.start - unit.start);
+    const extra = factInvariant(a.text, rewritten, a.sources, [], a.extractOptions, a.injected).extra.map((f) => f.start - unit.start);
     const bad = splitSentences(body, a.input.lang).filter((s) => extra.some((at) => at >= s.start && at < s.end));
     if (bad.length === 0) break;
     for (const s of [...bad].reverse()) body = body.slice(0, s.start) + body.slice(s.end);
@@ -380,7 +380,7 @@ function assemble(a: Analysis, units: Parameters<typeof liveEdits>[1], proposals
   const live = tidyDeletions(a.text, liveEdits(a, units, proposals));
   const rewritten = renderEdits(a.text, live);
   const drops = proposals.flatMap((p) => (p.status === 'live' && p.check?.status === 'accepted' ? p.check.dropped.map((f) => f.key) : []));
-  const invariant = factInvariant(a.text, rewritten, a.sources, drops, a.extractOptions);
+  const invariant = factInvariant(a.text, rewritten, a.sources, drops, a.extractOptions, a.injected);
   const invented = proposals.some((p) => p.check?.status === 'reverted' && p.check.reason === 'invented');
   const status =
     invariant.extra.length > 0 || outcome.extraInvented
