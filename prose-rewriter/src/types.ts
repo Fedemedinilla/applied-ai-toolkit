@@ -203,6 +203,9 @@ export type Strategy = (typeof STRATEGIES)[number];
  * taken on F6b's fourth real-model run (33 fictional cases): against the original it scored about
  * as well as 'staged' (20/23 against 21/24), kept the voice a little more often (21/23 against
  * 20/24), had no hard failure, and cost 13% to 61% of the staged median per rewrite, by genre (README, "Measured").
+ * Confirmed for redaccion on 1/12/2026 (111 fictional cases, the evals' single-guarded variant): no
+ * hard failure against 10 for the same call without the checks, cohesion within the margin, and
+ * about the same median cost; 'drafted' failed cohesion and its median cost 2.6 to 3.4 times as much.
  */
 export const DEFAULT_STRATEGY: Strategy = 'single';
 
