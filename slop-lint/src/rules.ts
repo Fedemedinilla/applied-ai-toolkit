@@ -1287,6 +1287,12 @@ export const RULES: readonly Rule[] = [...PATTERN_RULES, ...STRUCTURAL_RULES];
 const WORD = String.raw`[\p{L}\p{N}'’-]+`;
 const PRESENCE_EN = String.raw`(?:digital|online|social\s+media)\s+presence`;
 const PRESENCE_ES = String.raw`presencia\s+(?:digital|online|en\s+(?:l(?:í|i\u0301|i)nea|internet|redes(?:\s+sociales)?))`;
+/**
+ * The endings of the Spanish verbs of MAIL-05: infinitive, gerund, present, the voseo imperative, preterite, and
+ * the future and conditional built on the infinitive ("potenciaremos", "fortalecería"). Each accent may be typed
+ * composed or decomposed (NFD).
+ */
+const VERB_END_ES = String.raw`(?:(?:ar|er)(?:(?:é|e\u0301)|(?:á|a\u0301)[sn]?|emos|(?:í|i\u0301)a(?:s|mos|n)?)|ar|er|ando|iendo|amos|emos|an|en|a|e|o|(?:á|a\u0301)|(?:é|e\u0301)|(?:ó|o\u0301))`;
 const STRONG_ES = String.raw`(?:s(?:ó|o\u0301|o)lida|fuerte|activa|robusta)`;
 
 /**
@@ -1449,7 +1455,7 @@ const mail: Rule[] = [
       ]),
       es: wordList([
         String.raw`llev\p{L}*\s+(?:${WORD}\s+){0,4}?al\s+(?:siguiente|pr(?:ó|o\u0301|o)ximo)\s+nivel(?!\s+del?${E})`,
-        String.raw`(?:potenci|impuls|fortalec|elev|maximiz|consolid)(?:ar|er|ando|iendo|amos|emos|an|en|a|á|e|o|é|ó)(?:l[oa]s?|te|nos|les?)?\s+(?:${WORD}\s+){0,3}?${PRESENCE_ES}`,
+        String.raw`(?:potenci|impuls|fortalec|elev|maximiz|consolid)${VERB_END_ES}(?:l[oa]s?|te|nos|les?)?\s+(?:${WORD}\s+){0,3}?${PRESENCE_ES}`,
         String.raw`presencia\s+(?:digital|online)\s+${STRONG_ES}`,
         String.raw`${STRONG_ES}\s+presencia\s+(?:digital|online)`,
         String.raw`(?:nuevas?\s+)?oportunidad(?:es)?\s+emocionantes?|emocionantes?\s+(?:nuevas?\s+)?oportunidad(?:es)?`,
