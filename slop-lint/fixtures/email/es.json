@@ -251,7 +251,7 @@
     {
       "id": "email-es-06",
       "kind": "human",
-      "text": "Hola, Inés:\n\nPara publicar el viernes me faltan tres cosas:\n- el logo en SVG\n- los textos de la página de precios\n- el acceso al hosting\nCon eso lo dejo online el lunes temprano.\n\nAbrazo,\nNico",
+      "text": "Hola, Inés:\n\nPara publicar el lunes me faltan tres cosas:\n- el logo en SVG\n- los textos de la página de precios\n- el acceso al hosting\nCon eso lo dejo online temprano.\n\nAbrazo,\nNico",
       "variety": "rioplatense",
       "sentences": [
         {
@@ -260,7 +260,7 @@
           "rules": []
         },
         {
-          "text": "Para publicar el viernes me faltan tres cosas:",
+          "text": "Para publicar el lunes me faltan tres cosas:",
           "slop": false,
           "rules": []
         },
@@ -280,7 +280,7 @@
           "rules": []
         },
         {
-          "text": "Con eso lo dejo online el lunes temprano.",
+          "text": "Con eso lo dejo online temprano.",
           "slop": false,
           "rules": []
         },
@@ -337,7 +337,9 @@
         {
           "text": "No se trata solo de diseño, se trata de resultados.",
           "slop": true,
-          "rules": []
+          "rules": [
+            "EST-01"
+          ]
         },
         {
           "text": "Estoy convencido que puedo aportar un gran valor a su organización.",

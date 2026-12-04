@@ -6,7 +6,7 @@
     {
       "id": "follow-up-en-01",
       "kind": "human",
-      "text": "Subject: Re: Slow load on the Velmora store\n\nHi Ines,\n\nI wrote to you on 2 October about the store’s load time. I measured it again yesterday and it is still at 6 seconds, so the note still applies.\nShall I send it, or would 15 minutes on Thursday suit you better?\n\nBest,\nTom",
+      "text": "Subject: Re: Slow load on the Velmora store\n\nHi Ines,\n\nI wrote to you on 2 October about the store’s load time. I measured it again yesterday and it’s still at 6 seconds, so the note still applies.\nShall I send it, or would 15 minutes on Thursday suit you better?\n\nBest,\nTom",
       "previous": "Hi Ines,\n\nOn 2 October I measured the Velmora store with PageSpeed from a phone, and the home page took 6.1 seconds to show the first product. If it helps, I can send the two-page note with what I found.\n\nBest,\nTom",
       "sentences": [
         {
@@ -25,7 +25,7 @@
           "rules": []
         },
         {
-          "text": "I measured it again yesterday and it is still at 6 seconds, so the note still applies.",
+          "text": "I measured it again yesterday and it’s still at 6 seconds, so the note still applies.",
           "slop": false,
           "rules": []
         },
@@ -312,7 +312,7 @@
     {
       "id": "follow-up-en-07",
       "kind": "human",
-      "text": "Hi Ines,\n\nIn my note of 2 October I asked whether the report would help. I have it ready in case: it is two pages and you do not need to reply to read it.\n\nBest,\nTom",
+      "text": "Hi Ines,\n\nIn my note of 2 October I asked whether the report would help. I have it ready in case: it’s two pages and you don’t need to reply to read it.\n\nBest,\nTom",
       "previous": "Hi Ines,\n\nOn 2 October I measured the Velmora store with PageSpeed from a phone, and the home page took 6.1 seconds to show the first product. If it helps, I can send the two-page note with what I found.\n\nBest,\nTom",
       "sentences": [
         {
@@ -326,7 +326,7 @@
           "rules": []
         },
         {
-          "text": "I have it ready in case: it is two pages and you do not need to reply to read it.",
+          "text": "I have it ready in case: it’s two pages and you don’t need to reply to read it.",
           "slop": false,
           "rules": []
         },
