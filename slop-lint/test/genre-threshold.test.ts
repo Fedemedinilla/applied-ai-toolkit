@@ -19,9 +19,9 @@ function meets(genre: (typeof LABELED_GENRES)[number]): boolean {
   return human.level1Findings === 0 && level2.fpRate.num <= EXPERIMENTAL_EXIT.maxLevel2FalsePositiveRate * level2.fpRate.den;
 }
 
-const humanSentences = (genre: string) =>
+const humanSentences = (genre: string, lang: string) =>
   sets
-    .filter((s) => s.genre === genre)
+    .filter((s) => s.genre === genre && s.lang === lang)
     .flatMap((s) => s.items.filter((i) => i.kind === 'human'))
     .reduce((n, i) => n + i.sentences.length, 0);
 
@@ -33,11 +33,12 @@ describe('leaving experimental (D3)', () => {
     }
   });
 
-  it('holds whatsapp only while its human set is too small to bound a 2 % rate', () => {
+  it('holds whatsapp only while the human set of one of its languages is too small to bound a 2 % rate', () => {
     // With 0 false positives, ruling out a 2 % rate at 95 % confidence takes 149 sentences:
-    // ln(0.05) / ln(0.98) = 148.3. Once the set reaches that, the hold has to be reviewed.
+    // ln(0.05) / ln(0.98) = 148.3. Each language needs its own 149, so English sentences cannot
+    // stand in for Spanish ones. Once both reach that, the hold has to be reviewed.
     expect(Object.keys(HELD_EXPERIMENTAL)).toEqual(['whatsapp']);
-    expect(humanSentences('whatsapp')).toBeLessThan(149);
+    expect(Math.min(humanSentences('whatsapp', 'es'), humanSentences('whatsapp', 'en'))).toBeLessThan(149);
   });
 
   it('keeps the cover letter, the catalog as it is, out of the question', () => {
