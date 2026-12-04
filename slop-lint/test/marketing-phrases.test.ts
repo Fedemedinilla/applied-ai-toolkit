@@ -25,6 +25,10 @@ describe('MAIL-05, marketing stock phrases', () => {
     ['We help you maintain an active social media presence.', 'active social media presence'],
     ['I am open to exploring exciting new opportunities.', 'exciting new opportunities'],
     ['It is an exciting opportunity for the team.', 'exciting opportunity'],
+    // Review of 4/12: capitals, a curly apostrophe inside the phrase and a line break between its words.
+    ['TAKE YOUR BUSINESS TO THE NEXT LEVEL.', 'TAKE YOUR BUSINESS TO THE NEXT LEVEL'],
+    ['I can take your company’s brand to the next level.', 'take your company’s brand to the next level'],
+    ['I would love to boost your\ndigital presence.', 'boost your\ndigital presence'],
   ];
   const spanish: Array<[string, string]> = [
     ['Puedo llevar tu negocio al siguiente nivel.', 'llevar tu negocio al siguiente nivel'],
@@ -36,6 +40,14 @@ describe('MAIL-05, marketing stock phrases', () => {
     ['Se trata de construir una presencia digital sólida.', 'presencia digital sólida'],
     ['Estoy abierta a nuevas oportunidades emocionantes.', 'nuevas oportunidades emocionantes'],
     ['Es una emocionante oportunidad para el equipo.', 'emocionante oportunidad'],
+    // Review of 4/12: the future and the conditional, which the first version missed.
+    ['Potenciaremos tu presencia digital.', 'Potenciaremos tu presencia digital'],
+    ['Te potenciaría la presencia online.', 'potenciaría la presencia online'],
+    ['Fortaleceremos su presencia en línea.', 'Fortaleceremos su presencia en línea'],
+    // Accents typed decomposed (NFD), as REG-02 accepts them.
+    ['Buscamos una presencia digital so\u0301lida.', 'presencia digital so\u0301lida'],
+    ['Quiero llevar tu negocio al pro\u0301ximo nivel.', 'llevar tu negocio al pro\u0301ximo nivel'],
+    ['Potencia\u0301 tu presencia en li\u0301nea.', 'Potencia\u0301 tu presencia en li\u0301nea'],
   ];
 
   for (const genre of GENRES) {
