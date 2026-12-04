@@ -18,7 +18,7 @@ The same hand wrote the texts and knows the catalog, so the slop texts lean on p
 | genre | lang | texts | human | slop | sentences | slop sentences | slop with no rule named, reported anyway |
 |---|---|---|---|---|---|---|---|
 | email | es | 12 | 7 | 5 | 92 | 21 | 0.17 (1/6) |
-| email | en | 12 | 7 | 5 | 92 | 18 | 0.00 (0/4) |
+| email | en | 12 | 7 | 5 | 92 | 18 | 0.00 (0/3) |
 | follow-up | es | 10 | 6 | 4 | 72 | 12 | 0.00 (0/3) |
 | follow-up | en | 10 | 6 | 4 | 72 | 12 | 0.00 (0/3) |
 | whatsapp | es | 10 | 6 | 4 | 33 | 11 | 0.00 (0/3) |
@@ -39,9 +39,9 @@ The criterion for whatsapp to leave experimental is zero here (design 3.6).
 | genre | level | precision | recall | false-positive rate |
 |---|---|---|---|---|
 | email | 1 | 1.00 (20/20) | 1.00 (20/20) | 0.00 (0/145) |
-| email | 2 | 0.71 (15/21) | 0.83 (15/18) | 0.04 (6/145) |
+| email | 2 | 0.73 (16/22) | 0.84 (16/19) | 0.04 (6/145) |
 | email | 3 | 1.00 (2/2) | n/a | 0.00 (0/145) |
-| email | any | 0.83 (29/35) | 0.97 (28/29) | 0.04 (6/145) |
+| email | any | 0.83 (30/36) | 0.97 (29/30) | 0.04 (6/145) |
 | follow-up | 1 | 1.00 (9/9) | 1.00 (9/9) | 0.00 (0/120) |
 | follow-up | 2 | 1.00 (10/10) | 0.90 (9/10) | 0.00 (0/120) |
 | follow-up | 3 | n/a | n/a | 0.00 (0/120) |
@@ -76,7 +76,7 @@ Only the rules that fired or that a label names, per genre.
 | email | LEX-08 | 3 | sentence | 0 | 1 | 0 | 0.00 (0/1) | n/a | 0.01 (1/184) |
 | email | MAIL-01 | 1 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/183) |
 | email | MAIL-02 | 2 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/183) |
-| email | MAIL-03 | 2 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/183) |
+| email | MAIL-03 | 2 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/182) |
 | email | MAIL-04 | 2 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/182) |
 | email | REG-02 | 2 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/182) |
 | email | RET-01 | 2 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/182) |

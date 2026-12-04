@@ -1333,19 +1333,35 @@ const mail: Rule[] = [
     kind: 'pattern',
     id: 'MAIL-03',
     name: 'Generic subject line',
-    lang: 'es',
+    lang: 'both',
     level: 2,
     severity: 'medium',
     // Without the m flag, ^ is the start of the text: only a subject on the first line counts.
-    patterns: { es: String.raw`(?<=^\s*(?:asunto|subject)[ \t]*:[^\n]*)${B}oportunidad(?:es)?[ \t]+emocionantes?${E}` },
+    patterns: {
+      es: String.raw`(?<=^\s*(?:asunto|subject)[ \t]*:[^\n]*)${B}oportunidad(?:es)?[ \t]+emocionantes?${E}`,
+      en: String.raw`(?<=^\s*(?:asunto|subject)[ \t]*:[^\n]*)${B}exciting[ \t]+(?:new[ \t]+)?opportunit(?:y|ies)${E}`,
+    },
     flags: 'giu',
     message: 'Generic subject. It says nothing the reader can sort the mail by.',
     suggestion: 'Role, name and one fact: "Analista de datos · Ana Ruiz · Power BI y Python".',
-    source: { evidence: ['SÍNTESIS'], ref: 'Section 11, item 8 (subject: role, name and a fact; not "Oportunidad emocionante")', section: '11' },
+    source: {
+      evidence: ['SÍNTESIS', 'REPORTADO'],
+      ref:
+        'Section 11, item 8 (subject: role, name and a fact; not "Oportunidad emocionante"); for English, Tracker, "Email Subject Line Tips to ' +
+        'Boost Recruiting Outreach" (tracker-rms.com/blog/email-subject-line), read on 4 December 2026: messages should name skills ' +
+        '"rather than vague terms like \u201cexciting opportunity\u201d"',
+      section: '11',
+    },
     deviation:
       'The subject is read from a first line that starts with "Asunto:" or "Subject:" (design decision D6). The report names one generic ' +
-      'subject and no list, so only that phrase and its plural are matched; a subject that lacks the role, the name or the fact is not reported.',
-    examples: [{ lang: 'es', fire: 'Asunto: Oportunidad emocionante\n\nHola, Laura:', pass: 'Asunto: Analista de datos · Ana Ruiz · Power BI\n\nHola, Laura:' }],
+      'subject and no list, so only that phrase and its plural are matched; a subject that lacks the role, the name or the fact is not reported. ' +
+      'The English pattern is the same phrase in English, "exciting opportunity", its plural and "exciting new opportunity"; the report ' +
+      'gives only the Spanish example, and a recruiting vendor blog (REPORTADO) names the English one. "Interesting opportunity", which ' +
+      'Workable lists as an over-used subject, is left out: no source treats it as a sign of a generated mail.',
+    examples: [
+      { lang: 'es', fire: 'Asunto: Oportunidad emocionante\n\nHola, Laura:', pass: 'Asunto: Analista de datos · Ana Ruiz · Power BI\n\nHola, Laura:' },
+      { lang: 'en', fire: 'Subject: Exciting opportunity\n\nHi Dana,', pass: 'Subject: Data analyst · Sam Ortiz · Power BI\n\nHi Dana,' },
+    ],
   },
   {
     kind: 'pattern',

@@ -501,6 +501,31 @@ describe('MAIL-03, a generic subject', () => {
     expect(ids(inBody, { lang: 'es', genre: 'email' })).not.toContain('MAIL-03');
     expect(ids(notFirst, { lang: 'es', genre: 'email' })).not.toContain('MAIL-03');
   });
+
+  // The English form of the report's example. The labelled set had it as slop with no rule (email-en-07).
+  const bodyEn = '\n\nHi Dana,\n\nI rebuilt the sales dashboard for 2024.\n\nBest,\nSam';
+
+  it('fires on "exciting opportunity" and its plural or "new" form in an English subject', () => {
+    const subjects: Array<[string, string]> = [
+      ['Subject: Exciting opportunity', 'exciting opportunity'],
+      ['Subject: An exciting new opportunity at Fictional Data', 'exciting new opportunity'],
+      ['Subject: Exciting opportunities in analytics', 'exciting opportunities'],
+    ];
+    for (const genre of ['email', 'follow-up'] as const) {
+      for (const [subject, phrase] of subjects) {
+        const f = lint(subject + bodyEn, { lang: 'en', genre }).findings.find((x) => x.ruleId === 'MAIL-03');
+        expect(f, `${genre}: ${subject}`).toMatchObject({ level: 2, severity: 'medium', line: 1 });
+        expect(f?.match.toLowerCase()).toBe(phrase);
+      }
+    }
+    expect(ids(`Subject: Exciting opportunity${bodyEn}`, { lang: 'en' })).not.toContain('MAIL-03');
+  });
+
+  it('leaves an English subject that names the role, and the phrase outside the subject line, alone', () => {
+    expect(ids(`Subject: Data analyst · Sam Ortiz · Power BI and Python${bodyEn}`, { lang: 'en', genre: 'email' })).not.toContain('MAIL-03');
+    expect(ids(`Subject: Data analyst\n\nHi Dana,\n\nIt sounds like an exciting opportunity.`, { lang: 'en', genre: 'email' })).not.toContain('MAIL-03');
+    expect(ids(`Subject: Exciting results from the March test${bodyEn}`, { lang: 'en', genre: 'email' })).not.toContain('MAIL-03');
+  });
 });
 
 describe('SEG-03, a follow-up that copies the earlier message', () => {
