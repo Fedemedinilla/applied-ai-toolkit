@@ -62,3 +62,4 @@ No test enforces these. They are how Federico wants the work done.
 - A judge that fails a piece for a `[COMPLETAR: ...]` slot counts the same slot twice. Cohesion and channel-fit read a slot as filled, and `slotReport()` counts the slots apart.
 - The sentence splitter joins a bracket with no period to the sentence after it. Mark the bracket, not the sentence (`injectedPassages()`).
 - Measure before claiming. A regex suspected of quadratic time took 146 ms on 400,000 characters.
+- Run the tests after `git add`. `test/audit-scope/units.test.ts` reads the files git tracks, so a new file passes locally while it is untracked and fails in CI until it belongs to an audit unit in `test/audit-scope/units.ts`.
