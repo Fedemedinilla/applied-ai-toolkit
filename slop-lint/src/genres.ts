@@ -4,8 +4,10 @@
  *
  * The cover-letter profile is the catalog with today's thresholds; test/genres.test.ts checks it
  * against the constants in structural.ts and rules.ts so the two cannot drift apart. The other
- * profiles are experimental: no labelled set has measured their false positives yet, so every
- * number they leave at the cover-letter value is still to be measured, not a calibrated choice.
+ * profiles are experimental. A small labelled set measured their false positives
+ * (research/genre-eval-report.md), but the threshold that takes a profile out of experimental (design
+ * decision D3) is not set yet, so every number they leave at the cover-letter value is still a default,
+ * not a calibrated choice.
  */
 import { messageFor } from './messages.ts';
 import { ruleById } from './rules.ts';
@@ -26,7 +28,7 @@ export interface GenreProfile {
   /** The shared Tier 2 budget per text. */
   tier2Budget: number;
   thresholds: StructuralThresholds;
-  /** True until a labelled set measures the profile's false positives. */
+  /** True until the profile meets a false-positive threshold set from the labelled set (design decision D3). */
   experimental: boolean;
 }
 
