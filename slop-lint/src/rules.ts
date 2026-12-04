@@ -392,7 +392,7 @@ const structure: PatternRule[] = [
     severity: 'high',
     patterns: {
       es:
-        String.raw`(?<![\p{L}])no (?:es|son|era|fue|se trata de)(?: (?:solo|sólo|solamente|simplemente))?[^.;!?\n]{1,60}[,:;—–]\s*(?:es|son|sino|se trata de)(?![\p{L}])` +
+        String.raw`(?<![\p{L}])no (?:(?:es|son|era|fue|se trata de)(?: (?:solo|sólo|solamente|simplemente))?|se trata (?:solo|sólo|solamente|simplemente) de)[^.;!?\n]{1,60}[,:;—–]\s*(?:es|son|sino|se trata de)(?![\p{L}])` +
         String.raw`|(?<![\p{L}])no (?:es|son|era|fue) (?:solo|sólo|solamente|simplemente) [^.!?\n]{1,60}[.!]\s+(?:es|son|era|fue)(?![\p{L}])`,
       en:
         String.raw`(?<![\p{L}])(?:(?:it['’]s|it is|this is|that['’]s|they['’]re|it was) not|isn['’]t|aren['’]t|wasn['’]t)` +
@@ -406,7 +406,7 @@ const structure: PatternRule[] = [
     deviation:
       'In English, a plain "it\'s not X, but Y" only fires with just/only/merely; without them it is an ordinary contrast. ' +
       'Adds the two-sentence form ("This is not just a tool. It\'s a platform."), which the report\'s one-sentence regex misses, ' +
-      'only with just/only/merely (solo/simplemente). Line breaks end the match.',
+      'only with just/only/merely (solo/simplemente). Line breaks end the match. In Spanish the adverb may come before or after "de" ("no se trata solo de", "no se trata de solo").',
     examples: [
       { lang: 'es', fire: 'Los datos no son solo números: son la clave.', pass: 'Los datos no son públicos.' },
       { lang: 'en', fire: "It's not just a job, it's a calling.", pass: "It's not cheap, but it pays for itself in a month." },

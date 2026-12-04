@@ -38,7 +38,7 @@ The criterion for whatsapp to leave experimental is zero here (design 3.6).
 
 | genre | level | precision | recall | false-positive rate |
 |---|---|---|---|---|
-| email | 1 | 1.00 (20/20) | 1.00 (20/20) | 0.00 (0/145) |
+| email | 1 | 1.00 (21/21) | 1.00 (20/20) | 0.00 (0/145) |
 | email | 2 | 0.74 (17/23) | 0.89 (17/19) | 0.04 (6/145) |
 | email | 3 | 1.00 (1/1) | n/a | 0.00 (0/145) |
 | email | any | 0.83 (30/36) | 0.97 (29/30) | 0.04 (6/145) |
@@ -59,7 +59,7 @@ Only the rules that fired or that a label names, per genre.
 |---|---|---|---|---|---|---|---|---|---|
 | email | ESP-02 | 2 | text | 5 | 0 | 0 | 1.00 (5/5) | 1.00 (5/5) | 0.00 (0/19) |
 | email | ESP-04 | 1 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/183) |
-| email | EST-01 | 1 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/183) |
+| email | EST-01 | 1 | sentence | 1 | 1 | 0 | 0.50 (1/2) | 1.00 (1/1) | 0.01 (1/183) |
 | email | EST-04 | 1 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/183) |
 | email | EST-05 | 1 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/182) |
 | email | EST-09 | 2 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/182) |
@@ -109,6 +109,7 @@ Sentence 0 is the whole text. "on slop" says the sentence is labelled slop for a
 
 | genre | text | sentence | rule | level | on slop |
 |---|---|---|---|---|---|
+| email | email-es-07 | 5 | EST-01 | 1 | yes |
 | email | email-es-04 | 0 | EST-11 | 2 | no |
 | email | email-en-04 | 0 | EST-11 | 2 | no |
 | email | email-es-06 | 3 | FMT-01-LIST | 2 | no |
