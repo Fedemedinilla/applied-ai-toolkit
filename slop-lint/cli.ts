@@ -223,7 +223,7 @@ function main(): number {
   const warnExperimental = (genre: Genre): void => {
     if (!GENRE_PROFILES[genre].experimental || warned.has(genre)) return;
     warned.add(genre);
-    process.stderr.write(`slop-lint: the ${genre} profile is experimental; no labelled set has measured its false positives yet\n`);
+    process.stderr.write(`slop-lint: the ${genre} profile is experimental; a small labelled set measured its false positives, and no threshold is set yet\n`);
   };
 
   if (args.listRules) {

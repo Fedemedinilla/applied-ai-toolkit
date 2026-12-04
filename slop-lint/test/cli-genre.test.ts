@@ -33,7 +33,7 @@ describe('--genre', () => {
   it('says on stderr that a new profile is experimental, and says nothing for a cover letter', () => {
     const r = run([WHATSAPP, '--lang', 'es', '--genre=whatsapp']);
     expect(r.status).toBe(0);
-    expect(r.stderr).toBe("slop-lint: the whatsapp profile is experimental; no labelled set has measured its false positives yet\n");
+    expect(r.stderr).toBe("slop-lint: the whatsapp profile is experimental; a small labelled set measured its false positives, and no threshold is set yet\n");
     expect(run([WHATSAPP, '--lang', 'es', '--genre', 'cover-letter']).stderr).toBe('');
     expect(run([WHATSAPP, '--lang', 'es']).stderr).toBe('');
   });
