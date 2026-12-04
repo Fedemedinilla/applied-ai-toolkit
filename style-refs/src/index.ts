@@ -14,7 +14,7 @@
  */
 import { z } from 'zod';
 
-/** The four genres of the design. slop-lint gains the same list in phase F1. */
+/** The four genres of the design, the same list as slop-lint's GENRES (slop-lint/src/genres.ts). */
 export const GENRES = ['cover-letter', 'email', 'follow-up', 'whatsapp'] as const;
 export type Genre = (typeof GENRES)[number];
 

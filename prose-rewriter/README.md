@@ -2,7 +2,7 @@
 
 prose-rewriter takes a text you wrote: a cover letter, an email, a follow-up or a WhatsApp message. It finds the patterns of generic text in it with slop-lint and returns the same text improved, with your CV as the only source of facts. The model never returns a whole text. It proposes edits over exact quoted spans, and code applies them, checks each one against the facts of your text and your CV, and reverts any edit that adds a fact or loses one.
 
-This folder is at phase F7 of its design: it is a private workspace of the repository (`package.json`), not a published package. It holds the contract of `rewrite()` as zod schemas (`src/types.ts`), the pure core that checks a model's edits, the pieces the model stages are built from, the stages S0 to S7 behind `rewrite()` and the CLI. The eval harness is in `evals/`. It also holds two fictional CVs for the evals and the test that keeps real data out of the fixtures. The models, the effort and the caps were set in F6 from a real-model run (see "Measured"). A few limits below are still provisional.
+This folder is a private workspace of the repository (`package.json`), not a published package. `apps/rewriter/` puts it behind a local server and a page. It holds the contract of `rewrite()` as zod schemas (`src/types.ts`), the pure core that checks a model's edits, the pieces the model stages are built from, the stages S0 to S7 behind `rewrite()` and the CLI. The eval harness is in `evals/`. It also holds two fictional CVs for the evals and the test that keeps real data out of the fixtures. The models, the effort and the caps were first set from the real-model run of 2026-11-16 (see "Measured"). A few limits below are still provisional.
 
 ## Run it
 
@@ -59,7 +59,7 @@ Four modules with no model, no gateway and no I/O. `src/index.ts` exports all of
 
 ## The model-facing pieces
 
-Phase F5a added what the model stages need. `src/index.ts` exports all of it.
+These are the pieces the model stages are built from. `src/index.ts` exports all of them.
 
 - **Tasks** (`src/tasks.ts`). The four gateway tasks (`:21`) with their model and effort (`:24`). Plan, edit and style run on `claude-fable-5-2`, and the fact judge on `claude-sonnet-5-5`. The effort is `medium` for all four. The caps (`:56`) are US$0.50 per job, US$2 a day per user and US$10 a month. They were set from the run in "Measured", and the per-job cap went from US$0.25 to US$0.50 on 2026-11-25 so the `drafted` strategy can be measured.
 - **Judge client** (`src/model-client.ts`). `gatewayModelClient()` (`src/model-client.ts:29`) gives evals' judge a `ModelClient` over the gateway, so its calls pass the caps too.
@@ -83,7 +83,7 @@ Phase F5a added what the model stages need. `src/index.ts` exports all of it.
 - **S6 re-lint and voice** (`src/stages/check.ts:225`). Reverts an edit that adds a level 1 finding, changes the treatment or the variety, or touches a `keep` phrase, judged against the edits S6 already kept. If level 1 findings remain (`src/rewrite.ts:131`), one extra S3 round (`src/stages/model.ts:169`) gets them as a list, with the edits kept from the first round as its history and the ones not applied named. A finding inside a live edit names that edit's sentence. An extra-round edit with the same sentence and quote replaces the live one (or the style edit that merged it), which comes back if its replacement fails. The extra round's edits go through S5 and S6 again. A reply it cannot read leaves the first round as it stands.
 - **S7 assemble** (`src/rewrite.ts:401`). Builds the diff from the accepted edits, the changes, the fact report, lint before and after, the flags, the status and the usage. Every edit a model proposed is in the changes. One that code could not place is reverted, with the span of the sentence it named. The status is `blocked` when the rewrite still states a fact outside the text and the CV, or the extra round invented again. It is `needs-review` when an edit was reverted for inventing, a fact went missing, or the judge's verdict or a stage's reply could not be read, and `ok` otherwise.
 
-`RewriteOptions.strategy` (`src/types.ts:195`) picks how the edits are written. `staged` runs S2, S3, S4 and the extra round as above. `single`, the default (`DEFAULT_STRATEGY`, `src/types.ts:210`), replaces them with one `rewrite.edit` call on the single-call prompt (`singleStage()`, `src/stages/model.ts:118`), with no edit cap since there is no plan. Its edits then go through the same placement, S5 in code, S6, the judge and S7. There is no S4 and no extra round, so a rewrite makes one call, or two when the reply cannot be read and is asked for again, plus the judge's. It became the default after F6b measured it against the stages (see "Measured").
+`RewriteOptions.strategy` (`src/types.ts:195`) picks how the edits are written. `staged` runs S2, S3, S4 and the extra round as above. `single`, the default (`DEFAULT_STRATEGY`, `src/types.ts:210`), replaces them with one `rewrite.edit` call on the single-call prompt (`singleStage()`, `src/stages/model.ts:118`), with no edit cap since there is no plan. Its edits then go through the same placement, S5 in code, S6, the judge and S7. There is no S4 and no extra round, so a rewrite makes one call, or two when the reply cannot be read and is asked for again, plus the judge's. It became the default after the run of 2026-11-16 measured it against the stages (see "Measured").
 
 `drafted` is the cohesion plan's strategy (`drafted()`, `src/rewrite.ts:301`), and it is not the default until its eval says so. In `redaccion` with no keep phrase, it runs the diagnosis, then an outline of the whole message on `rewrite.plan` (`outlinePrompt()`, `src/prompt.ts:333`). Each part of the outline lists the facts it uses, and code keeps a fact only when its quote is in the text, the CV or the recipient. Then comes a draft of the body on `rewrite.edit` (`draftPrompt()`, `:371`), ending on a closing constraint and a check before answering. Since 2026-12-02 the outline plans a bridge to the reader's need only when the text, the recipient or the CV states that need. The outline and the draft also follow the one-slot rule of `redaccion`. The writer's greeting and signature stay around the body. Since 2026-12-01 the draft also writes a new subject line when the text has one. It is checked as a second edit, `d2`, and if only that one is reverted the draft still stands with the subject as written. Code first cuts any draft sentence that states a fact neither the text nor the CV states. The draft then goes through placement, S5, S6 and the judge as one edit over the whole body. If it does not stand, `single` rewrites the text, and the draft shows as change `d1`, reverted with the reason. In any other mode, or with keep phrases, `drafted` is `single`.
 
@@ -138,7 +138,7 @@ The report prints the gate, the hard failures of the code rubrics, the cost tabl
 
 ## Measured
 
-F6b's fourth run against the real model, on 2026-11-16, went over the 33 eval cases with three variants: `full` (the staged strategy), `single-call` (one call, no checks) and `single-guarded` (the single strategy). The cases are fictional, and 33 is a small sample; the 147-case runs below came after D3 grew the set. Every gate in the report was inconclusive at a margin of 0.1.
+The fourth run against the real model, on 2026-11-16, went over the 33 eval cases with three variants: `full` (the staged strategy), `single-call` (one call, no checks) and `single-guarded` (the single strategy). The cases are fictional, and 33 is a small sample; the 147-case runs below came after D3 grew the set. Every gate in the report was inconclusive at a margin of 0.1.
 
 | | staged (`full`) | single (`single-guarded`) |
 |---|---:|---:|
@@ -216,7 +216,7 @@ The evals use two invented people: a freelance web developer in Córdoba (`evals
 
 ## What the gateway records
 
-Every model call of the rewriter goes through the gateway, and the CV travels in the prompt. Phase F0 reviewed what the gateway keeps or writes about a call, so the CV is known to stop at the request sent to the API (`gateway/src/gateway.ts:767` and `:770`). Lines are from the review of November 2026.
+Every model call of the rewriter goes through the gateway, and the CV travels in the prompt. Before the rewriter made its first model call, a review checked what the gateway keeps or writes about a call, so the CV is known to stop at the request sent to the API (`gateway/src/gateway.ts:767` and `:770`). Lines are from the review of November 2026.
 
 - **Ledger rows** (`UsageRow`, `gateway/src/ports.ts:62-99`; table `llm_usage`, `gateway/sql/schema.sql:113-152`) hold ids, the task, the prompt version, models, token counts, cost, stop reason, refusal category, request id, duration and an error code. There is no column for prompt or response text.
 - **Event logs** (`EventLog`, `gateway/src/ports.ts:23-26`) carry ids, counts, codes and costs, never text. Each logged error goes through `errorName()` (`gateway/src/gateway.ts:389-395`), which keeps the error's code or class name and drops its message. `jsonLinesLog` writes to `console.warn` by default (`gateway/src/ports.ts:28-29`).
@@ -224,7 +224,7 @@ Every model call of the rewriter goes through the gateway, and the CV travels in
 - **Errors** carry ids, codes, counts and costs (`gateway/src/errors.ts:1-5`). An `ApiError` message names the code, the HTTP status and the API's error type (`gateway/src/errors.ts:211-214`). A schema failure reports only the path and the zod code of each problem (`gateway/src/errors.ts:117-120`, `gateway/src/schema.ts:257-261`), and the JSON parse error, which quotes the text, is dropped (`gateway/src/schema.ts:256`).
 - **`userId` and `jobId` must be UUIDs** (`gateway/src/gateway.ts:370-372`), so neither can carry a name or an address.
 
-What the rewriter has to do on its side, from F5:
+What the rewriter has to do on its side, from its first model call:
 
 - **Fixed task names and prompt versions.** `task` and `promptVersion` are free strings that reach the ledger, the logs and the spans (`gateway/src/ports.ts:69` and `:72`; `gateway/sql/schema.sql:122` and `:125` only check that they are not blank). The rewriter uses the four constants `rewrite.plan`, `rewrite.edit`, `rewrite.style` and `rewrite.judge`, and never builds either from the input.
 - **Never log `error.cause`.** An `ApiError` keeps the SDK's error as its cause (`gateway/src/gateway.ts:327` and `:836`), and that error holds the API's own message.
