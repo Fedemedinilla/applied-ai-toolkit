@@ -1443,7 +1443,7 @@ const mail: Rule[] = [
     patterns: {
       en: wordList([
         String.raw`(?:take|takes|taking|took|taken)\s+(?:${WORD}\s+){0,4}?(?:to|into)\s+the\s+next\s+level(?!\s+of${E})`,
-        String.raw`(?:boost(?:s|ed|ing)?|enhanc(?:e|es|ed|ing)|elevat(?:e|es|ed|ing)|strengthen(?:s|ed|ing)?|amplif(?:y|ies|ied|ying)|maintain(?:s|ed|ing)?)\s+(?:${WORD}\s+){0,3}?${PRESENCE_EN}`,
+        String.raw`(?:boost(?:s|ed|ing)?|enhanc(?:e|es|ed|ing)|elevat(?:e|es|ed|ing)|strengthen(?:s|ed|ing)?|amplif(?:y|ies|ied|ying))\s+(?:${WORD}\s+){0,3}?${PRESENCE_EN}`,
         String.raw`(?:strong|active|robust)\s+${PRESENCE_EN}`,
         String.raw`exciting\s+(?:new\s+)?opportunit(?:y|ies)`,
       ]),
@@ -1473,8 +1473,10 @@ const mail: Rule[] = [
       'None of the sources is about generated mail. HubSpot and Fortune list business cliches a person writes too, Wikipedia describes ' +
       'encyclopedia articles, and Tracker recruiting messages, so the rule is level 2 at severity low, like MAIL-04. "Digital presence" ' +
       'counts only after a verb that inflates it or with "strong" or "active", since the bare noun can be a fact ("your digital presence ' +
-      'today is one Instagram account"); "online" and "social media" are read as the same claim. The Spanish phrases are the English ' +
-      'ones translated, as the maintainer decided on 4 December 2026; no Spanish source names them, so they are our own synthesis ' +
+      'today is one Instagram account"); "maintain" is not such a verb, since keeping a presence up to date is a service, and ' +
+      'Wikipedia\'s "maintains an active presence" still counts through "active". "Online" and "social media" are read as the same ' +
+      'claim. The Spanish phrases are the English ones translated, as the maintainer decided on 4 December 2026; no Spanish source ' +
+      'names them, so they are our own synthesis ' +
       '(SÍNTESIS). "Al otro nivel" is left out, because it is also a floor of a building, and so is a level that "of" or "de" names ' +
       '("the next level of support", "el siguiente nivel del depósito"): it is a floor or a tier, and it costs a miss on "the next level ' +
       'of success". "I hope you\'re doing well" is not here: see MAIL-04.',
