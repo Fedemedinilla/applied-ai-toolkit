@@ -26,7 +26,7 @@ Each claim carries an evidence tag of the report, written as code so the linter 
 ### Email subject lines
 
 <!-- slop-lint-disable -->
-- The report gives the shape of a job email subject: role, name and one fact, with "Oportunidad emocionante" as the example of what not to write (section 11, item 8) `[SÍNTESIS]`. That supports MAIL-03 for a generic subject read from a `Subject:` or `Asunto:` line.
+- The report gives the shape of a job email subject: role, name and one fact, with "Oportunidad emocionante" as the example of what not to write (section 11, item 8) `[SÍNTESIS]`. That supports MAIL-03 for a generic subject read from a `Subject:` or `Asunto:` line. In English the same phrase is "Exciting opportunity". Tracker, a recruiting software vendor, says the strongest messages name skills "rather than vague terms like “exciting opportunity”" `[REPORTADO]` (read on the live page on 4 December 2026).
 <!-- slop-lint-enable -->
 
 ### Follow-up
@@ -62,7 +62,7 @@ No change. The 52 rules stay as they are, and the cover letter stays the default
 |---|---|---|---|---|
 | MAIL-01 | email, follow-up | "Thank you for your time and consideration" as the only closing line | report, section 12 | implemented in 0.2.0 |
 | MAIL-02 | email, follow-up | "Estimado/a" with a slash | report, section 11, item 3 | implemented in 0.2.0 |
-| MAIL-03 | email, follow-up | a generic subject on a `Subject:` or `Asunto:` line | report, section 11, item 8, which names one generic subject and no list | implemented in 0.2.0, for that subject only |
+| MAIL-03 | email, follow-up | a generic subject on a `Subject:` or `Asunto:` line | report, section 11, item 8, which names one generic subject and no list; Tracker `[REPORTADO]` for the English "exciting opportunity" | implemented in 0.2.0, for that subject only; the English form added on 4 December 2026 |
 | MAIL-04 | email, follow-up, whatsapp | the opener "I hope this email/message finds you well" (also "Hope this finds you well", "I trust this email finds you well") and its Spanish calques ("Espero que este mensaje te encuentre bien", "Espero que te encuentres / se encuentre bien"), and the closers "please do not hesitate to contact", "at your earliest convenience", "I look forward to hearing from you" or "to your reply", "quedo atenta a tu(s) comentarios", "quedo a la espera de su respuesta", "quedo a disposición", "agradezco de antemano" | Opener: Wikipedia `[REPORTADO]`, checked on the live page on 17 November 2026; Grammarly and Emphasis `[CONSENSO]`, not rechecked. Closers and the Spanish calque: no published source; the live rewriter eval of 17 November 2026 `[SÍNTESIS]` | implemented after 0.2.0, at level 2 and severity low; "I wanted to reach out" stays out |
 | SEG-01 | follow-up | "just following up", "solo quería hacer un seguimiento", "perdón por molestar" | Grammarly and LanguageTool `[REPORTADO]` for "just following up"; Proton `[REPORTADO]` for "Perdón por molestar". Against: Grammarly accepts "circle back". None for "bumping this" or the Spanish "solo quería hacer un seguimiento" | waits; "circling back" stays out |
 | SEG-02 | follow-up | no concrete reference to the previous message | Grammarly and Proton `[REPORTADO]`, Denver and UGA career centers `[CONSENSO]`, for context, topic and role; none for a date | waits; a rule could ask for the topic or the role, not the date |

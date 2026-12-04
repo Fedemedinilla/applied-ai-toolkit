@@ -306,7 +306,7 @@
         {
           "text": "Subject: Exciting opportunity",
           "slop": true,
-          "rules": []
+          "rules": ["MAIL-03"]
         },
         {
           "text": "Dear Hiring Team,",
