@@ -88,7 +88,10 @@ describe('MAIL-04, stock mail formulas', () => {
     ];
     for (const text of greetings) {
       for (const genre of ['cover-letter', ...MAIL_GENRES] as const) {
-        const found = lint(text, { lang: 'en', genre }).findings.filter((f) => /hope/iu.test(f.match));
+        // The greeting is the sentence after "Hi Dana,": a finding that overlaps it, on any word, fails.
+        const start = text.indexOf('\n\n') + 2;
+        const end = text.indexOf('The March file');
+        const found = lint(text, { lang: 'en', genre }).findings.filter((f) => f.start < end && f.end > start);
         expect(found, `${genre}: ${text}`).toEqual([]);
       }
     }
