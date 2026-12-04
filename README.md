@@ -14,6 +14,18 @@ This repository is the toolbox behind that work. When a client project needed so
 - **Get in touch:** [LinkedIn](https://www.linkedin.com/in/federico-medinilla), or the contact form on [federicomedinilla.com](https://federicomedinilla.com). For a technical question, the form at the end of [How I build](https://federicomedinilla.com/how-i-build/#contacto) arrives with that subject. I also take work inside teams and for agencies.
 - **Check the security model:** [SECURITY.md](SECURITY.md#threat-model) maps each threat to the folder that mitigates it and the test that shows it.
 
+## Measured results
+
+These are three runs on the real model. Each link opens the full account in the folder that ran it, with the sample, the date and the cost. The rewriter's cases are fictional.
+
+| Result | Sample | Cost |
+|---|---|---|
+| The brand voice writer of my site's demos invented a fact in 3% of its pieces with the prompt that shipped, against 47% with the old prompt | 180 pieces in round 2, from 10 situations built to provoke invention ([evals case study](evals/CASE-STUDY.md#measure-before-changing-anything)) | About US$5 for the whole experiment |
+| The rewriter with its checks had 0 hard failures, an edit that added or lost a fact, against 10 for one call to the same model with no checks | 111 emails, follow-ups and WhatsApp messages ([prose-rewriter, 2026-12-01](prose-rewriter/README.md#redaccion-on-111-cases-2026-12-01)) | US$34.20 for the run of three variants |
+| An instruction to a model hidden in the text or the CV was gone from 36 of 36 rewrites | 12 traps, 6 in the text and 6 in the CV, with each of three variants ([prose-rewriter, 2026-12-02](prose-rewriter/README.md#instructions-to-a-model-in-the-text-2026-12-02)) | US$3.76 and US$3.66 for two batches |
+
+The same accounts say what the runs did not settle. On cohesion the rewriter with its checks scored 5.4 points below the call with no checks, so that gate still fails ([prose-rewriter, 2026-12-01](prose-rewriter/README.md#redaccion-on-111-cases-2026-12-01)). `test/docs/measured.test.ts` fails when a figure in this section is missing from the account it links.
+
 ## Client work
 
 These are production projects I built for clients and for my own sites. Their repositories are private; each line links the public case study and names the folder here that shows the same engineering. The figures come from the case studies, where each one is told in full. For clients who read Spanish, [Cómo construyo](https://federicomedinilla.com/es/como-construyo/) explains the same techniques on my site.
