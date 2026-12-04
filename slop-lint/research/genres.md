@@ -153,6 +153,12 @@ The toolkit plan of 4 December 2026 listed four phrases slop-lint did not report
 - TechRepublic, "The 50 most overused business cliches", returned 403 and was not read.
 - **Spanish.** No page opened, and no search result, treats "llevar al siguiente nivel", "potenciar la presencia digital" or "oportunidades emocionantes" as a cliché or as a calque. A search found the first one used as advice in marketing blogs and podcasts. The Spanish list of The Hartford ("60 palabras de moda para pequeñas empresas") holds none of them. On 4 December 2026 the maintainer decided that the Spanish phrases enter as the English ones translated, tagged `[SÍNTESIS]`, as MAIL-04 did with its Spanish calque.
 - **What the rule leaves out.** "Digital presence" alone can be a fact ("your digital presence today is one Instagram account"), so it counts only after a verb that inflates it or with "strong" or "active". "Al otro nivel" is also a floor of a building. The Wikipedia essay "Marketing buzzspeak" says such wording "has been around for centuries before the invention of large language models", which is one more reason for severity low.
+### "I hope you're doing well", left out
+
+- Grammarly, "“I Hope This Email Finds You Well” Meaning and Alternatives", https://www.grammarly.com/blog/writing-tips/i-hope-this-email-finds-you-well/ `[REPORTADO]`: "Alternatives include “I hope you’re doing well,” “I hope you’re having a good week,”" and "“I hope you’re doing well” is a slightly more casual version of “I hope this email finds you well.”" So the page that calls the opener a cliché offers this greeting as the fix.
+- Emphasis, "Has ‘I hope you’re well’ had its day?", https://www.emphasis.co.uk/blog/has-i-hope-youre-well-had-its-day/, by Rob Ashton `[REPORTADO]`: "Personally, I'm on the fence about 'I hope you're well'. Yes, it's a cliché. Yet it's also a ritual – like asking 'How are you?'"
+- Neither page treats the greeting as a sign of generated text, and MAIL-04 already left it out as an ordinary greeting. It stays out. `test/stock-formulas.test.ts` checks that no rule reports it, in any genre.
+
 <!-- slop-lint-enable -->
 
 ## What this note did not cover
