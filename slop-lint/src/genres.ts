@@ -25,7 +25,7 @@ export const EXPERIMENTAL_EXIT = { maxLevel2FalsePositiveRate: 0.02 } as const;
 
 /** Profiles kept experimental by decision although they meet the threshold, with the reason. */
 export const HELD_EXPERIMENTAL: Readonly<Partial<Record<Genre, string>>> = {
-  whatsapp: 'its 45 human sentences cannot rule out a 2 % rate; about 150 are needed (D3, 4 December 2026)',
+  whatsapp: 'its human sentences cannot yet rule out a 2 % rate in each language; that takes 149 per language (D3, 4 December 2026)',
 };
 
 export interface GenreProfile {
