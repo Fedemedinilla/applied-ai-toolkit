@@ -76,6 +76,24 @@ describe('MAIL-04, stock mail formulas', () => {
     for (const [text, lang] of plain) for (const genre of MAIL_GENRES) expect(hits(text, lang, genre), text).toEqual([]);
   });
 
+  // The toolkit plan of 4 December 2026 asked for this greeting. The sources read that day do not support it:
+  // Grammarly offers it as the alternative to "I hope this email finds you well", and Emphasis calls
+  // "I hope you're well" a cliché but also "a ritual". research/genres.md, third pass, has the quotes.
+  it('leaves "I hope you\'re doing well" and its variants alone, in every genre and with every rule', () => {
+    const greetings = [
+      "Hi Dana,\n\nI hope you're doing well. The March file is ready.\n\nBest,\nSam",
+      'Hi Dana,\n\nI hope you’re doing well! The March file is ready.\n\nBest,\nSam',
+      'Hi Dana,\n\nHope you are doing well. The March file is ready.\n\nBest,\nSam',
+      "Hi Dana,\n\nI hope you're well. The March file is ready.\n\nBest,\nSam",
+    ];
+    for (const text of greetings) {
+      for (const genre of ['cover-letter', ...MAIL_GENRES] as const) {
+        const found = lint(text, { lang: 'en', genre }).findings.filter((f) => /hope/iu.test(f.match));
+        expect(found, `${genre}: ${text}`).toEqual([]);
+      }
+    }
+  });
+
   it('leaves "quedo a tu entera disposición" to LEX-01, which reports it at level 1, so the closer is charged once', () => {
     const text = 'Hola, Laura:\n\nTe paso el tablero. Quedo a tu entera disposición.\n\nSaludos,\nAna';
     const result = lint(text, { lang: 'es', genre: 'email' });

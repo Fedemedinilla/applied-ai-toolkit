@@ -1414,7 +1414,9 @@ const mail: Rule[] = [
       'Level 2: a person writes each of them too, and one alone does not make a mail generated. It runs in whatsapp as well, where a ' +
       'mail formula is further out of place. "Thank you for your time and consideration" stays with MAIL-01, which reports it as the ' +
       'only closing; "quedo a su/tu (entera) disposición" and "no dudes en" stay with LEX-01, at level 1. "I hope you are doing well" ' +
-      'and "Espero que estés bien" are left out: they read as ordinary greetings.',
+      'and "Espero que estés bien" are left out: they read as ordinary greetings. Two pages read on 4 December 2026 agree: Grammarly ' +
+      'offers "I hope you\'re doing well" as the alternative to "I hope this email finds you well", and Emphasis calls "I hope you\'re ' +
+      'well" a cliché but also "a ritual" (research/genres.md, third pass).',
     falsePositives: 'A first mail to a stranger in a formal register, where a person may write any of them on purpose.',
     examples: [
       { lang: 'en', fire: 'I hope this email finds you well.', pass: 'I hope the move went well.' },
@@ -1428,6 +1430,7 @@ const mail: Rule[] = [
       { lang: 'en', fire: 'I trust this email finds you well.', pass: 'We do not hesitate to call the carrier when a parcel is late.' },
       { lang: 'es', fire: 'Quedo a la espera de su respuesta.', pass: 'El servidor quedo a disposición del equipo.' },
       { lang: 'es', fire: 'Espero que se encuentre muy bien.', pass: 'Espero que estés bien.' },
+      { lang: 'en', fire: 'I hope this message finds you well.', pass: "I hope you're doing well." },
     ],
   },
   {
