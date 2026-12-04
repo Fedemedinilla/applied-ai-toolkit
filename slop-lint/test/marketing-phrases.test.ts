@@ -22,7 +22,7 @@ describe('MAIL-05, marketing stock phrases', () => {
     ['I would love to boost your digital presence.', 'boost your digital presence'],
     ['The plan will strengthen your online presence.', 'strengthen your online presence'],
     ['Your bakery deserves a strong digital presence.', 'strong digital presence'],
-    ['We help you maintain an active social media presence.', 'maintain an active social media presence'],
+    ['We help you maintain an active social media presence.', 'active social media presence'],
     ['I am open to exploring exciting new opportunities.', 'exciting new opportunities'],
     ['It is an exciting opportunity for the team.', 'exciting opportunity'],
   ];
@@ -76,6 +76,8 @@ describe('MAIL-05, marketing stock phrases', () => {
       ['Llevé la caja al siguiente nivel del depósito.', 'es'],
       ['Llevo tu pedido al próximo nivel de la planta.', 'es'],
       ['Take the ticket to the next level of support.', 'en'],
+      // Review of 4/12: keeping a presence up to date is a service, not an inflated claim.
+      ['I can maintain your online presence on Google Maps by updating the hours.', 'en'],
       ['¿Tenés presencia digital o solo el local?', 'es'],
       ['Hoy la presencia digital de la panadería es una cuenta de Instagram.', 'es'],
       ['Fue una semana emocionante para la panadería.', 'es'],
