@@ -90,8 +90,8 @@ export const CROSS: readonly Area[] = [
   {
     id: 'root-docs-truth',
     kind: 'cross',
-    paths: 'README.md, CLAUDE.md, CONTRIBUTING.md, SECURITY.md, docs-site/pages/*.md, every claim with a number',
-    globs: ['README.md', 'CLAUDE.md', 'CONTRIBUTING.md', 'SECURITY.md', 'MAINTENANCE.md', 'LICENSE', 'docs-site/pages/*.md', '.github/*.md'],
+    paths: 'README.md, CLAUDE.md, CONTRIBUTING.md, SECURITY.md, docs-site/pages/*.md, test/docs/ (the front page figures against their runs), every claim with a number',
+    globs: ['README.md', 'CLAUDE.md', 'CONTRIBUTING.md', 'SECURITY.md', 'MAINTENANCE.md', 'LICENSE', 'docs-site/pages/*.md', '.github/*.md', 'test/docs/**'],
     context: 'Every command in Run everything runs as written; every number matches a run you do or a dated folder README; every link resolves; claims about what a folder does match its code.',
   },
   {

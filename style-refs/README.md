@@ -2,7 +2,7 @@
 
 style-refs holds the writing references of the prose rewriter (`prose-rewriter/`): the sources it draws on, the principles we wrote from them, short annotated excerpts and before and after examples per genre. It is data and a validator, with no I/O at runtime. The caller loads the JSON files and passes them to `validateRefs()`.
 
-This folder is at phase F3 of its design. `sources.json` lists every author and register guide of the design, excluded ones included, and `validateRefs()` checks the licensing rules. `principlesFor()` picks the principles a prompt for one text may show. All three layers hold data.
+`prose-rewriter` and `apps/rewriter/` load this data. `sources.json` lists every author and register guide of the design, excluded ones included, and `validateRefs()` checks the licensing rules. `principlesFor()` picks the principles a prompt for one text may show. All three layers hold data.
 
 ## Three layers and the channel guides
 
@@ -94,4 +94,4 @@ Four new sources back them, each recorded with its licence. The National Careers
 - **The prompt sentence and its check live in one object**, as in `content-forge/src/rules.ts`, so the prompt and the control cannot drift apart.
 - **Only sources that are free where the repository is served.** GitHub serves from the United States, so a work still protected there stays out even when it is free in Argentina. `unverified` counts as not free.
 - **No I/O in the module.** The validator takes the parsed JSON, so a test, a CLI or a browser can use it the same way.
-- **The genre list is local for now.** `GENRES` matches the list slop-lint gains in phase F1. This folder imports no other library.
+- **The genre list is local.** `GENRES` (`src/index.ts:18`) holds the same four genres as slop-lint's list (`slop-lint/src/genres.ts:33`), and `test/data.test.ts:147` pins them. This folder imports no other library.
