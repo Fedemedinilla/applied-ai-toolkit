@@ -30,10 +30,14 @@ describe('--genre', () => {
     expect(run([WHATSAPP, '--lang', 'es', '--genre', 'whatsapp', '--variety', 'rioplatense', '--json']).stdout).toBe(golden('genre-whatsapp.json'));
   });
 
+  it('says nothing on stderr for follow-up, out of experimental since D3', () => {
+    expect(run([FOLLOW_UP, '--lang', 'en', '--genre', 'follow-up']).stderr).toBe('');
+  });
+
   it('says on stderr that a new profile is experimental, and says nothing for a cover letter', () => {
     const r = run([WHATSAPP, '--lang', 'es', '--genre=whatsapp']);
     expect(r.status).toBe(0);
-    expect(r.stderr).toBe("slop-lint: the whatsapp profile is experimental; a small labelled set measured its false positives, and no threshold is set yet\n");
+    expect(r.stderr).toBe("slop-lint: the whatsapp profile is experimental; the labelled set does not yet show its false positives under 2 %\n");
     expect(run([WHATSAPP, '--lang', 'es', '--genre', 'cover-letter']).stderr).toBe('');
     expect(run([WHATSAPP, '--lang', 'es']).stderr).toBe('');
   });
