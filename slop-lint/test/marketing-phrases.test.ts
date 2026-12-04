@@ -1,0 +1,104 @@
+// MAIL-05: the stock phrases of a sales or outreach message that promise a result and name none.
+// The toolkit plan of 4 December 2026 listed four phrases slop-lint missed: "llevar tu negocio al
+// siguiente nivel", "potenciar tu presencia digital", "exciting new opportunities" and "I hope you're
+// doing well". The first three are here; the fourth stays out on purpose (stock-formulas.test.ts).
+// Every name and company below is fictional.
+import { readFileSync, readdirSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { lint } from '../src/lint.ts';
+import type { Genre, Lang } from '../src/types.ts';
+
+const GENRES: readonly Genre[] = ['email', 'follow-up', 'whatsapp'];
+const hits = (text: string, lang: Lang, genre: Genre, id = 'MAIL-05') => lint(text, { lang, genre }).findings.filter((f) => f.ruleId === id);
+
+const mail = (lang: Lang, line: string) =>
+  lang === 'en' ? `Hi Dana,\n\nI rebuilt the bakery site in Astro in 2024. ${line}\n\nBest,\nSam` : `Hola, Laura:\n\nRehice el sitio de la panadería en Astro en 2024. ${line}\n\nSaludos,\nAna`;
+
+describe('MAIL-05, marketing stock phrases', () => {
+  const english: Array<[string, string]> = [
+    ['I can take your business to the next level.', 'take your business to the next level'],
+    ['Together we can take the shop into the next level.', 'take the shop into the next level'],
+    ['We took the brand to the next level.', 'took the brand to the next level'],
+    ['I would love to boost your digital presence.', 'boost your digital presence'],
+    ['The plan will strengthen your online presence.', 'strengthen your online presence'],
+    ['Your bakery deserves a strong digital presence.', 'strong digital presence'],
+    ['We help you maintain an active social media presence.', 'maintain an active social media presence'],
+    ['I am open to exploring exciting new opportunities.', 'exciting new opportunities'],
+    ['It is an exciting opportunity for the team.', 'exciting opportunity'],
+  ];
+  const spanish: Array<[string, string]> = [
+    ['Puedo llevar tu negocio al siguiente nivel.', 'llevar tu negocio al siguiente nivel'],
+    ['Juntos podemos llevar la imprenta al próximo nivel.', 'llevar la imprenta al próximo nivel'],
+    ['Te lo puedo llevar al siguiente nivel.', 'llevar al siguiente nivel'],
+    ['Quiero potenciar tu presencia digital.', 'potenciar tu presencia digital'],
+    ['La propuesta busca impulsar la presencia online de la hostería.', 'impulsar la presencia online'],
+    ['Vamos a fortalecer su presencia en redes sociales.', 'fortalecer su presencia en redes sociales'],
+    ['Se trata de construir una presencia digital sólida.', 'presencia digital sólida'],
+    ['Estoy abierta a nuevas oportunidades emocionantes.', 'nuevas oportunidades emocionantes'],
+    ['Es una emocionante oportunidad para el equipo.', 'emocionante oportunidad'],
+  ];
+
+  for (const genre of GENRES) {
+    it(`reports each English phrase at level 2, severity low, in ${genre}`, () => {
+      for (const [line, match] of english) {
+        expect(hits(mail('en', line), 'en', genre).map((f) => [f.match, f.level, f.severity]), match).toEqual([[match, 2, 'low']]);
+      }
+    });
+
+    it(`reports each Spanish phrase at level 2, severity low, in ${genre}`, () => {
+      for (const [line, match] of spanish) {
+        expect(hits(mail('es', line), 'es', genre).map((f) => [f.match, f.level, f.severity]), match).toEqual([[match, 2, 'low']]);
+      }
+    });
+  }
+
+  it('reports the three phrases of the plan of 4 December 2026 that it covers', () => {
+    expect(hits('Quiero llevar tu negocio al siguiente nivel.', 'es', 'email').map((f) => f.match)).toEqual(['llevar tu negocio al siguiente nivel']);
+    expect(hits('Vamos a potenciar tu presencia digital.', 'es', 'email').map((f) => f.match)).toEqual(['potenciar tu presencia digital']);
+    expect(hits('We have exciting new opportunities for you.', 'en', 'email').map((f) => f.match)).toEqual(['exciting new opportunities']);
+  });
+
+  it('never runs on a cover letter, the default genre', () => {
+    for (const [line] of english) expect(lint(mail('en', line), { lang: 'en' }).findings.map((f) => f.ruleId)).not.toContain('MAIL-05');
+    for (const [line] of spanish) expect(lint(mail('es', line), { lang: 'es' }).findings.map((f) => f.ruleId)).not.toContain('MAIL-05');
+  });
+
+  it('leaves the plain wording near each phrase alone', () => {
+    const plain: Array<[string, Lang]> = [
+      ['The next level of the course opens in March.', 'en'],
+      ['Do you have an online presence, or only the shop?', 'en'],
+      ['Your digital presence today is one Instagram account with 300 followers.', 'en'],
+      ['It was an exciting week for the bakery.', 'en'],
+      ['There are new opportunities in the March plan.', 'en'],
+      ['El curso pasa al siguiente nivel en marzo.', 'es'],
+      ['Llevé la caja al otro nivel del depósito.', 'es'],
+      ['¿Tenés presencia digital o solo el local?', 'es'],
+      ['Hoy la presencia digital de la panadería es una cuenta de Instagram.', 'es'],
+      ['Fue una semana emocionante para la panadería.', 'es'],
+      ['Hay oportunidades nuevas en el plan de marzo.', 'es'],
+    ];
+    for (const [text, lang] of plain) for (const genre of GENRES) expect(hits(text, lang, genre), text).toEqual([]);
+  });
+
+  it('charges "potenciar tu presencia digital" once, to MAIL-05, not to LEX-02 as well', () => {
+    const ids = lint(mail('es', 'Quiero potenciar tu presencia digital.'), { lang: 'es', genre: 'email' }).findings.map((f) => f.ruleId);
+    expect(ids).toContain('MAIL-05');
+    expect(ids).not.toContain('LEX-02');
+  });
+
+  it('leaves an "exciting opportunity" subject to MAIL-03, so it is charged once', () => {
+    const text = 'Subject: Exciting opportunity\n\nHi Dana,\n\nI rebuilt the bakery site in 2024.\n\nBest,\nSam';
+    const found = lint(text, { lang: 'en', genre: 'email' }).findings.filter((f) => /opportunit/iu.test(f.match));
+    expect(found.map((f) => f.ruleId)).toEqual(['MAIL-03']);
+  });
+
+  it('reports nothing on the human texts of the labelled set', () => {
+    const dir = new URL('../fixtures/', import.meta.url);
+    for (const genre of readdirSync(dir).filter((g) => g !== 'cover-letters')) {
+      for (const file of readdirSync(new URL(`${genre}/`, dir))) {
+        const set = JSON.parse(readFileSync(new URL(`${genre}/${file}`, dir), 'utf8')) as { lang: Lang; genre: Genre; items: Array<{ id: string; kind: string; text: string }> };
+        for (const item of set.items.filter((i) => i.kind === 'human')) expect(hits(item.text, set.lang, set.genre), item.id).toEqual([]);
+      }
+    }
+  });
+});

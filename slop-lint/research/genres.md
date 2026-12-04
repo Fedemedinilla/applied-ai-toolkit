@@ -70,6 +70,7 @@ No change. The 52 rules stay as they are, and the cover letter stays the default
 | WA-01 | whatsapp | `**` and `#` | WhatsApp Help Center `[NORMA]` | source verified on 15 November 2026; not implemented yet |
 | WA-02 | whatsapp | email formulas in a chat | one marketing blog on excess formality `[REPORTADO]`, indirect; WhatsApp Business templates do use "Estimado [nombre]" | waits; at most a low signal |
 | WA-03 | whatsapp | emoji used as a bullet | report, section 4.4 `[REPORTADO]` | implemented in 0.2.0 |
+| MAIL-05 | email, follow-up, whatsapp | "take … to the next level", an inflated "digital presence", "exciting (new) opportunity", and the same phrases in Spanish | HubSpot, Fortune, Wikipedia and Tracker `[REPORTADO]` for English; none for Spanish, which is the English translated `[SÍNTESIS]` (see the third pass) | implemented on 4 December 2026, at level 2 and severity low |
 <!-- slop-lint-enable -->
 
 A rule marked "waits" enters in its own pull request once a source is found. A rule with a `[REPORTADO]` source enters at low severity with that tag, as the design does for the "this matters" extension of LEX-04.
@@ -135,6 +136,23 @@ Each entry gives the page, a quote under 30 words, and the tag. Only pages that 
 - **Surveys with figures.** No outreach survey with reply rates by phrase or by length was opened, so there is no number.
 - **WhatsApp length for people.** Only the API cap above. The 360dialog figure of under 1,600 characters showed only in a search snippet.
 - **Wikipedia for follow-ups.** On 16 November 2026 the whole of "Signs of AI writing" (250,972 characters) was read through the summarizing fetch tool in three parts, from offsets 0, 100,000 and 200,000; the quotes above come from the second part. No part has follow-up phrases, so the page is no source for SEG-01 or SEG-02. The tool said it shortened the first part, so a phrase in that part could have been missed.
+<!-- slop-lint-enable -->
+
+## Third pass, 4 December 2026
+
+The toolkit plan of 4 December 2026 listed four phrases slop-lint did not report: "llevar tu negocio al siguiente nivel", "potenciar tu presencia digital", "exciting new opportunities" and "I hope you're doing well". Each page below was read on the live page, with curl and without a summarizing tool, and each quote is copied from it.
+
+<!-- slop-lint-disable -->
+### MAIL-05, marketing stock phrases
+
+- HubSpot, "65 Examples of Corporate Business Babble — and What to Say Instead", https://blog.hubspot.com/marketing/business-babble-translated, published 21 May 2025 `[REPORTADO]`. Under the heading "Take It to the Next Level": "A generic phrase is used when we aren't sure what the "next level" actually is."
+- Fortune, "10 Business Cliches You Should Eliminate From Your Vocabulary", https://fortune.com/2016/08/27/business-cliches-worst/, 27 August 2016 `[REPORTADO]`. GetVoIP "used Google's Ngram Viewer tool to make a list of the most annoying clichés and how much their use has increased", and the list opens with "Take to the next level", at 3,714%. Fortune reports the figure; the Ngram query itself was not rerun. The same list holds "Hit the ground running", which LEX-03 already reports.
+- Wikipedia, "Wikipedia:Signs of AI writing", section "Undue emphasis on online presence", read with `action=raw` `[REPORTADO]`. Words to watch: "maintains an active / a strong digital presence", "social media presence". The page says: "This wording is particularly idiosyncratic to AI text and relatively uncommon on Wikipedia before ~2024." It describes encyclopedia articles about people and organizations, not mail.
+- Tracker, "Email Subject Line Tips to Boost Recruiting Outreach", https://www.tracker-rms.com/blog/email-subject-line/, published 22 September 2025 `[REPORTADO]`: "The strongest cold recruiting messages reference actual skills or experiences rather than vague terms like "exciting opportunity."" It also supports the English form of MAIL-03.
+- Workable, "Recruiting email mistakes to avoid when sourcing candidates", https://resources.workable.com/stories-and-insights/recruiting-email-mistakes `[REPORTADO]`: "It’s also best to avoid over-used subject lines, like ‘Interesting opportunity’". No rule reports "Interesting opportunity": no source treats it as a sign of a generated mail.
+- TechRepublic, "The 50 most overused business cliches", returned 403 and was not read.
+- **Spanish.** No page opened, and no search result, treats "llevar al siguiente nivel", "potenciar la presencia digital" or "oportunidades emocionantes" as a cliché or as a calque. A search found the first one used as advice in marketing blogs and podcasts. The Spanish list of The Hartford ("60 palabras de moda para pequeñas empresas") holds none of them. On 4 December 2026 the maintainer decided that the Spanish phrases enter as the English ones translated, tagged `[SÍNTESIS]`, as MAIL-04 did with its Spanish calque.
+- **What the rule leaves out.** "Digital presence" alone can be a fact ("your digital presence today is one Instagram account"), so it counts only after a verb that inflates it or with "strong" or "active". "Al otro nivel" is also a floor of a building. The Wikipedia essay "Marketing buzzspeak" says such wording "has been around for centuries before the invention of large language models", which is one more reason for severity low.
 <!-- slop-lint-enable -->
 
 ## What this note did not cover

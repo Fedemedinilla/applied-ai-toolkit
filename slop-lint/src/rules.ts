@@ -1283,6 +1283,12 @@ export const STRUCTURAL_RULES: readonly StructuralRule[] = structural;
 
 export const RULES: readonly Rule[] = [...PATTERN_RULES, ...STRUCTURAL_RULES];
 
+/** One word of a phrase between the parts of MAIL-05, letters, digits, an apostrophe or a hyphen. */
+const WORD = String.raw`[\p{L}\p{N}'’-]+`;
+const PRESENCE_EN = String.raw`(?:digital|online|social\s+media)\s+presence`;
+const PRESENCE_ES = String.raw`presencia\s+(?:digital|online|en\s+(?:l(?:í|i\u0301|i)nea|internet|redes(?:\s+sociales)?))`;
+const STRONG_ES = String.raw`(?:s(?:ó|o\u0301|o)lida|fuerte|activa|robusta)`;
+
 /**
  * Rules that only some genres run. They are not in RULES, so a cover letter, the default, and a
  * caller that passes RULES get the catalog as it was; a genre's profile in genres.ts adds them.
@@ -1422,6 +1428,59 @@ const mail: Rule[] = [
       { lang: 'en', fire: 'I trust this email finds you well.', pass: 'We do not hesitate to call the carrier when a parcel is late.' },
       { lang: 'es', fire: 'Quedo a la espera de su respuesta.', pass: 'El servidor quedo a disposición del equipo.' },
       { lang: 'es', fire: 'Espero que se encuentre muy bien.', pass: 'Espero que estés bien.' },
+    ],
+  },
+  {
+    kind: 'pattern',
+    id: 'MAIL-05',
+    name: 'Marketing stock phrases',
+    lang: 'both',
+    level: 2,
+    severity: 'low',
+    patterns: {
+      en: wordList([
+        String.raw`(?:take|takes|taking|took|taken)\s+(?:${WORD}\s+){0,4}?(?:to|into)\s+the\s+next\s+level`,
+        String.raw`(?:boost(?:s|ed|ing)?|enhanc(?:e|es|ed|ing)|elevat(?:e|es|ed|ing)|strengthen(?:s|ed|ing)?|amplif(?:y|ies|ied|ying)|maintain(?:s|ed|ing)?)\s+(?:${WORD}\s+){0,3}?${PRESENCE_EN}`,
+        String.raw`(?:strong|active|robust)\s+${PRESENCE_EN}`,
+        String.raw`exciting\s+(?:new\s+)?opportunit(?:y|ies)`,
+      ]),
+      es: wordList([
+        String.raw`llev\p{L}*\s+(?:${WORD}\s+){0,4}?al\s+(?:siguiente|pr(?:ó|o\u0301|o)ximo)\s+nivel`,
+        String.raw`(?:potenci|impuls|fortalec|elev|maximiz|consolid)(?:ar|er|ando|iendo|amos|emos|an|en|a|á|e|o|é|ó)(?:l[oa]s?|te|nos|les?)?\s+(?:${WORD}\s+){0,3}?${PRESENCE_ES}`,
+        String.raw`presencia\s+(?:digital|online)\s+${STRONG_ES}`,
+        String.raw`${STRONG_ES}\s+presencia\s+(?:digital|online)`,
+        String.raw`(?:nuevas?\s+)?oportunidad(?:es)?\s+emocionantes?|emocionantes?\s+(?:nuevas?\s+)?oportunidad(?:es)?`,
+      ]),
+    },
+    flags: 'giu',
+    quoteExempt: true,
+    message: 'Stock marketing phrase. It promises a result and names none.',
+    suggestion: 'Say what changes and by how much: "the page loads in 1.6 s", "orders arrive by WhatsApp".',
+    source: {
+      evidence: ['REPORTADO', 'SÍNTESIS'],
+      ref:
+        'English, read on the live pages on 4 December 2026: "take to the next level", HubSpot, "65 Examples of Corporate Business Babble" ' +
+        '(blog.hubspot.com/marketing/business-babble-translated: "A generic phrase is used when we aren\'t sure what the \'next level\' actually is"), ' +
+        'and Fortune, 27 August 2016, on GetVoIP\'s Google Ngram list of irksome cliches, which it heads; "digital presence", Wikipedia, Signs of AI ' +
+        'writing, "Undue emphasis on online presence" ("maintains an active / a strong digital presence", "social media presence"); "exciting ' +
+        'opportunity", Tracker, "Email Subject Line Tips to Boost Recruiting Outreach". Spanish: the same phrases translated, with no Spanish source',
+      section: '11',
+    },
+    deviation:
+      'None of the sources is about generated mail. HubSpot and Fortune list business cliches a person writes too, Wikipedia describes ' +
+      'encyclopedia articles, and Tracker recruiting messages, so the rule is level 2 at severity low, like MAIL-04. "Digital presence" ' +
+      'counts only after a verb that inflates it or with "strong" or "active", since the bare noun can be a fact ("your digital presence ' +
+      'today is one Instagram account"); "online" and "social media" are read as the same claim. The Spanish phrases are the English ' +
+      'ones translated, as the maintainer decided on 4 December 2026; no Spanish source names them, so they are our own synthesis ' +
+      '(SÍNTESIS). "Al otro nivel" is left out, because it is also a floor of a building. "I hope you\'re doing well" is not here: see MAIL-04.',
+    falsePositives: 'A literal level ("take the stairs to the next level") and a writer who promises a measured result in the same sentence.',
+    examples: [
+      { lang: 'en', fire: 'I can take your business to the next level.', pass: 'The next level of the course opens in March.' },
+      { lang: 'en', fire: 'I would love to boost your digital presence.', pass: 'Your digital presence today is one Instagram account.' },
+      { lang: 'en', fire: 'I am open to exploring exciting new opportunities.', pass: 'There are new opportunities in the March plan.' },
+      { lang: 'es', fire: 'Puedo llevar tu negocio al siguiente nivel.', pass: 'Llevé la caja al otro nivel del depósito.' },
+      { lang: 'es', fire: 'Quiero potenciar tu presencia digital.', pass: '¿Tenés presencia digital o solo el local?' },
+      { lang: 'es', fire: 'Estoy abierta a nuevas oportunidades emocionantes.', pass: 'Hay oportunidades nuevas en el plan de marzo.' },
     ],
   },
 ];
