@@ -1442,13 +1442,13 @@ const mail: Rule[] = [
     severity: 'low',
     patterns: {
       en: wordList([
-        String.raw`(?:take|takes|taking|took|taken)\s+(?:${WORD}\s+){0,4}?(?:to|into)\s+the\s+next\s+level`,
+        String.raw`(?:take|takes|taking|took|taken)\s+(?:${WORD}\s+){0,4}?(?:to|into)\s+the\s+next\s+level(?!\s+of${E})`,
         String.raw`(?:boost(?:s|ed|ing)?|enhanc(?:e|es|ed|ing)|elevat(?:e|es|ed|ing)|strengthen(?:s|ed|ing)?|amplif(?:y|ies|ied|ying)|maintain(?:s|ed|ing)?)\s+(?:${WORD}\s+){0,3}?${PRESENCE_EN}`,
         String.raw`(?:strong|active|robust)\s+${PRESENCE_EN}`,
         String.raw`exciting\s+(?:new\s+)?opportunit(?:y|ies)`,
       ]),
       es: wordList([
-        String.raw`llev\p{L}*\s+(?:${WORD}\s+){0,4}?al\s+(?:siguiente|pr(?:ó|o\u0301|o)ximo)\s+nivel`,
+        String.raw`llev\p{L}*\s+(?:${WORD}\s+){0,4}?al\s+(?:siguiente|pr(?:ó|o\u0301|o)ximo)\s+nivel(?!\s+del?${E})`,
         String.raw`(?:potenci|impuls|fortalec|elev|maximiz|consolid)(?:ar|er|ando|iendo|amos|emos|an|en|a|á|e|o|é|ó)(?:l[oa]s?|te|nos|les?)?\s+(?:${WORD}\s+){0,3}?${PRESENCE_ES}`,
         String.raw`presencia\s+(?:digital|online)\s+${STRONG_ES}`,
         String.raw`${STRONG_ES}\s+presencia\s+(?:digital|online)`,
@@ -1475,13 +1475,15 @@ const mail: Rule[] = [
       'counts only after a verb that inflates it or with "strong" or "active", since the bare noun can be a fact ("your digital presence ' +
       'today is one Instagram account"); "online" and "social media" are read as the same claim. The Spanish phrases are the English ' +
       'ones translated, as the maintainer decided on 4 December 2026; no Spanish source names them, so they are our own synthesis ' +
-      '(SÍNTESIS). "Al otro nivel" is left out, because it is also a floor of a building. "I hope you\'re doing well" is not here: see MAIL-04.',
+      '(SÍNTESIS). "Al otro nivel" is left out, because it is also a floor of a building, and so is a level that "of" or "de" names ' +
+      '("the next level of support", "el siguiente nivel del depósito"): it is a floor or a tier, and it costs a miss on "the next level ' +
+      'of success". "I hope you\'re doing well" is not here: see MAIL-04.',
     falsePositives: 'A literal level ("take the stairs to the next level") and a writer who promises a measured result in the same sentence.',
     examples: [
       { lang: 'en', fire: 'I can take your business to the next level.', pass: 'The next level of the course opens in March.' },
       { lang: 'en', fire: 'I would love to boost your digital presence.', pass: 'Your digital presence today is one Instagram account.' },
       { lang: 'en', fire: 'I am open to exploring exciting new opportunities.', pass: 'There are new opportunities in the March plan.' },
-      { lang: 'es', fire: 'Puedo llevar tu negocio al siguiente nivel.', pass: 'Llevé la caja al otro nivel del depósito.' },
+      { lang: 'es', fire: 'Puedo llevar tu negocio al siguiente nivel.', pass: 'Llevé la caja al siguiente nivel del depósito.' },
       { lang: 'es', fire: 'Quiero potenciar tu presencia digital.', pass: '¿Tenés presencia digital o solo el local?' },
       { lang: 'es', fire: 'Estoy abierta a nuevas oportunidades emocionantes.', pass: 'Hay oportunidades nuevas en el plan de marzo.' },
     ],

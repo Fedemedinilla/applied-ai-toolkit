@@ -72,6 +72,10 @@ describe('MAIL-05, marketing stock phrases', () => {
       ['There are new opportunities in the March plan.', 'en'],
       ['El curso pasa al siguiente nivel en marzo.', 'es'],
       ['Llevé la caja al otro nivel del depósito.', 'es'],
+      // Review of 4/12: a level named by what follows it is a place or a tier, not a promise.
+      ['Llevé la caja al siguiente nivel del depósito.', 'es'],
+      ['Llevo tu pedido al próximo nivel de la planta.', 'es'],
+      ['Take the ticket to the next level of support.', 'en'],
       ['¿Tenés presencia digital o solo el local?', 'es'],
       ['Hoy la presencia digital de la panadería es una cuenta de Instagram.', 'es'],
       ['Fue una semana emocionante para la panadería.', 'es'],
