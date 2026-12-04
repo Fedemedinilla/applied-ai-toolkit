@@ -1,5 +1,5 @@
 {
-  "fictional": "Fictional texts written for this labelled set: every person, company, place, date and figure is invented. Each sentence is labelled by hand; see slop-lint/scripts/genre-eval.ts for the schema.",
+  "fictional": "Fictional texts: every person, company, place, date and figure is invented. Items 01 to 10 were written for this labelled set, and each sentence is labelled by hand. Items 11 to 90 are turns of MultiWOZ 2.2 (MIT, see slop-lint/research/MULTIWOZ-LICENSE), chat that crowd workers wrote while playing a visitor and a booking clerk for goals the dataset invented, so every sentence is human. slop-lint/scripts/multiwoz-sample.ts drew them with a fixed seed and replaced every real venue, street, phone number, postcode, town and car make with an invented one. See slop-lint/scripts/genre-eval.ts for the schema.",
   "genre": "whatsapp",
   "lang": "en",
   "items": [
@@ -245,6 +245,1226 @@
         },
         {
           "text": "With those I can upload it Monday",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-11",
+      "kind": "human",
+      "text": "That's perfect, thank you for your help.",
+      "sentences": [
+        {
+          "text": "That's perfect, thank you for your help.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-12",
+      "kind": "human",
+      "text": "Here is a list of hotels with free parking and are expensive.",
+      "sentences": [
+        {
+          "text": "Here is a list of hotels with free parking and are expensive.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-13",
+      "kind": "human",
+      "text": "Is that an expensive restaraunt? I really need someplace expensive, it is a special occasion for me.",
+      "sentences": [
+        {
+          "text": "Is that an expensive restaraunt?",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "I really need someplace expensive, it is a special occasion for me.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-14",
+      "kind": "human",
+      "text": "I'll be heading to Quenby from Wexbridge.",
+      "sentences": [
+        {
+          "text": "I'll be heading to Quenby from Wexbridge.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-15",
+      "kind": "human",
+      "text": "Do you know of any museums I can go to?",
+      "sentences": [
+        {
+          "text": "Do you know of any museums I can go to?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-16",
+      "kind": "human",
+      "text": "Perfect, can I book that train for 2 people? Once booked, can you send me the reference number please?",
+      "sentences": [
+        {
+          "text": "Perfect, can I book that train for 2 people?",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Once booked, can you send me the reference number please?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-17",
+      "kind": "human",
+      "text": "The restaurant is called Dunmoss Cross. The post code is qx17dy. May I help with anything else?",
+      "sentences": [
+        {
+          "text": "The restaurant is called Dunmoss Cross.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "The post code is qx17dy.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "May I help with anything else?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-18",
+      "kind": "human",
+      "text": "Your taxi is booked. The car is a blue hatchback and the contact number is 07700000000. Is there anything else I can help you with?",
+      "sentences": [
+        {
+          "text": "Your taxi is booked.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "The car is a blue hatchback and the contact number is 07700000000.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Is there anything else I can help you with?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-19",
+      "kind": "human",
+      "text": "Yes, I will also need to book a taxi to leave the restaurant by 22:15.",
+      "sentences": [
+        {
+          "text": "Yes, I will also need to book a taxi to leave the restaurant by 22:15.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-20",
+      "kind": "human",
+      "text": "I have two places. Penthorn Corner and Orrin Quay. Which would you prefer?",
+      "sentences": [
+        {
+          "text": "I have two places.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Penthorn Corner and Orrin Quay.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Which would you prefer?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-21",
+      "kind": "human",
+      "text": "Great, that's train TR5245, leaving harlan eastgate going to wexbridge at 15:39. I booked 1 ticket for you which is payable at the station.",
+      "sentences": [
+        {
+          "text": "Great, that's train TR5245, leaving harlan eastgate going to wexbridge at 15:39.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "I booked 1 ticket for you which is payable at the station.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-22",
+      "kind": "human",
+      "text": "that's the address. what's the postcode?",
+      "sentences": [
+        {
+          "text": "that's the address. what's the postcode?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-23",
+      "kind": "human",
+      "text": "Hi, can you help me find a train from Wexbridge to Brennick New Street?",
+      "sentences": [
+        {
+          "text": "Hi, can you help me find a train from Wexbridge to Brennick New Street?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-24",
+      "kind": "human",
+      "text": "Your Booking was successful, the total fee is 99 GBP. Reference number is : BK804G2H . May I help with anything else?",
+      "sentences": [
+        {
+          "text": "Your Booking was successful, the total fee is 99 GBP.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Reference number is : BK804G2H .",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "May I help with anything else?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-25",
+      "kind": "human",
+      "text": "Yes, there are 6 places that will meet your needs. I suggest the Fennick Mill. Would you like any more information about it?",
+      "sentences": [
+        {
+          "text": "Yes, there are 6 places that will meet your needs.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "I suggest the Fennick Mill.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Would you like any more information about it?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-26",
+      "kind": "human",
+      "text": "Goodbye, that is all for today.",
+      "sentences": [
+        {
+          "text": "Goodbye, that is all for today.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-27",
+      "kind": "human",
+      "text": "Booking was successful, the total fee is 40.4 GBP payable at the station. Reference number is : 67WHT21L .",
+      "sentences": [
+        {
+          "text": "Booking was successful, the total fee is 40.4 GBP payable at the station.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Reference number is : 67WHT21L .",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-28",
+      "kind": "human",
+      "text": "Does it have a 4 star rating and internet?",
+      "sentences": [
+        {
+          "text": "Does it have a 4 star rating and internet?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-29",
+      "kind": "human",
+      "text": "You're welcome. Enjoy your trip.",
+      "sentences": [
+        {
+          "text": "You're welcome.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Enjoy your trip.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-30",
+      "kind": "human",
+      "text": "If you aren't able to find creative food, how about an indian one instead?",
+      "sentences": [
+        {
+          "text": "If you aren't able to find creative food, how about an indian one instead?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-31",
+      "kind": "human",
+      "text": "I'm looking for places to go in the centre.",
+      "sentences": [
+        {
+          "text": "I'm looking for places to go in the centre.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-32",
+      "kind": "human",
+      "text": "Okay, can you please tell me the day?",
+      "sentences": [
+        {
+          "text": "Okay, can you please tell me the day?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-33",
+      "kind": "human",
+      "text": "I'll need a destination to give them before I can book that for you.",
+      "sentences": [
+        {
+          "text": "I'll need a destination to give them before I can book that for you.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-34",
+      "kind": "human",
+      "text": "Could I have the travel time and departure time for that one? Also I'm looking for a chinese restaurant that is expensive.",
+      "sentences": [
+        {
+          "text": "Could I have the travel time and departure time for that one?",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Also I'm looking for a chinese restaurant that is expensive.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-35",
+      "kind": "human",
+      "text": "That sounds perfect. What is the phone number? And is there an entrance fee?",
+      "sentences": [
+        {
+          "text": "That sounds perfect.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "What is the phone number?",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "And is there an entrance fee?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-36",
+      "kind": "human",
+      "text": "What have you got with 0 stars?",
+      "sentences": [
+        {
+          "text": "What have you got with 0 stars?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-37",
+      "kind": "human",
+      "text": "Yes, I can. How many people will be with you, on what day and at what time would you like your reservation?",
+      "sentences": [
+        {
+          "text": "Yes, I can.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "How many people will be with you, on what day and at what time would you like your reservation?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-38",
+      "kind": "human",
+      "text": "I want to find a brazilian restaurant that is cheap.",
+      "sentences": [
+        {
+          "text": "I want to find a brazilian restaurant that is cheap.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-39",
+      "kind": "human",
+      "text": "Great, thank you very much! That's all I needed so you just have yourself a great day now!",
+      "sentences": [
+        {
+          "text": "Great, thank you very much!",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "That's all I needed so you just have yourself a great day now!",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-40",
+      "kind": "human",
+      "text": "Im looking for a the Larkmoor Rooms restaurant in Wexbridge",
+      "sentences": [
+        {
+          "text": "Im looking for a the Larkmoor Rooms restaurant in Wexbridge",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-41",
+      "kind": "human",
+      "text": "Moderately priced in centre. I would like to book a table for 2 at 18:45 on Sunday",
+      "sentences": [
+        {
+          "text": "Moderately priced in centre.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "I would like to book a table for 2 at 18:45 on Sunday",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-42",
+      "kind": "human",
+      "text": "Thanks so much for all your help.",
+      "sentences": [
+        {
+          "text": "Thanks so much for all your help.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-43",
+      "kind": "human",
+      "text": "You're welcome. Have a nice day.",
+      "sentences": [
+        {
+          "text": "You're welcome.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Have a nice day.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-44",
+      "kind": "human",
+      "text": "Okay, thanks! Can you please book it for the same group of 4 people for 2 nights, starting Saturday?",
+      "sentences": [
+        {
+          "text": "Okay, thanks!",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Can you please book it for the same group of 4 people for 2 nights, starting Saturday?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-45",
+      "kind": "human",
+      "text": "I don't care as long as I arrive by 08:30 on monday.",
+      "sentences": [
+        {
+          "text": "I don't care as long as I arrive by 08:30 on monday.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-46",
+      "kind": "human",
+      "text": "Which day would you be traveling?",
+      "sentences": [
+        {
+          "text": "Which day would you be traveling?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-47",
+      "kind": "human",
+      "text": "No not in particular.",
+      "sentences": [
+        {
+          "text": "No not in particular.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-48",
+      "kind": "human",
+      "text": "From Sallen Yard, please.",
+      "sentences": [
+        {
+          "text": "From Sallen Yard, please.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-49",
+      "kind": "human",
+      "text": "I have successfully booked a table for 7 on Saturday at 17:45 for you. The table will be reserved for 15 minutes and your reference number is R8CV0HU9 .",
+      "sentences": [
+        {
+          "text": "I have successfully booked a table for 7 on Saturday at 17:45 for you.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "The table will be reserved for 15 minutes and your reference number is R8CV0HU9 .",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-50",
+      "kind": "human",
+      "text": "Perfect, thanks! Yes, actually there is one more thing. Please get me information on the wendle house",
+      "sentences": [
+        {
+          "text": "Perfect, thanks!",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Yes, actually there is one more thing.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Please get me information on the wendle house",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-51",
+      "kind": "human",
+      "text": "That sounds perfect! Can I have their phone number, please?",
+      "sentences": [
+        {
+          "text": "That sounds perfect!",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Can I have their phone number, please?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-52",
+      "kind": "human",
+      "text": "I'm also looking for a particular attraction. It's called ostrey arms",
+      "sentences": [
+        {
+          "text": "I'm also looking for a particular attraction.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "It's called ostrey arms",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-53",
+      "kind": "human",
+      "text": "Is there a time you need to leave or arrive by?",
+      "sentences": [
+        {
+          "text": "Is there a time you need to leave or arrive by?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-54",
+      "kind": "human",
+      "text": "I want one that is in the same area as Ostrey Yard, please.",
+      "sentences": [
+        {
+          "text": "I want one that is in the same area as Ostrey Yard, please.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-55",
+      "kind": "human",
+      "text": "i would like to leave after 13:00",
+      "sentences": [
+        {
+          "text": "i would like to leave after 13:00",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-56",
+      "kind": "human",
+      "text": "Centre area will work. but it has to be a guest house. I also need the adress and post code.",
+      "sentences": [
+        {
+          "text": "Centre area will work. but it has to be a guest house.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "I also need the adress and post code.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-57",
+      "kind": "human",
+      "text": "You're welcome. Have a safe trip. Goodbye.",
+      "sentences": [
+        {
+          "text": "You're welcome.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Have a safe trip.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Goodbye.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-58",
+      "kind": "human",
+      "text": "Fantastic, thank you. That is all I need.",
+      "sentences": [
+        {
+          "text": "Fantastic, thank you.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "That is all I need.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-59",
+      "kind": "human",
+      "text": "I need a train to Wexbridge on Monday.",
+      "sentences": [
+        {
+          "text": "I need a train to Wexbridge on Monday.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-60",
+      "kind": "human",
+      "text": "I need something cheap please.",
+      "sentences": [
+        {
+          "text": "I need something cheap please.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-61",
+      "kind": "human",
+      "text": "/What day and time?",
+      "sentences": [
+        {
+          "text": "/What day and time?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-62",
+      "kind": "human",
+      "text": "Thank you. That's all I needed. Have a nice day!",
+      "sentences": [
+        {
+          "text": "Thank you.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "That's all I needed.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Have a nice day!",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-63",
+      "kind": "human",
+      "text": "Thank you for your help.",
+      "sentences": [
+        {
+          "text": "Thank you for your help.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-64",
+      "kind": "human",
+      "text": "Thank you very much!",
+      "sentences": [
+        {
+          "text": "Thank you very much!",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-65",
+      "kind": "human",
+      "text": "It departs at 17:11.",
+      "sentences": [
+        {
+          "text": "It departs at 17:11.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-66",
+      "kind": "human",
+      "text": "okay, I need to arrive by 20:00, so the closest one to that time please.",
+      "sentences": [
+        {
+          "text": "okay, I need to arrive by 20:00, so the closest one to that time please.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-67",
+      "kind": "human",
+      "text": "There are seven of us, we'd like a bit of an early dinner at 15:45.",
+      "sentences": [
+        {
+          "text": "There are seven of us, we'd like a bit of an early dinner at 15:45.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-68",
+      "kind": "human",
+      "text": "The address is 63 Gilsby Drive and the post code is qx58as.",
+      "sentences": [
+        {
+          "text": "The address is 63 Gilsby Drive and the post code is qx58as.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-69",
+      "kind": "human",
+      "text": "I am traveling to Wexbridge and am interested in trying local restaurants and finding a hotel for my stay.",
+      "sentences": [
+        {
+          "text": "I am traveling to Wexbridge and am interested in trying local restaurants and finding a hotel for my stay.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-70",
+      "kind": "human",
+      "text": "Absolutely. There are five in the centre, four churches and one old school. Would you like more information on any of those?",
+      "sentences": [
+        {
+          "text": "Absolutely.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "There are five in the centre, four churches and one old school.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Would you like more information on any of those?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-71",
+      "kind": "human",
+      "text": "Yes, there are several places: I see a boat, a park, and two swimming pools. Would one of these work for you?",
+      "sentences": [
+        {
+          "text": "Yes, there are several places: I see a boat, a park, and two swimming pools.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Would one of these work for you?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-72",
+      "kind": "human",
+      "text": "Do you have a time preference?",
+      "sentences": [
+        {
+          "text": "Do you have a time preference?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-73",
+      "kind": "human",
+      "text": "I'd be happy to. How many nights would you like to stay? And I'll need to know the day you would like to start your stay.",
+      "sentences": [
+        {
+          "text": "I'd be happy to.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "How many nights would you like to stay?",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "And I'll need to know the day you would like to start your stay.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-74",
+      "kind": "human",
+      "text": "Book it for 7 people, 3 nights, starting sunday. Give me the reference number.",
+      "sentences": [
+        {
+          "text": "Book it for 7 people, 3 nights, starting sunday.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Give me the reference number.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-75",
+      "kind": "human",
+      "text": "I have 10 trains available. What is your destination and preferred departure and arrival times?",
+      "sentences": [
+        {
+          "text": "I have 10 trains available.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "What is your destination and preferred departure and arrival times?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-76",
+      "kind": "human",
+      "text": "The train that leaves earliest after 18:15 is the TR2569 train leaving at 18:34. Would that suffice?",
+      "sentences": [
+        {
+          "text": "The train that leaves earliest after 18:15 is the TR2569 train leaving at 18:34.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Would that suffice?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-77",
+      "kind": "human",
+      "text": "I need to be picked up from velling corner and I'm headed to the corriby hall.",
+      "sentences": [
+        {
+          "text": "I need to be picked up from velling corner and I'm headed to the corriby hall.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-78",
+      "kind": "human",
+      "text": "Yes, they do have free wifi. Their number is 01200000000. Would you like a reservation?",
+      "sentences": [
+        {
+          "text": "Yes, they do have free wifi.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Their number is 01200000000.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Would you like a reservation?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-79",
+      "kind": "human",
+      "text": "I am departing from Harlan Eastgate heading to Wexbridge.",
+      "sentences": [
+        {
+          "text": "I am departing from Harlan Eastgate heading to Wexbridge.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-80",
+      "kind": "human",
+      "text": "Found several museum, do you want museum with free entrance?",
+      "sentences": [
+        {
+          "text": "Found several museum, do you want museum with free entrance?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-81",
+      "kind": "human",
+      "text": "Wendle Arms is good. Can I get the postcode please?",
+      "sentences": [
+        {
+          "text": "Wendle Arms is good.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Can I get the postcode please?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-82",
+      "kind": "human",
+      "text": "The postcode to the theatre is qx23pj. Can I help you with anything else?",
+      "sentences": [
+        {
+          "text": "The postcode to the theatre is qx23pj.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Can I help you with anything else?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-83",
+      "kind": "human",
+      "text": "Have a wonderful day!",
+      "sentences": [
+        {
+          "text": "Have a wonderful day!",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-84",
+      "kind": "human",
+      "text": "There are more than 20 hotels that are 4 star. Is there a certain part of town that you would like to stay in?",
+      "sentences": [
+        {
+          "text": "There are more than 20 hotels that are 4 star.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Is there a certain part of town that you would like to stay in?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-85",
+      "kind": "human",
+      "text": "I would like to leave on Tuesday headed to Wexbridge",
+      "sentences": [
+        {
+          "text": "I would like to leave on Tuesday headed to Wexbridge",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-86",
+      "kind": "human",
+      "text": "No tickets for the train. I would like a guesthouse in the east that is expensive, please.",
+      "sentences": [
+        {
+          "text": "No tickets for the train.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "I would like a guesthouse in the east that is expensive, please.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-87",
+      "kind": "human",
+      "text": "I can. What price range are you looking for?",
+      "sentences": [
+        {
+          "text": "I can.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "What price range are you looking for?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-88",
+      "kind": "human",
+      "text": "Perfect, thanks! Yes, actually there is one more thing. Please get me information on the wendle house",
+      "sentences": [
+        {
+          "text": "Perfect, thanks!",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Yes, actually there is one more thing.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Please get me information on the wendle house",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-89",
+      "kind": "human",
+      "text": "What time and date would you like the reservation for?",
+      "sentences": [
+        {
+          "text": "What time and date would you like the reservation for?",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-en-90",
+      "kind": "human",
+      "text": "Yes, that would work for me. Please book it for 2 people for 2 nights starting sunday.",
+      "sentences": [
+        {
+          "text": "Yes, that would work for me.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Please book it for 2 people for 2 nights starting sunday.",
           "slop": false,
           "rules": []
         }
