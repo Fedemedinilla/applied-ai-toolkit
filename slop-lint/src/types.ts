@@ -155,8 +155,8 @@ export type Format = 'text' | 'markdown';
 /**
  * The kind of text being linted. Each genre has a profile in genres.ts that turns rules off,
  * changes their level, severity or budget, and sets the structural thresholds. 'cover-letter'
- * is the default and its profile is the catalog as it is; the other three are experimental
- * until each meets a false-positive threshold set from the labelled set.
+ * is the default and its profile is the catalog as it is. The other three are experimental until
+ * each meets the false-positive threshold of genres.ts (EXPERIMENTAL_EXIT); follow-up meets it.
  */
 export type Genre = 'cover-letter' | 'email' | 'follow-up' | 'whatsapp';
 

@@ -63,9 +63,11 @@ describe('the cover-letter profile', () => {
 });
 
 describe('the genre profiles', () => {
-  it('cover every genre, and each new one is experimental', () => {
+  // D3 (4 December 2026) took follow-up out of experimental; test/genre-threshold.test.ts checks every
+  // flag against the labelled set.
+  it('cover every genre, and email and whatsapp stay experimental', () => {
     expect(Object.keys(GENRE_PROFILES).sort()).toEqual([...GENRES].sort());
-    for (const g of NEW_GENRES) expect(GENRE_PROFILES[g].experimental, g).toBe(true);
+    expect(NEW_GENRES.filter((g) => GENRE_PROFILES[g].experimental)).toEqual(['email', 'whatsapp']);
   });
 
   it('name only rules that exist', () => {

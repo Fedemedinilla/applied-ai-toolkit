@@ -3,16 +3,30 @@
  * in rules.ts stay as they are and every per-genre choice is reviewed in one place.
  *
  * The cover-letter profile is the catalog with today's thresholds; test/genres.test.ts checks it
- * against the constants in structural.ts and rules.ts so the two cannot drift apart. The other
- * profiles are experimental. A small labelled set measured their false positives
- * (research/genre-eval-report.md), but the threshold that takes a profile out of experimental (design
- * decision D3) is not set yet, so every number they leave at the cover-letter value is still a default,
- * not a calibrated choice.
+ * against the constants in structural.ts and rules.ts so the two cannot drift apart. A small
+ * labelled set measures the false positives of the other three (research/genre-eval-report.md), and a
+ * profile leaves experimental when it meets EXPERIMENTAL_EXIT (design decision D3). Follow-up meets it;
+ * email does not yet, and whatsapp is held until its set is larger. A number a profile leaves at the
+ * cover-letter value is still a default, not a calibrated choice.
  */
 import { messageFor } from './messages.ts';
 import { ruleById } from './rules.ts';
 import type { StructuralThresholds } from './structural.ts';
 import type { Genre, GenreSetting, PatternRule, Rule } from './types.ts';
+
+/**
+ * D3, decided by the maintainer on 4 December 2026: a profile leaves experimental when the labelled
+ * set shows no level 1 finding on its human texts and at most this share of its human sentences
+ * reported at level 2. The rules that judge the whole text (ESP-02, EST-11, OFI-01) are level 2 and
+ * never fail a run, so they are tracked apart and do not count. test/genre-threshold.test.ts checks
+ * every profile's flag against the set.
+ */
+export const EXPERIMENTAL_EXIT = { maxLevel2FalsePositiveRate: 0.02 } as const;
+
+/** Profiles kept experimental by decision although they meet the threshold, with the reason. */
+export const HELD_EXPERIMENTAL: Readonly<Partial<Record<Genre, string>>> = {
+  whatsapp: 'its 45 human sentences cannot rule out a 2 % rate; about 150 are needed (D3, 4 December 2026)',
+};
 
 export interface GenreProfile {
   /** Per rule id. A rule left out keeps its catalog setting. */
@@ -28,7 +42,7 @@ export interface GenreProfile {
   /** The shared Tier 2 budget per text. */
   tier2Budget: number;
   thresholds: StructuralThresholds;
-  /** True until the profile meets a false-positive threshold set from the labelled set (design decision D3). */
+  /** True until the profile meets EXPERIMENTAL_EXIT on the labelled set, or while HELD_EXPERIMENTAL holds it (design decision D3). */
   experimental: boolean;
 }
 
@@ -108,7 +122,7 @@ export const GENRE_PROFILES: Readonly<Record<Genre, GenreProfile>> = {
     adds: [...MAIL_RULES, ruleById('SEG-03')],
     tier2Budget: COVER_LETTER.tier2Budget,
     thresholds: COVER_LETTER.thresholds,
-    experimental: true,
+    experimental: false,
   },
   whatsapp: {
     rules: {
