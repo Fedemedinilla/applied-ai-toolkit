@@ -355,7 +355,7 @@
       "sentences": [
         {
           "text": "Asunto: Seguimiento",
-          "slop": false,
+          "slop": true,
           "rules": []
         },
         {
@@ -374,7 +374,8 @@
           "text": "Es importante destacar que me encantaría tener la oportunidad de colaborar con ustedes.",
           "slop": true,
           "rules": [
-            "EST-04"
+            "EST-04",
+            "REG-02"
           ]
         },
         {

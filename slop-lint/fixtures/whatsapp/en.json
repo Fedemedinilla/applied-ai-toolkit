@@ -28,10 +28,10 @@
     {
       "id": "whatsapp-en-02",
       "kind": "human",
-      "text": "Done, it is live 👍\nCan you check the cover photo on your phone",
+      "text": "Done, it’s live 👍\nCan you check the cover photo on your phone",
       "sentences": [
         {
-          "text": "Done, it is live 👍",
+          "text": "Done, it’s live 👍",
           "slop": false,
           "rules": []
         },
@@ -62,7 +62,7 @@
     {
       "id": "whatsapp-en-04",
       "kind": "human",
-      "text": "Hi Ines, quick update on the store\nI compressed the three cover photos and they are 300 KB each now instead of 2 MB\nThe chat only loads when someone taps the button\nMeasured again on my phone and the home page takes 2.8 seconds, it was 6.1\nI will check the cart tomorrow morning and let you know\nNo rush on your side",
+      "text": "Hi Ines, quick update on the store\nI compressed the three cover photos and they are 300 KB each now instead of 2 MB\nThe chat only loads when someone taps the button\nMeasured again on my phone and the home page takes 2.8 seconds, it was 6.1\nI’ll check the cart tomorrow morning and let you know\nNo rush on your side",
       "sentences": [
         {
           "text": "Hi Ines, quick update on the store",
@@ -85,7 +85,7 @@
           "rules": []
         },
         {
-          "text": "I will check the cart tomorrow morning and let you know",
+          "text": "I’ll check the cart tomorrow morning and let you know",
           "slop": false,
           "rules": []
         },
@@ -99,7 +99,7 @@
     {
       "id": "whatsapp-en-05",
       "kind": "human",
-      "text": "Perfect, thanks. I will send the invoice on Thursday.",
+      "text": "Perfect, thanks. I’ll send the invoice on Thursday.",
       "sentences": [
         {
           "text": "Perfect, thanks.",
@@ -107,7 +107,7 @@
           "rules": []
         },
         {
-          "text": "I will send the invoice on Thursday.",
+          "text": "I’ll send the invoice on Thursday.",
           "slop": false,
           "rules": []
         }

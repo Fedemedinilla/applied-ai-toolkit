@@ -80,7 +80,7 @@
     {
       "id": "email-en-03",
       "kind": "human",
-      "text": "Subject: Slow load on the Velmora store · measured 2 October\n\nHi Ines,\n\nI am Tom Farran and I build WordPress sites for local shops. On 2 October I measured the Velmora store with PageSpeed from a phone, and the home page took 6.1 seconds to show the first product.\nMost of the weight is three cover photos of 2 MB each and a chat plugin that loads even when nobody opens it. With the photos compressed and the chat loaded on click, similar stores I worked on went to under half that time, though yours would need its own measurement.\nI did not touch anything on the site; I only looked at what any visitor sees. If it helps, I can send the two-page note with what I found and what I would do first.\nIf this is not yours to decide, tell me who handles it and I will not write again.\n\nBest,\nTom Farran",
+      "text": "Subject: Slow load on the Velmora store · measured 2 October\n\nHi Ines,\n\nI’m Tom Farran and I build WordPress sites for local shops. On 2 October I measured the Velmora store with PageSpeed from a phone, and the home page took 6.1 seconds to show the first product.\nMost of the weight is three cover photos of 2 MB each and a chat plugin that loads even when nobody opens it. With the photos compressed and the chat loaded on click, similar stores I worked on went to under half that time, though yours would need its own measurement.\nI didn’t touch anything on the site; I only looked at what any visitor sees. If it helps, I can send the two-page note with what I found and what I’d do first.\nIf this isn’t yours to decide, tell me who handles it and I won’t write again.\n\nBest,\nTom Farran",
       "sentences": [
         {
           "text": "Subject: Slow load on the Velmora store · measured 2 October",
@@ -93,7 +93,7 @@
           "rules": []
         },
         {
-          "text": "I am Tom Farran and I build WordPress sites for local shops.",
+          "text": "I’m Tom Farran and I build WordPress sites for local shops.",
           "slop": false,
           "rules": []
         },
@@ -113,17 +113,17 @@
           "rules": []
         },
         {
-          "text": "I did not touch anything on the site; I only looked at what any visitor sees.",
+          "text": "I didn’t touch anything on the site; I only looked at what any visitor sees.",
           "slop": false,
           "rules": []
         },
         {
-          "text": "If it helps, I can send the two-page note with what I found and what I would do first.",
+          "text": "If it helps, I can send the two-page note with what I found and what I’d do first.",
           "slop": false,
           "rules": []
         },
         {
-          "text": "If this is not yours to decide, tell me who handles it and I will not write again.",
+          "text": "If this isn’t yours to decide, tell me who handles it and I won’t write again.",
           "slop": false,
           "rules": []
         },
@@ -251,7 +251,7 @@
     {
       "id": "email-en-06",
       "kind": "human",
-      "text": "Hi Ines,\n\nTo go live on Friday I still need three things:\n- the logo as an SVG\n- the copy for the pricing page\n- the hosting login\nWith those I can publish on Monday morning.\n\nThanks,\nNick",
+      "text": "Hi Ines,\n\nTo go live on Monday I still need three things:\n- the logo as an SVG\n- the copy for the pricing page\n- the hosting login\nWith those I can publish first thing.\n\nThanks,\nNick",
       "sentences": [
         {
           "text": "Hi Ines,",
@@ -259,7 +259,7 @@
           "rules": []
         },
         {
-          "text": "To go live on Friday I still need three things:",
+          "text": "To go live on Monday I still need three things:",
           "slop": false,
           "rules": []
         },
@@ -279,7 +279,7 @@
           "rules": []
         },
         {
-          "text": "With those I can publish on Monday morning.",
+          "text": "With those I can publish first thing.",
           "slop": false,
           "rules": []
         },
