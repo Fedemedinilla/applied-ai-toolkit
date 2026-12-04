@@ -326,7 +326,8 @@
           "slop": true,
           "rules": [
             "EST-04",
-            "LEX-04"
+            "LEX-04",
+            "MAIL-05"
           ]
         },
         {
