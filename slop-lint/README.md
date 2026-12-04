@@ -622,7 +622,7 @@ Each rule lists its own in `falsePositives`. The ones that matter in practice:
 - SIN-EN-01 flags "actually" and "eventually" used in their English sense. It is a warning for Spanish speakers, not an error.
 - LEX-03 flags "unlock" and "embark" in their literal sense.
 <!-- slop-lint-disable-next-line -->
-- MAIL-05 flags a literal level ("take the stairs to the next level"). It is level 2 at severity low, so it costs half a point and never fails a run.
+- MAIL-05 flags a literal level ("take the stairs to the next level"). A level that "of" or "de" names ("the next level of support") is left alone, so "the next level of success" is a miss. It is level 2 at severity low, so it costs half a point and never fails a run.
 <!-- slop-lint-disable-next-line -->
 - EST-07 flags literal movement ("from the office to the client").
 - EST-06 flags any question in the first half of the prose, a real one too ("Hola, ¿cómo estás vos?").
