@@ -22,7 +22,7 @@ The same hand wrote the texts and knows the catalog, so the slop texts lean on p
 | follow-up | es | 10 | 6 | 4 | 72 | 13 | 0.00 (0/4) |
 | follow-up | en | 10 | 6 | 4 | 72 | 12 | 0.00 (0/3) |
 | whatsapp | es | 10 | 6 | 4 | 33 | 11 | 0.00 (0/3) |
-| whatsapp | en | 10 | 6 | 4 | 33 | 10 | 0.00 (0/4) |
+| whatsapp | en | 90 | 86 | 4 | 165 | 10 | 0.00 (0/4) |
 
 ## Level 1 on human texts
 
@@ -32,7 +32,7 @@ The criterion for whatsapp to leave experimental is zero here (design 3.6).
 |---|---|---|---|---|
 | email | 14 | 0 | 0 | none |
 | follow-up | 12 | 0 | 0 | none |
-| whatsapp | 12 | 0 | 0 | none |
+| whatsapp | 92 | 0 | 0 | none |
 
 ## Per level
 
@@ -46,10 +46,10 @@ The criterion for whatsapp to leave experimental is zero here (design 3.6).
 | follow-up | 2 | 1.00 (10/10) | 0.91 (10/11) | 0.00 (0/119) |
 | follow-up | 3 | n/a | n/a | 0.00 (0/119) |
 | follow-up | any | 1.00 (18/18) | 1.00 (18/18) | 0.00 (0/119) |
-| whatsapp | 1 | 1.00 (6/6) | 1.00 (6/6) | 0.00 (0/45) |
-| whatsapp | 2 | 1.00 (6/6) | 0.75 (6/8) | 0.00 (0/45) |
-| whatsapp | 3 | n/a | n/a | 0.00 (0/45) |
-| whatsapp | any | 1.00 (12/12) | 0.86 (12/14) | 0.00 (0/45) |
+| whatsapp | 1 | 1.00 (6/6) | 1.00 (6/6) | 0.00 (0/177) |
+| whatsapp | 2 | 0.40 (6/15) | 0.75 (6/8) | 0.05 (9/177) |
+| whatsapp | 3 | n/a | n/a | 0.00 (0/177) |
+| whatsapp | any | 0.57 (12/21) | 0.86 (12/14) | 0.05 (9/177) |
 
 ## Per rule
 
@@ -95,13 +95,17 @@ Only the rules that fired or that a label names, per genre.
 | follow-up | REG-02 | 2 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/143) |
 | follow-up | SEG-03 | 2 | sentence | 6 | 0 | 0 | 1.00 (6/6) | 1.00 (6/6) | 0.00 (0/138) |
 | follow-up | SIN-01 | 1 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/143) |
-| whatsapp | EST-04 | 1 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/64) |
-| whatsapp | LEX-01 | 1 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/64) |
-| whatsapp | LEX-02 | 2 | sentence | 0 | 0 | 1 | n/a | 0.00 (0/1) | 0.00 (0/65) |
-| whatsapp | LEX-03 | 1 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/65) |
-| whatsapp | LEX-04 | 2 | sentence | 0 | 0 | 1 | n/a | 0.00 (0/1) | 0.00 (0/65) |
-| whatsapp | REG-01 | 1 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/65) |
-| whatsapp | WA-03 | 2 | sentence | 6 | 0 | 0 | 1.00 (6/6) | 1.00 (6/6) | 0.00 (0/60) |
+| whatsapp | ESP-01 | 2 | sentence | 0 | 1 | 0 | 0.00 (0/1) | n/a | 0.01 (1/198) |
+| whatsapp | EST-04 | 1 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/196) |
+| whatsapp | EST-07 | 2 | sentence | 0 | 3 | 0 | 0.00 (0/3) | n/a | 0.02 (3/198) |
+| whatsapp | LEX-01 | 1 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/196) |
+| whatsapp | LEX-02 | 2 | sentence | 0 | 0 | 1 | n/a | 0.00 (0/1) | 0.00 (0/197) |
+| whatsapp | LEX-03 | 1 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/197) |
+| whatsapp | LEX-04 | 2 | sentence | 0 | 0 | 1 | n/a | 0.00 (0/1) | 0.00 (0/197) |
+| whatsapp | REG-01 | 1 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/197) |
+| whatsapp | SIN-EN-01 | 2 | sentence | 0 | 2 | 0 | 0.00 (0/2) | n/a | 0.01 (2/198) |
+| whatsapp | SIN-EN-06 | 2 | sentence | 0 | 3 | 0 | 0.00 (0/3) | n/a | 0.02 (3/198) |
+| whatsapp | WA-03 | 2 | sentence | 6 | 0 | 0 | 1.00 (6/6) | 1.00 (6/6) | 0.00 (0/192) |
 
 ## False positives, one by one
 
@@ -120,33 +124,42 @@ Sentence 0 is the whole text. "on slop" says the sentence is labelled slop for a
 | email | email-es-07 | 5 | LEX-07 | 3 | yes |
 | follow-up | follow-up-es-04 | 0 | ESP-02 | 2 | no |
 | follow-up | follow-up-es-08 | 0 | OFI-01 | 2 | yes |
+| whatsapp | whatsapp-en-84 | 1 | ESP-01 | 2 | no |
+| whatsapp | whatsapp-en-23 | 1 | EST-07 | 2 | no |
+| whatsapp | whatsapp-en-77 | 1 | EST-07 | 2 | no |
+| whatsapp | whatsapp-en-79 | 1 | EST-07 | 2 | no |
+| whatsapp | whatsapp-en-50 | 2 | SIN-EN-01 | 2 | no |
+| whatsapp | whatsapp-en-88 | 2 | SIN-EN-01 | 2 | no |
+| whatsapp | whatsapp-en-45 | 1 | SIN-EN-06 | 2 | no |
+| whatsapp | whatsapp-en-74 | 1 | SIN-EN-06 | 2 | no |
+| whatsapp | whatsapp-en-90 | 2 | SIN-EN-06 | 2 | no |
 
 ## guessGenre
 
-70 texts, the labelled set and 6 fictional cover letters from `slop-lint/fixtures/cover-letters/`. Rows are the true genre, columns the guess at the current cuts (60 and 150 words); each cell gives every guess, and in parentheses the high-confidence ones.
+150 texts, the labelled set and 6 fictional cover letters from `slop-lint/fixtures/cover-letters/`. Rows are the true genre, columns the guess at the current cuts (60 and 150 words); each cell gives every guess, and in parentheses the high-confidence ones.
 
 | true \ guessed | cover-letter | email | follow-up | whatsapp |
 |---|---|---|---|---|
 | cover-letter | 3 (1) | 3 (0) | 0 (0) | 0 (0) |
 | email | 1 (0) | 22 (8) | 0 (0) | 1 (0) |
 | follow-up | 0 (0) | 8 (1) | 12 (10) | 0 (0) |
-| whatsapp | 7 (0) | 2 (0) | 0 (0) | 11 (4) |
+| whatsapp | 80 (0) | 2 (0) | 0 (0) | 18 (4) |
 
 "sure" counts a right guess with high confidence. With `--genre auto` a low guess falls back to cover-letter, so a right but low guess is lost. The short cut decides when a text can be a chat. The mail cut decides when a greeting and a sign-off make a mail, and when a follow-up without a subject line is still a sure guess.
 
 | short cut | mail cut | accuracy | sure | sure cover-letter | sure email | sure follow-up | sure whatsapp |
 |---|---|---|---|---|---|---|---|
-| 40 | 100 | 0.71 (50/70) | 0.40 (28/70) | 1.00 (6/6) | 0.33 (8/24) | 0.50 (10/20) | 0.20 (4/20) |
-| 40 | 150 | 0.69 (48/70) | 0.33 (23/70) | 0.17 (1/6) | 0.33 (8/24) | 0.50 (10/20) | 0.20 (4/20) |
-| 40 | 200 | 0.67 (47/70) | 0.34 (24/70) | 0.00 (0/6) | 0.33 (8/24) | 0.60 (12/20) | 0.20 (4/20) |
-| 40 | 250 | 0.67 (47/70) | 0.34 (24/70) | 0.00 (0/6) | 0.33 (8/24) | 0.60 (12/20) | 0.20 (4/20) |
-| 60 | 100 | 0.71 (50/70) | 0.40 (28/70) | 1.00 (6/6) | 0.33 (8/24) | 0.50 (10/20) | 0.20 (4/20) |
-| **60** | **150** | 0.69 (48/70) | 0.33 (23/70) | 0.17 (1/6) | 0.33 (8/24) | 0.50 (10/20) | 0.20 (4/20) |
-| 60 | 200 | 0.67 (47/70) | 0.34 (24/70) | 0.00 (0/6) | 0.33 (8/24) | 0.60 (12/20) | 0.20 (4/20) |
-| 60 | 250 | 0.67 (47/70) | 0.34 (24/70) | 0.00 (0/6) | 0.33 (8/24) | 0.60 (12/20) | 0.20 (4/20) |
-| 80 | 100 | 0.74 (52/70) | 0.40 (28/70) | 1.00 (6/6) | 0.33 (8/24) | 0.50 (10/20) | 0.20 (4/20) |
-| 80 | 150 | 0.71 (50/70) | 0.33 (23/70) | 0.17 (1/6) | 0.33 (8/24) | 0.50 (10/20) | 0.20 (4/20) |
-| 80 | 200 | 0.70 (49/70) | 0.34 (24/70) | 0.00 (0/6) | 0.33 (8/24) | 0.60 (12/20) | 0.20 (4/20) |
-| 80 | 250 | 0.70 (49/70) | 0.34 (24/70) | 0.00 (0/6) | 0.33 (8/24) | 0.60 (12/20) | 0.20 (4/20) |
+| 40 | 100 | 0.38 (57/150) | 0.19 (28/150) | 1.00 (6/6) | 0.33 (8/24) | 0.50 (10/20) | 0.04 (4/100) |
+| 40 | 150 | 0.37 (55/150) | 0.15 (23/150) | 0.17 (1/6) | 0.33 (8/24) | 0.50 (10/20) | 0.04 (4/100) |
+| 40 | 200 | 0.36 (54/150) | 0.16 (24/150) | 0.00 (0/6) | 0.33 (8/24) | 0.60 (12/20) | 0.04 (4/100) |
+| 40 | 250 | 0.36 (54/150) | 0.16 (24/150) | 0.00 (0/6) | 0.33 (8/24) | 0.60 (12/20) | 0.04 (4/100) |
+| 60 | 100 | 0.38 (57/150) | 0.19 (28/150) | 1.00 (6/6) | 0.33 (8/24) | 0.50 (10/20) | 0.04 (4/100) |
+| **60** | **150** | 0.37 (55/150) | 0.15 (23/150) | 0.17 (1/6) | 0.33 (8/24) | 0.50 (10/20) | 0.04 (4/100) |
+| 60 | 200 | 0.36 (54/150) | 0.16 (24/150) | 0.00 (0/6) | 0.33 (8/24) | 0.60 (12/20) | 0.04 (4/100) |
+| 60 | 250 | 0.36 (54/150) | 0.16 (24/150) | 0.00 (0/6) | 0.33 (8/24) | 0.60 (12/20) | 0.04 (4/100) |
+| 80 | 100 | 0.39 (59/150) | 0.19 (28/150) | 1.00 (6/6) | 0.33 (8/24) | 0.50 (10/20) | 0.04 (4/100) |
+| 80 | 150 | 0.38 (57/150) | 0.15 (23/150) | 0.17 (1/6) | 0.33 (8/24) | 0.50 (10/20) | 0.04 (4/100) |
+| 80 | 200 | 0.37 (56/150) | 0.16 (24/150) | 0.00 (0/6) | 0.33 (8/24) | 0.60 (12/20) | 0.04 (4/100) |
+| 80 | 250 | 0.37 (56/150) | 0.16 (24/150) | 0.00 (0/6) | 0.33 (8/24) | 0.60 (12/20) | 0.04 (4/100) |
 
 The current cuts are in bold.

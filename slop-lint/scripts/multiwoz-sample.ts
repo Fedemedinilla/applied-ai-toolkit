@@ -1,5 +1,6 @@
 // Draws human WhatsApp-style messages for slop-lint's labelled set from MultiWOZ 2.2
-// (github.com/budzianowski/multiwoz, MIT, commit fe0c8e65cfcd8462bd33c86e35f21addc84ca82b).
+// (github.com/budzianowski/multiwoz, MIT, commit fe0c8e65cfcd8462bd33c86e35f21addc84ca82b; its license is in
+// slop-lint/research/MULTIWOZ-LICENSE).
 // MultiWOZ is written chat between two crowd workers, one playing a visitor and one a booking
 // clerk, for goals the dataset invented. Its venues, streets, phone numbers, postcodes and towns
 // are real places in and around Cambridge, and the labelled set is fiction
