@@ -206,6 +206,8 @@ export type Strategy = (typeof STRATEGIES)[number];
  * Confirmed for redaccion on 1/12/2026 (111 fictional cases, the evals' single-guarded variant): no
  * hard failure against 10 for the same call without the checks, cohesion within the margin, and
  * about the same median cost; 'drafted' failed cohesion and its median cost 2.6 to 3.4 times as much.
+ * Cohesion judged again on 2/12/2026 (version 2) passed 'drafted'. On 4/12/2026 the maintainer kept
+ * 'single' as the default and 'drafted' as an option to pick for a message that matters (README).
  */
 export const DEFAULT_STRATEGY: Strategy = 'single';
 
