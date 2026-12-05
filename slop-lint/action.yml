@@ -21,7 +21,7 @@ inputs:
     required: false
     default: ''
   genre:
-    description: cover-letter, email, follow-up, whatsapp or auto. Empty leaves it to the config file, and cover-letter without one. The three new genres are experimental; auto guesses per file and falls back to cover-letter when unsure.
+    description: cover-letter, email, follow-up, whatsapp or auto. Empty leaves it to the config file, and cover-letter without one. whatsapp is experimental; auto guesses per file and falls back to cover-letter when unsure.
     required: false
     default: ''
   anchors:

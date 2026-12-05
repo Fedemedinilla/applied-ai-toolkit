@@ -202,7 +202,7 @@ describe('Markdown in a mail', () => {
     if (catalog.kind !== 'pattern') throw new Error('FMT-01 is a pattern rule');
     for (const lang of ['en', 'es'] as const) {
       const [markup, list] = parts.map((r) => (r.kind === 'pattern' ? r.patterns[lang] : ''));
-      const alternative = catalog.patterns[lang].slice((markup ?? '').length + 1);
+      const alternative = (catalog.patterns[lang] ?? '').slice((markup ?? '').length + 1);
       expect(`${markup}|${alternative}`, lang).toBe(catalog.patterns[lang]);
       expect(list, lang).toBe(FIRST_LIST_ITEM);
       expect(FIRST_LIST_ITEM.endsWith(`)${alternative}`), lang).toBe(true);
