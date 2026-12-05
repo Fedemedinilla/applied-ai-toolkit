@@ -276,6 +276,16 @@ describe('the real repository', () => {
     const readme = readFileSync(join(REPO_ROOT, 'README.md'), 'utf8');
     for (const group of GROUPS.filter((g) => g.label !== 'Apps')) expect(readme).toContain(`### ${group.label}\n`);
   });
+
+  it('documents every folder the root README lists under a group, in the README order', () => {
+    // prose-rewriter and style-refs were left out while the rewriter was built, and stayed out after.
+    const readme = readFileSync(join(REPO_ROOT, 'README.md'), 'utf8');
+    for (const group of GROUPS.filter((g) => g.label !== 'Apps')) {
+      const section = readme.split(`### ${group.label}\n`)[1]?.split(/\n#{2,3} /u)[0] ?? '';
+      const listed = [...section.matchAll(/^\| \[`([a-z0-9-]+)\/`\]/gmu)].map((m) => m[1]);
+      expect(group.folders, group.label).toEqual(listed);
+    }
+  });
 });
 
 describe('the dist checker', () => {

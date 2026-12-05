@@ -24,7 +24,7 @@ export const GROUPS: readonly Group[] = [
     folders: ['csp-build-guard', 'import-fences', 'supabase-auth-hardening', 'safe-markdown', 'safe-contact-form', 'wp-hardening', 'site-check'],
   },
   { label: 'Data and correctness', folders: ['amount-parser', 'idempotent-orders', 'deterministic-sim', 'pdf-receipt'] },
-  { label: 'Testing, writing, automation and process', folders: ['fake-supabase-auth', 'slop-lint', 'n8n-templates', 'agent-playbook'] },
+  { label: 'Testing, writing, automation and process', folders: ['fake-supabase-auth', 'slop-lint', 'prose-rewriter', 'style-refs', 'n8n-templates', 'agent-playbook'] },
   {
     label: 'Apps',
     folders: [
@@ -53,8 +53,5 @@ export const PROJECT_DOCS: ReadonlyArray<{ readonly file: string; readonly slug:
   { file: 'SECURITY.md', slug: 'security', label: 'Security' },
 ];
 
-/**
- * Top-level folders with a README that is not a page: this site's own folder, and the folders of
- * the prose rewriter while they are being built (phases F0 to F6). They get a sidebar group in F7.
- */
-export const NOT_DOCUMENTED: readonly string[] = ['docs-site', 'prose-rewriter', 'style-refs'];
+/** Top-level folders with a README that is not a page: this site's own folder. */
+export const NOT_DOCUMENTED: readonly string[] = ['docs-site'];
