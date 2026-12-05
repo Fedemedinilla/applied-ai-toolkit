@@ -19,7 +19,7 @@ The CLI calls the model, so it needs `ANTHROPIC_API_KEY` in the environment. It 
 node prose-rewriter/cli.ts --genre follow-up --lang es --variety rioplatense \
      --cv ~/cv.md [--to recipient.json] [--previous previous.txt] \
      [--mode minimo|pulido|reescritura|redaccion] [--keep "phrase"]... [--strict] \
-     [--strategy staged|single] [--json] draft.txt
+     [--strategy staged|single|drafted] [--json] draft.txt
 ```
 
 The folder is a private workspace of the repository (`package.json`), never published, so it has no bin. From the root, `npm run rewrite -- <arguments>` runs the same CLI, and `npm run rewrite:evals -- <arguments>` runs the eval CLI below, as `npm run evals:gate` does for `evals/`.
