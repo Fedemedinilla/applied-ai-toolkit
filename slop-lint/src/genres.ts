@@ -145,7 +145,12 @@ export const GENRE_PROFILES: Readonly<Record<Genre, GenreProfile>> = {
       'SIN-07': { severity: 'low' },
       'SIN-08': { severity: 'low' },
       'SIN-11': { severity: 'low' },
-      'SIN-EN-06': { severity: 'low' },
+      // A chat types days, months and languages in lowercase whoever writes it: in MultiWOZ, native
+      // speakers wrote "starting sunday". Off, as ORT-02 is.
+      'SIN-EN-06': 'off',
+      // "actually" and "eventually" are everyday chat words, most often in their English sense:
+      // MultiWOZ's writers used "actually" that way. A false friend in a chat costs little.
+      'SIN-EN-01': 'off',
       // REG-01 keeps its default severity, high: a voseo and tuteo mix is flagged without voiding the message.
     },
     // A mail's stock formula, or a sales slogan, is further out of place in a chat.
