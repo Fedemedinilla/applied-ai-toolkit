@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Usage: node slop-lint/cli.ts <file|-> [file...] --lang en|es [--format text|markdown] [--genre g|auto] [--variety rioplatense|neutral] [--previous file] [--json | --sarif [--sarif-uri uri]] [--anchors "dbt,pandas,Contoso Agro"] [--config file | --no-config]
 //        node slop-lint/cli.ts --list-rules [--json] [--genre g] [file] [--config file | --no-config]
-// --genre is cover-letter (the default), email, follow-up or whatsapp; email and whatsapp are experimental and the CLI
+// --genre is cover-letter (the default), email, follow-up or whatsapp; whatsapp is experimental and the CLI
 // says so on stderr. auto guesses each file's genre and falls back to cover-letter, with a note on stderr, when unsure.
 // --previous names the earlier message of a follow-up; SEG-03 compares the text with it.
 // A file ending in .md is read as Markdown unless --format says otherwise; anything else, stdin included, as text.

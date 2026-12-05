@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { applySetting, DEFAULT_GENRE, GENRE_PROFILES, GENRES, GUESS_CUTS, guessGenre, guessGenreWith, resolveRules } from '../src/genres.ts';
+import { applySetting, DEFAULT_GENRE, FIRST_LIST_ITEM, GENRE_PROFILES, GENRES, GUESS_CUTS, guessGenre, guessGenreWith, resolveRules } from '../src/genres.ts';
 import { settingsFor, validateConfig } from '../src/config.ts';
 import { appliesTo, lint } from '../src/lint.ts';
 import { MESSAGE_VARIANTS, messageFor } from '../src/messages.ts';
@@ -63,11 +63,11 @@ describe('the cover-letter profile', () => {
 });
 
 describe('the genre profiles', () => {
-  // D3 (4 December 2026) took follow-up out of experimental; test/genre-threshold.test.ts checks every
-  // flag against the labelled set.
-  it('cover every genre, and email and whatsapp stay experimental', () => {
+  // D3 (4 December 2026) took follow-up out of experimental, and email once FMT-01-LIST reported a
+  // list once; test/genre-threshold.test.ts checks every flag against the labelled set.
+  it('cover every genre, and whatsapp stays experimental', () => {
     expect(Object.keys(GENRE_PROFILES).sort()).toEqual([...GENRES].sort());
-    expect(NEW_GENRES.filter((g) => GENRE_PROFILES[g].experimental)).toEqual(['email', 'whatsapp']);
+    expect(NEW_GENRES.filter((g) => GENRE_PROFILES[g].experimental)).toEqual(['whatsapp']);
   });
 
   it('name only rules that exist', () => {
@@ -176,10 +176,9 @@ describe('Markdown in a mail', () => {
   const text = 'Hola Laura,\n\nTe paso lo que hablamos:\n\n- el tablero de ventas\n- la carga de datos\n\nEl **jueves** lo vemos.\n\nSaludos,\nAna\n';
   const fmt = (genre?: Genre) => lint(text, { lang: 'es', ...(genre === undefined ? {} : { genre }) }).findings.filter((f) => f.ruleId.startsWith('FMT-01')).map((f) => [f.ruleId, f.level, f.severity, f.match]);
 
-  it('lowers a short list to level 2 medium and keeps bold and headings at level 1, in email and follow-up', () => {
+  it('lowers a short list to level 2 medium, once per list, and keeps bold and headings at level 1, in email and follow-up', () => {
     for (const genre of ['email', 'follow-up'] as const) {
       expect(fmt(genre), genre).toEqual([
-        ['FMT-01-LIST', 2, 'medium', '- '],
         ['FMT-01-LIST', 2, 'medium', '- '],
         ['FMT-01', 1, 'high', '**jueves**'],
       ]);
@@ -196,13 +195,17 @@ describe('Markdown in a mail', () => {
     ]);
   });
 
-  it('splits the catalog pattern without losing or adding a match', () => {
+  it('splits the catalog pattern: the markup part and the list alternative joined are the catalog, and the list part reads only first items', () => {
     const catalog = ruleById('FMT-01');
     const parts = resolveRules(RULES, 'email').filter((r) => r.id.startsWith('FMT-01'));
     expect(parts.map((r) => r.id)).toEqual(['FMT-01', 'FMT-01-LIST']);
     if (catalog.kind !== 'pattern') throw new Error('FMT-01 is a pattern rule');
     for (const lang of ['en', 'es'] as const) {
-      expect(parts.map((r) => (r.kind === 'pattern' ? r.patterns[lang] : '')).join('|'), lang).toBe(catalog.patterns[lang]);
+      const [markup, list] = parts.map((r) => (r.kind === 'pattern' ? r.patterns[lang] : ''));
+      const alternative = (catalog.patterns[lang] ?? '').slice((markup ?? '').length + 1);
+      expect(`${markup}|${alternative}`, lang).toBe(catalog.patterns[lang]);
+      expect(list, lang).toBe(FIRST_LIST_ITEM);
+      expect(FIRST_LIST_ITEM.endsWith(`)${alternative}`), lang).toBe(true);
     }
   });
 
