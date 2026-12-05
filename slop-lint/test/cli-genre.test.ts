@@ -62,8 +62,8 @@ describe('--genre', () => {
   });
 
   it('says the experimental note once per run, however many files use the profile', () => {
-    const r = run([EMAIL, EMAIL_LIST, '--lang', 'es', '--genre', 'email']);
-    expect(r.stderr.match(/the email profile is experimental/gu)?.length).toBe(1);
+    const r = run([EMAIL, EMAIL_LIST, '--lang', 'es', '--genre', 'whatsapp']);
+    expect(r.stderr.match(/the whatsapp profile is experimental/gu)?.length).toBe(1);
   });
 
   it('rejects an unknown genre or variety, and a flag with no value', () => {

@@ -155,7 +155,7 @@ describe('evaluate, on the formulas the report rests on', () => {
       {
         id: 'email-en-03',
         kind: 'human',
-        // Two list items give level 2 findings in a human text.
+        // A list gives one level 2 finding in a human text, at its first item.
         text: `Hi Dana,\n\n${A} ${B}\n- sales\n- stock\n\nBest,\nSam`,
         sentences: [plain('Hi Dana,'), plain(A), plain(B), plain('- sales'), plain('- stock'), plain('Best,'), plain('Sam')],
       },
@@ -178,8 +178,8 @@ describe('evaluate, on the formulas the report rests on', () => {
     ]);
   });
 
-  it('keeps whole-text findings out of the sentences, so per level only the two list lines are human sentences at level 2', () => {
-    expect(result.levels.find((l) => l.level === 2)).toMatchObject({ precision: { num: 1, den: 3 }, fpRate: { num: 2, den: 14 } });
+  it('keeps whole-text findings out of the sentences, so per level only the first list line is a human sentence at level 2', () => {
+    expect(result.levels.find((l) => l.level === 2)).toMatchObject({ precision: { num: 1, den: 2 }, fpRate: { num: 1, den: 14 } });
   });
 
   it('counts only level 1 findings on human texts', () => {
