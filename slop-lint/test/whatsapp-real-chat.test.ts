@@ -16,3 +16,11 @@ describe('the whatsapp profile on real chat', () => {
     }
   });
 });
+
+describe('the whatsapp profile on real chat, "actually"', () => {
+  it('leaves "actually" alone: in a chat it is the English word, not "actualmente" (SIN-EN-01)', () => {
+    const text = 'Yes, actually there is one more thing.';
+    expect(rules(text, 'whatsapp')).not.toContain('SIN-EN-01');
+    expect(rules(text, 'cover-letter')).toContain('SIN-EN-01');
+  });
+});
