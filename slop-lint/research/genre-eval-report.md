@@ -39,9 +39,9 @@ The criterion for whatsapp to leave experimental is zero here (design 3.6).
 | genre | level | precision | recall | false-positive rate |
 |---|---|---|---|---|
 | email | 1 | 1.00 (21/21) | 1.00 (21/21) | 0.00 (0/145) |
-| email | 2 | 0.74 (17/23) | 0.89 (17/19) | 0.04 (6/145) |
+| email | 2 | 0.89 (17/19) | 0.89 (17/19) | 0.01 (2/145) |
 | email | 3 | 1.00 (1/1) | n/a | 0.00 (0/145) |
-| email | any | 0.83 (30/36) | 0.97 (30/31) | 0.04 (6/145) |
+| email | any | 0.94 (30/32) | 0.97 (30/31) | 0.01 (2/145) |
 | follow-up | 1 | 1.00 (9/9) | 1.00 (9/9) | 0.00 (0/119) |
 | follow-up | 2 | 1.00 (10/10) | 0.91 (10/11) | 0.00 (0/119) |
 | follow-up | 3 | n/a | n/a | 0.00 (0/119) |
@@ -64,7 +64,7 @@ Only the rules that fired or that a label names, per genre.
 | email | EST-05 | 1 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/182) |
 | email | EST-09 | 2 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/182) |
 | email | EST-11 | 2 | text | 0 | 2 | 0 | 0.00 (0/2) | n/a | 0.08 (2/24) |
-| email | FMT-01-LIST | 2 | sentence | 0 | 6 | 0 | 0.00 (0/6) | n/a | 0.03 (6/184) |
+| email | FMT-01-LIST | 2 | sentence | 0 | 2 | 0 | 0.00 (0/2) | n/a | 0.01 (2/184) |
 | email | FMT-04 | 1 | sentence | 4 | 0 | 0 | 1.00 (4/4) | 1.00 (4/4) | 0.00 (0/180) |
 | email | LEX-01 | 1 | sentence | 7 | 0 | 0 | 1.00 (7/7) | 1.00 (7/7) | 0.00 (0/177) |
 | email | LEX-02 | 2 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/183) |
@@ -113,11 +113,7 @@ Sentence 0 is the whole text. "on slop" says the sentence is labelled slop for a
 | email | email-es-04 | 0 | EST-11 | 2 | no |
 | email | email-en-04 | 0 | EST-11 | 2 | no |
 | email | email-es-06 | 3 | FMT-01-LIST | 2 | no |
-| email | email-es-06 | 4 | FMT-01-LIST | 2 | no |
-| email | email-es-06 | 5 | FMT-01-LIST | 2 | no |
 | email | email-en-06 | 3 | FMT-01-LIST | 2 | no |
-| email | email-en-06 | 4 | FMT-01-LIST | 2 | no |
-| email | email-en-06 | 5 | FMT-01-LIST | 2 | no |
 | email | email-es-07 | 5 | LEX-07 | 3 | yes |
 | follow-up | follow-up-es-04 | 0 | ESP-02 | 2 | no |
 | follow-up | follow-up-es-08 | 0 | OFI-01 | 2 | yes |

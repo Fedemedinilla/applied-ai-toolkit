@@ -81,11 +81,15 @@ const FMT_01 = ruleById('FMT-01');
 const MAIL_RULES: readonly Rule[] = ['MAIL-01', 'MAIL-02', 'MAIL-03', 'MAIL-04', 'MAIL-05'].map(ruleById);
 const MARKUP = String.raw`\*\*[^*\n]+\*\*|__[^_\n]+__|^#{1,6}[ \t]`;
 const LIST_ITEM = String.raw`^[ \t]*(?:[-*•]|\d+[.)])[ \t]+`;
+/** The first item of a list: a list item whose line does not follow another, blank lines aside. */
+export const FIRST_LIST_ITEM = String.raw`(?<!${LIST_ITEM}[^\n]*\n(?:[ \t]*\n)*)${LIST_ITEM}`;
 
 /**
  * A mail can hold a short list, so in email and follow-up FMT-01 keeps bold and headings at
- * level 1 and its list items become FMT-01-LIST at level 2. The two patterns joined are the
- * catalog's, which test/genres.test.ts checks.
+ * level 1 and its lists become FMT-01-LIST at level 2, reported once, at the first item: a list
+ * is one choice, and counting each line made one human list three false positives (D3 review,
+ * 4 December 2026). The markup part and the catalog's list alternative joined are the catalog
+ * pattern, which test/genres.test.ts checks.
  */
 const FMT_01_IN_A_MAIL: readonly Rule[] =
   FMT_01.kind === 'pattern'
@@ -97,8 +101,8 @@ const FMT_01_IN_A_MAIL: readonly Rule[] =
           name: 'List in a plain-text mail',
           level: 2,
           severity: 'medium',
-          patterns: { en: LIST_ITEM, es: LIST_ITEM },
-          message: 'List in a plain-text mail. A short one reads fine; a long one reads as a report.',
+          patterns: { en: FIRST_LIST_ITEM, es: FIRST_LIST_ITEM },
+          message: 'List in a plain-text mail, reported once at its first item. A short one reads fine; a long one reads as a report.',
           suggestion: 'Keep it to a few items, or write them as a sentence.',
           examples: [{ lang: 'es', fire: '- Power BI\n- SQL', pass: 'Power BI y SQL.' }],
         },
@@ -113,7 +117,7 @@ export const GENRE_PROFILES: Readonly<Record<Genre, GenreProfile>> = {
     adds: MAIL_RULES,
     tier2Budget: COVER_LETTER.tier2Budget,
     thresholds: COVER_LETTER.thresholds,
-    experimental: true,
+    experimental: false,
   },
   'follow-up': {
     // Quoting the earlier message is what a follow-up is for, so process narration is off.
