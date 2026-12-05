@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Usage: node prose-rewriter/cli.ts --genre cover-letter|email|follow-up|whatsapp --lang es|en [--variety rioplatense|neutral]
-//        --cv <file> [--to recipient.json] [--previous file] [--mode minimo|pulido|reescritura] [--keep "phrase"]... [--strict] [--strategy staged|single] [--json] <draft file>
+//        --cv <file> [--to recipient.json] [--previous file] [--mode minimo|pulido|reescritura|redaccion] [--keep "phrase"]... [--strict] [--strategy staged|single|drafted] [--json] <draft file>
 // --strategy defaults to single, the guarded one-call strategy (decided 16/11/2026, README "Measured").
 // Needs ANTHROPIC_API_KEY in the environment (never in a file or an argument), unless the draft has nothing to change.
 // Exit codes: 0 ok, 1 needs-review, 2 blocked, 3 bad usage or an unreadable file, 4 no API key or a failed model call.

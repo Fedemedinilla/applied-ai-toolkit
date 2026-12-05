@@ -109,6 +109,23 @@ describe('parseArgs: --strategy', () => {
   it('names the flag in the usage line', () => {
     expect(USAGE).toContain('[--strategy staged|single|drafted]');
   });
+
+  it('is the usage the README and the root script show, for every flag with a list of values', () => {
+    // A value added to the parser has to reach the docs too: the README showed --strategy staged|single
+    // after drafted existed (4 December 2026).
+    // The root script's comment repeats the whole usage. The README's example picks a genre and a
+    // variety, so it shows in full only the optional lists it puts in brackets.
+    const lists = [...USAGE.matchAll(/--[a-z]+ [a-z-]+(?:\|[a-z-]+)+/gu)].map((m) => m[0]);
+    expect(lists.length).toBeGreaterThan(3);
+    const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/ \\\n\s+/gu, ' ');
+    const script = readFileSync(new URL('../cli.ts', import.meta.url), 'utf8').replace(/\n\/\/\s+/gu, ' ');
+    for (const list of lists) {
+      expect(script, `cli.ts: ${list}`).toContain(list);
+      const flag = list.split(' ')[0];
+      if (readme.includes(`[${flag} `)) expect(readme, `README: ${list}`).toContain(`[${list}]`);
+    }
+    expect(readme).toContain('[--strategy ');
+  });
 });
 
 describe('parseArgs: the end of the options', () => {
