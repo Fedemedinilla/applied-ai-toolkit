@@ -24,6 +24,8 @@ const PLACEHOLDER = String.raw`\[(?=[^\]\n]{2,40}\])\p{Lu}[\p{L}_]*(?: [\p{L}_]+
 
 const WIKI = 'Wikipedia, Signs of AI writing (en.wikipedia.org/wiki/Signs_of_AI_writing)';
 const NUM = [...NUMBER_WORDS.en, ...NUMBER_WORDS.es].join('|');
+// Verbs of movement before "to": "headed to" ends a trip, not a range (EST-07).
+const MOVING_EN = String.raw`(?<![\p{L}])(?:head(?:ed|ing|s)?|go(?:es|ing)?|went|travel(?:l?ed|l?ing|s)?|driv(?:e|es|ing)|drove|fly(?:ing)?|flew|walk(?:ed|ing|s)?|mov(?:e|ed|es|ing)|get(?:ting)?|got|back)`;
 const MONTHS =
   'january|february|march|april|may|june|july|august|september|october|november|december|' +
   'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre';
@@ -520,15 +522,19 @@ const structure: PatternRule[] = [
     level: 2,
     severity: 'low',
     patterns: {
-      es: String.raw`(?<![\p{L}])desde\s+(?!\d|(?:${NUM}|${MONTHS})(?![\p{L}]))[^,.;\n]{2,40}\s+hasta\s+(?!\d|(?:${NUM}|${MONTHS})(?![\p{L}]))`,
-      en: String.raw`(?<![\p{L}])from\s+(?!\d|(?:${NUM}|${MONTHS})(?![\p{L}]))[^,.;\n]{2,40}\s+to\s+(?!\d|(?:${NUM}|${MONTHS})(?![\p{L}]))`,
+      es: String.raw`(?<![\p{L}])[Dd]esde\s+(?!\d|\p{Lu}|(?:${NUM}|${MONTHS})(?![\p{L}]))[^,.;\n]{2,40}\s+hasta\s+(?!\d|\p{Lu}|(?:${NUM}|${MONTHS})(?![\p{L}]))`,
+      en: String.raw`(?<![\p{L}])[Ff]rom\s+(?!\d|\p{Lu}|(?:${NUM}|${MONTHS})(?![\p{L}]))[^,.;\n]{2,40}(?<!${MOVING_EN})\s+to\s+(?!\d|\p{Lu}|(?:${NUM}|${MONTHS})(?![\p{L}]))`,
     },
-    flags: 'giu',
+    // No "i": \p{Lu} has to see case, so "From" and "Desde" are spelled out.
+    flags: 'gu',
     message: '"From X to Y" with abstract ends, which suggests a scale that does not exist.',
     suggestion: 'List what was actually done.',
     source: { evidence: ['REPORTADO'], ref: WIKI, section: '4.2, 13.2' },
-    deviation: 'Number words and month names are excluded at both ends, as the report allows dates and figures.',
-    falsePositives: '"from the office to the client" and other literal movement.',
+    deviation:
+      'Number words and month names are excluded at both ends, as the report allows dates and figures. So is an end ' +
+      'that starts in uppercase, a named place or thing, and in English a "to" right after a verb of movement ' +
+      '("headed to"): both are routes, which real chat holds (MultiWOZ, 4 December 2026).',
+    falsePositives: '"from the office to the client" and other literal movement between unnamed places.',
     examples: [
       { lang: 'en', fire: 'I handle everything from analysis to strategy.', pass: 'It went from three days to four hours.' },
       { lang: 'es', fire: 'Cubro desde el análisis hasta la estrategia.', pass: 'Trabajé desde marzo hasta octubre.' },
