@@ -47,9 +47,9 @@ The criterion for whatsapp to leave experimental is zero here (design 3.6).
 | follow-up | 3 | n/a | n/a | 0.00 (0/119) |
 | follow-up | any | 1.00 (18/18) | 1.00 (18/18) | 0.00 (0/119) |
 | whatsapp | 1 | 1.00 (6/6) | 1.00 (6/6) | 0.00 (0/177) |
-| whatsapp | 2 | 0.50 (6/12) | 0.75 (6/8) | 0.03 (6/177) |
+| whatsapp | 2 | 0.60 (6/10) | 0.75 (6/8) | 0.02 (4/177) |
 | whatsapp | 3 | n/a | n/a | 0.00 (0/177) |
-| whatsapp | any | 0.67 (12/18) | 0.86 (12/14) | 0.03 (6/177) |
+| whatsapp | any | 0.75 (12/16) | 0.86 (12/14) | 0.02 (4/177) |
 
 ## Per rule
 
@@ -103,7 +103,6 @@ Only the rules that fired or that a label names, per genre.
 | whatsapp | LEX-03 | 1 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/197) |
 | whatsapp | LEX-04 | 2 | sentence | 0 | 0 | 1 | n/a | 0.00 (0/1) | 0.00 (0/197) |
 | whatsapp | REG-01 | 1 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/197) |
-| whatsapp | SIN-EN-01 | 2 | sentence | 0 | 2 | 0 | 0.00 (0/2) | n/a | 0.01 (2/198) |
 | whatsapp | WA-03 | 2 | sentence | 6 | 0 | 0 | 1.00 (6/6) | 1.00 (6/6) | 0.00 (0/192) |
 
 ## False positives, one by one
@@ -127,8 +126,6 @@ Sentence 0 is the whole text. "on slop" says the sentence is labelled slop for a
 | whatsapp | whatsapp-en-23 | 1 | EST-07 | 2 | no |
 | whatsapp | whatsapp-en-77 | 1 | EST-07 | 2 | no |
 | whatsapp | whatsapp-en-79 | 1 | EST-07 | 2 | no |
-| whatsapp | whatsapp-en-50 | 2 | SIN-EN-01 | 2 | no |
-| whatsapp | whatsapp-en-88 | 2 | SIN-EN-01 | 2 | no |
 
 ## guessGenre
 
