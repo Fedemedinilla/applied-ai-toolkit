@@ -37,6 +37,8 @@ export interface Deps {
   fetch(request: Request): Promise<Response>;
   cache(): Promise<CacheLike>;
   sleep(ms: number): Promise<void>;
+  /** The previous build's cache, kept one generation (staleCaches). Undefined when there is none. */
+  previous?(): Promise<CacheLike | undefined>;
 }
 
 async function store(cache: CacheLike, request: Request, res: Response): Promise<void> {
@@ -48,10 +50,22 @@ async function store(cache: CacheLike, request: Request, res: Response): Promise
   }
 }
 
+/**
+ * Cache first, then the previous build's cache, then the network. A tab opened on the previous
+ * build is taken over by the new worker (skipWaiting and clients.claim) and keeps asking for its own
+ * hashed files, such as the batch worker. The new cache does not hold them; offline, only the
+ * previous cache does. A hashed name always holds the same bytes, so a copy from any build is the
+ * right file, and it is copied forward so it survives the next update too.
+ */
 export async function cacheFirst(request: Request, deps: Deps): Promise<Response> {
   const cache = await deps.cache();
   const hit = await cache.match(request);
   if (hit) return hit;
+  const old = await (await deps.previous?.())?.match(request);
+  if (old) {
+    await store(cache, request, old);
+    return old;
+  }
   const res = await deps.fetch(request);
   await store(cache, request, res);
   return res;
@@ -88,6 +102,16 @@ export async function networkFirst(request: Request, deps: Deps, options: { navi
   }
 }
 
+/**
+ * The newest replay-lab cache other than the current one: the build a still-open tab may be running.
+ * `names` comes from caches.keys(), which lists caches in the order they were created.
+ */
+export function previousCache(names: readonly string[], current: string): string | undefined {
+  return names.filter((n) => n.startsWith(CACHE_PREFIX) && n !== current).at(-1);
+}
+
+/** The replay-lab caches to delete on activate: all but the current one and the previous one. */
 export function staleCaches(names: readonly string[], current: string): string[] {
-  return names.filter((n) => n.startsWith(CACHE_PREFIX) && n !== current);
+  const keep = previousCache(names, current);
+  return names.filter((n) => n.startsWith(CACHE_PREFIX) && n !== current && n !== keep);
 }
