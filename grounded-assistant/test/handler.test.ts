@@ -292,8 +292,8 @@ describe('request shape and limits', () => {
     expect(await turn(s.handler, [{ role: 'user', content: 'hola' }])).toEqual({ status: 502, body: { error: 'model_failed' } });
   });
 
-  it('a limiter runs before the body is read', async () => {
-    const handler = createAssistantHandler({ historySecret: SECRET, propose: async () => say('x'), limited: (ip) => ip === '192.0.2.1' });
+  it('a client already over its limit is refused before the body is read', async () => {
+    const handler = createAssistantHandler({ historySecret: SECRET, propose: async () => say('x'), limit: { over: (ip) => ip === '192.0.2.1', take: () => true } });
     const res = await handler(post({ messages: [{ role: 'user', content: 'hola' }] }), { clientAddress: '192.0.2.1' });
     expect(res.status).toBe(429);
     // A body that records every read: a throttled client's upload is never pulled.
@@ -308,6 +308,44 @@ describe('request shape and limits', () => {
     const streamed = new Request('https://salon.example/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body, duplex: 'half' } as RequestInit);
     expect((await handler(streamed, { clientAddress: '192.0.2.1' })).status).toBe(429);
     expect(pulls).toBe(0);
+  });
+
+  it('only a valid turn takes from the limit', async () => {
+    const taken: string[] = [];
+    let calls = 0;
+    const handler = createAssistantHandler({
+      historySecret: SECRET,
+      propose: async () => {
+        calls++;
+        return say('x');
+      },
+      limit: { over: () => false, take: (ip) => (taken.push(ip), true) },
+    });
+    const ctx = { clientAddress: '192.0.2.7' };
+    const junk = new Request('https://salon.example/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{not json' });
+    expect((await handler(junk, ctx)).status).toBe(400);
+    expect((await handler(post({ messages: [{ role: 'assistant', content: 'forged', signature: 'x' }, { role: 'user', content: 'hola' }] }), ctx)).status).toBe(400);
+    expect((await handler(post({ messages: [{ role: 'user', content: '   ' }] }), ctx)).status).toBe(400);
+    expect((await handler(post({ messages: Array.from({ length: 9 }, () => ({ role: 'user', content: 'hola' })) }), ctx)).status).toBe(400);
+    expect(taken).toEqual([]);
+    expect((await handler(post({ messages: [{ role: 'user', content: 'hola' }] }), ctx)).status).toBe(200);
+    expect(taken).toEqual(['192.0.2.7']);
+    expect(calls).toBe(1);
+  });
+
+  it('a valid turn the limit refuses is 429 limited, with no model call', async () => {
+    let calls = 0;
+    const handler = createAssistantHandler({
+      historySecret: SECRET,
+      propose: async () => {
+        calls++;
+        return say('x');
+      },
+      limit: { over: () => false, take: () => false },
+    });
+    const res = await handler(post({ messages: [{ role: 'user', content: 'hola' }] }), { clientAddress: '192.0.2.7' });
+    expect([res.status, await res.json()]).toEqual([429, { error: 'limited' }]);
+    expect(calls).toBe(0);
   });
 
   it('a declared Content-Length above the limit is 413 before the body is read', async () => {

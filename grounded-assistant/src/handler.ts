@@ -83,8 +83,19 @@ export interface AssistantConfig {
   readonly maxChars?: number;
   /** Request bodies above this get 413. Default 24 KiB. */
   readonly maxBodyBytes?: number;
-  /** Returns true when this client is over its limit. */
-  readonly limited?: (clientAddress: string) => boolean;
+  /** A per-client limit on turns. Only a valid turn, about to reach the model, takes from it. */
+  readonly limit?: TurnLimit;
+}
+
+/**
+ * `over` is asked before the body is read, so a client already over its limit is refused without
+ * pulling its upload; it counts nothing. `take` is asked once the turn is valid, right before the
+ * model call: it counts the turn and returns true, or returns false when the client is over. A
+ * broken body, a bad history or a turn past maxTurns costs no model call, and takes nothing.
+ */
+export interface TurnLimit {
+  readonly over: (clientAddress: string) => boolean;
+  readonly take: (clientAddress: string) => boolean;
 }
 
 export interface TurnResponse {
@@ -166,7 +177,8 @@ export function createAssistantHandler(config: AssistantConfig): (request: Reque
     if (request.method !== 'POST') return fail('method', 405, { allow: 'POST' });
     // JSON only: a cross-site page can POST text/plain without a preflight.
     if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) return fail('media_type', 415);
-    if (config.limited?.(context.clientAddress || 'unknown')) return fail('limited', 429);
+    const client = context.clientAddress || 'unknown';
+    if (config.limit?.over(client)) return fail('limited', 429);
 
     let body: unknown;
     try {
@@ -197,6 +209,8 @@ export function createAssistantHandler(config: AssistantConfig): (request: Reque
     const last = trimmed[trimmed.length - 1];
     if (!last || last.role !== 'user') return fail('no_message', 400);
     const messages: readonly [...Turn[], UserTurn] = [...trimmed.slice(0, -1), last];
+
+    if (config.limit && !config.limit.take(client)) return fail('limited', 429);
 
     const clock = salonClock(now(), timeZone, lang);
     const system: readonly [string, string] = [
