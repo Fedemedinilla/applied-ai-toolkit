@@ -106,9 +106,9 @@ function contract(name: string, make: () => Promise<Store>): void {
     });
 
     it('saves content into one tenant row only', async () => {
-      await store.saveContent(A.tenantId, { context: 'Abrimos a las 7.', suggestedQuestions: ['¿Abren hoy?'], tonePreset: 'direct' });
-      expect(TenantConfig.parse(await store.getConfig(A.tenantId))).toMatchObject({ context: 'Abrimos a las 7.', suggestedQuestions: ['¿Abren hoy?'], tonePreset: 'direct' });
-      expect(TenantConfig.parse(await store.getConfig(B.tenantId))).toMatchObject({ context: '', suggestedQuestions: [], tonePreset: 'friendly' });
+      await store.saveContent(A.tenantId, { context: 'Abrimos a las 7.', suggestedQuestions: ['¿Abren hoy?'], tonePreset: 'direct', header: 'Sol', placeholder: 'Tu pregunta' });
+      expect(TenantConfig.parse(await store.getConfig(A.tenantId))).toMatchObject({ context: 'Abrimos a las 7.', suggestedQuestions: ['¿Abren hoy?'], tonePreset: 'direct', header: 'Sol', placeholder: 'Tu pregunta' });
+      expect(TenantConfig.parse(await store.getConfig(B.tenantId))).toMatchObject({ context: '', suggestedQuestions: [], tonePreset: 'friendly', header: 'Asistente', placeholder: 'Escribe tu mensaje' });
       await expect(store.saveContent('no-such-shop', { context: 'x' })).rejects.toThrow();
     });
   });

@@ -1,7 +1,10 @@
 // The panel's flows over the in-memory store: an invite from the operator, the owner's password,
 // login with a rehash, editing content, and the checks that keep one owner out of another's row.
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { CONTENT_LIMITS } from '../server/limits.ts';
+import { ContentPatch } from '../server/tenant.ts';
 import { hashPassword, SESSION_COOKIE } from '../server/auth.ts';
 import { MemoryStore } from '../server/store.ts';
 import { ADMIN, BAKERY, BASE, FAST_SCRYPT, SECRET, setup, WORKSHOP, type Setup } from './setup.ts';
@@ -220,11 +223,30 @@ describe('session and content', () => {
     const cookie = await owner(s);
     const me = (await (await s.app(call('me', 'GET', undefined, { cookie }))).json()) as { snippet: string; content: Record<string, unknown> };
     expect(me.snippet).toBe('<script src="https://widget.example/embed/chat.js" data-tenant="vivero-nuevo" async></script>');
-    expect(Object.keys(me.content).sort()).toEqual(['botName', 'context', 'faq', 'suggestedQuestions', 'tone', 'tonePreset', 'welcome']);
+    expect(Object.keys(me.content).sort()).toEqual(['botName', 'context', 'faq', 'header', 'placeholder', 'suggestedQuestions', 'tone', 'tonePreset', 'welcome']);
 
     const saved = await s.app(call('content', 'PUT', { context: 'Abrimos los sábados.', tonePreset: 'formal', suggestedQuestions: ['¿Abren hoy?'] }, { cookie }));
     expect(saved.status).toBe(200);
     expect(s.store.tenants.get('vivero-nuevo')?.config).toMatchObject({ context: 'Abrimos los sábados.', tonePreset: 'formal', suggestedQuestions: ['¿Abren hoy?'] });
+  });
+
+  it('saves the header and the placeholder, and the widget paints them', async () => {
+    const s = setup();
+    const cookie = await owner(s);
+    const saved = await s.app(call('content', 'PUT', { header: 'Vivero Nuevo', placeholder: 'Pregúntanos por las plantas' }, { cookie }));
+    expect(saved.status).toBe(200);
+    const config = (await (await s.app(new Request(`${BASE}/widget/config?tenant=vivero-nuevo`))).json()) as Record<string, unknown>;
+    expect(config).toMatchObject({ header: 'Vivero Nuevo', placeholder: 'Pregúntanos por las plantas' });
+  });
+
+  it('refuses an empty or too long header and placeholder', async () => {
+    const s = setup();
+    const cookie = await owner(s);
+    const response = await s.app(call('content', 'PUT', { header: '', placeholder: 'x'.repeat(81) }, { cookie }));
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { fields: string[] }).fields.sort()).toEqual(['header', 'placeholder']);
+    const long = await s.app(call('content', 'PUT', { header: 'x'.repeat(61) }, { cookie }));
+    expect(((await long.json()) as { fields: string[] }).fields).toEqual(['header']);
   });
 
   it('takes the tenant from the session only: a body naming another tenant is refused', async () => {
@@ -306,5 +328,17 @@ describe('session and content', () => {
     const response = await s.app(call('me', 'GET', undefined, { cookie }));
     expect(response.status).toBe(503);
     expect(await response.text()).not.toContain('10.0.0.5');
+  });
+});
+
+describe('the panel form', () => {
+  it('has a field for every key the content patch takes, with the same length limit', () => {
+    const html = readFileSync(new URL('../panel/index.html', import.meta.url), 'utf8');
+    const fields = new Map([...html.matchAll(/<(?:input|textarea|select)\b[^>]*\bname="([^"]+)"[^>]*>/gu)].map((m) => [m[1] ?? '', m[0]]));
+    for (const key of Object.keys(ContentPatch.shape)) {
+      expect(fields.has(key), key).toBe(true);
+      const limit = (CONTENT_LIMITS as Record<string, number>)[key];
+      if (limit !== undefined && key !== 'suggestedQuestions') expect(fields.get(key), key).toContain(`maxlength="${limit}"`);
+    }
   });
 });

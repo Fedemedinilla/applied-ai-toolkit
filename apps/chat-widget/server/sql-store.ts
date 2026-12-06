@@ -19,7 +19,9 @@ const OWNER_COLUMNS = `tenant_id as "tenantId", email, password_hash as "passwor
 /** The panel's fields and their columns. Only names from this map reach the SQL text. */
 const CONTENT_COLUMNS: Readonly<Record<keyof ContentPatch, string>> = {
   botName: 'bot_name',
+  header: 'header',
   welcome: 'welcome',
+  placeholder: 'placeholder',
   suggestedQuestions: 'suggested_questions',
   tonePreset: 'tone_preset',
   tone: 'tone',

@@ -50,8 +50,16 @@
           <label for="f-botName">Nombre del negocio</label>
           <input id="f-botName" name="botName" maxlength="60" required />
 
+          <label for="f-header">Título del chat</label>
+          <input id="f-header" name="header" maxlength="60" required aria-describedby="h-header" />
+          <p id="h-header" class="hint">Aparece arriba de la ventana del chat.</p>
+
           <label for="f-welcome">Mensaje de bienvenida</label>
           <input id="f-welcome" name="welcome" maxlength="300" required />
+
+          <label for="f-placeholder">Texto de ayuda del campo de mensaje</label>
+          <input id="f-placeholder" name="placeholder" maxlength="80" required aria-describedby="h-placeholder" />
+          <p id="h-placeholder" class="hint">Se ve en el campo vacío, antes de que el visitante escriba.</p>
 
           <label for="f-tonePreset">Tono</label>
           <select id="f-tonePreset" name="tonePreset">
