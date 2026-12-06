@@ -33,7 +33,9 @@ function say(text: string, error = false, where: (typeof regions)[number] = 'sta
 /** The panel field each name in a refused patch points at. */
 const FIELD_IDS: Readonly<Record<string, string>> = {
   botName: 'f-botName',
+  header: 'f-header',
   welcome: 'f-welcome',
+  placeholder: 'f-placeholder',
   tonePreset: 'f-tonePreset',
   tone: 'f-tone',
   context: 'f-context',
@@ -77,7 +79,7 @@ async function api(path: string, method: string, body?: unknown): Promise<{ stat
 const field = <T extends HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(name: string): T => $<T>(`f-${name}`);
 
 function fill(content: Json): void {
-  for (const name of ['botName', 'welcome', 'tonePreset', 'tone', 'context', 'faq']) {
+  for (const name of ['botName', 'header', 'welcome', 'placeholder', 'tonePreset', 'tone', 'context', 'faq']) {
     const value = content[name];
     field(name).value = typeof value === 'string' ? value : '';
   }
@@ -136,7 +138,9 @@ $<HTMLFormElement>('content-form').addEventListener('submit', (event) => {
     }
     const patch = {
       botName: field('botName').value.trim(),
+      header: field('header').value.trim(),
       welcome: field('welcome').value.trim(),
+      placeholder: field('placeholder').value.trim(),
       tonePreset: field('tonePreset').value,
       tone: field('tone').value,
       context: field('context').value,

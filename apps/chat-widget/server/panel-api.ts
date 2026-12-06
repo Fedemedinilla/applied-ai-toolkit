@@ -177,10 +177,10 @@ export function createPanelApi(deps: PanelDeps): PanelApi {
   async function me(tenantId: string): Promise<Response> {
     const config = TenantConfig.safeParse(await timed(store.getConfig(tenantId)));
     if (!config.success) return fail(503, 'unavailable');
-    const { botName, welcome, suggestedQuestions, tonePreset, tone, context, faq } = config.data;
+    const { botName, header, welcome, placeholder, suggestedQuestions, tonePreset, tone, context, faq } = config.data;
     return reply(200, {
       tenantId,
-      content: { botName, welcome, suggestedQuestions, tonePreset, tone, context, faq },
+      content: { botName, header, welcome, placeholder, suggestedQuestions, tonePreset, tone, context, faq },
       snippet: installSnippet(deps.publicBaseUrl, tenantId),
     });
   }

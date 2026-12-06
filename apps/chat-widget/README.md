@@ -21,7 +21,7 @@ One opt-in script sends three questions to the demo tenant through the real hand
 ANTHROPIC_API_KEY=sk-ant-... node apps/chat-widget/server/live-check.ts
 ```
 
-The build writes the loader as `embed/chat.js`, 10.11 kB and 4.15 kB gzipped, with no hash in its name. The panel's script is 5.34 kB. [`csp-build-guard`](../../csp-build-guard/) checks the build against the policy `serve.ts` sends ([`csp-guard.config.json`](csp-guard.config.json)), with no inline script or style and a JavaScript budget per page:
+The build writes the loader as `embed/chat.js`, 10.11 kB and 4.15 kB gzipped, with no hash in its name. The panel's script is 5.48 kB. [`csp-build-guard`](../../csp-build-guard/) checks the build against the policy `serve.ts` sends ([`csp-guard.config.json`](csp-guard.config.json)), with no inline script or style and a JavaScript budget per page:
 
 ```sh
 node csp-build-guard/cli.ts --dir dist/apps/chat-widget --config apps/chat-widget/csp-guard.config.json
@@ -184,7 +184,7 @@ test/                Vitest suites and the fake API
 - **The history is the client's word.** The widget sends the conversation, so a script can write the assistant's earlier turns. The schema forces alternation and a visitor turn last, the caps still apply, and the rules block is always first, but the model reads a history the server did not write.
 - **No conversation log.** Turns store tokens and cost, not text. Showing owners their visitors' conversations needs a retention policy and consent text this folder does not have.
 - **No streaming to the visitor.** The gateway streams from the API, and the reply goes to the widget whole.
-- **The panel is minimal.** It edits the name, the welcome message, the tone, the context, the FAQ and the suggested questions. The operator sets the widget's header, the input placeholder, the color, the font and the allowed domains in the store. A new tenant's header reads "Asistente" until the operator changes it, and the name the owner sets reaches only the prompt. There are no file uploads, no usage view and no password change except through a new invite.
+- **The panel is minimal.** It edits the name, the chat's header, the welcome message, the input placeholder, the tone, the context, the FAQ and the suggested questions. The operator sets the color, the font and the allowed domains in the store. A new tenant's header reads "Asistente" until someone changes it, and the name the owner sets reaches only the prompt. There are no file uploads, no usage view and no password change except through a new invite.
 - **The demo needs the server.** On a static host the config request fails and the widget does not mount, by design.
 - **Model replies were tested against a fake API only.** There is no accuracy figure for the prompt, and `live-check.ts` prints three replies and records nothing.
 - **The prices are the gateway example's.** Check the current pricing page before relying on a computed cost.

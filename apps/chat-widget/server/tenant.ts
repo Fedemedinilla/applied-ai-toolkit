@@ -103,7 +103,9 @@ export const DEFAULT_LOOK = {
 /** The fields the tenant edits in the panel. Same limits as TenantConfig, all optional. */
 export const ContentPatch = z.strictObject({
   botName: TenantConfig.shape.botName.optional(),
+  header: TenantConfig.shape.header.optional(),
   welcome: TenantConfig.shape.welcome.optional(),
+  placeholder: TenantConfig.shape.placeholder.optional(),
   suggestedQuestions: TenantConfig.shape.suggestedQuestions.optional(),
   tonePreset: TonePreset.optional(),
   tone: TenantConfig.shape.tone.optional(),
