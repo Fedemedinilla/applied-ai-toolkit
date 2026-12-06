@@ -158,6 +158,14 @@ describe('a reservation that cannot be written', () => {
     expect(failures.map((f) => f.event)).toEqual(['reservation_failed']);
   });
 
+  it('is written, its response is lost and the retry fails: the gateway closes it at zero cost', async () => {
+    const { gateway, requests } = await setup([], [{ match: 'reserve_usage', kind: 'run_then_fail' }, { match: 'reserve_usage', kind: 'fail' }]);
+    await expect(gateway.structured(Verdict, REQUEST)).rejects.toMatchObject({ code: 'reservation_failed', closed: true });
+    expect(requests).toHaveLength(0);
+    expect(await ledger(db)).toHaveLength(2);
+    expect(await openReservations(db)).toBe(0);
+  });
+
   it('fails once: the retry writes it and the call goes on', async () => {
     const { gateway, requests, notices } = await setup([() => jsonResponse(answer())], [{ match: 'reserve_usage', kind: 'fail' }]);
     await gateway.structured(Verdict, REQUEST);

@@ -6,7 +6,8 @@
  * 3. checks the caps, with unpriced usage valued at its upper bound: a reached cap throws CapError
  *    and the API is not called;
  * 4. writes a reservation row at the call's worst case (estimated input, max_tokens of output).
- *    No row, no call: if the reservation cannot be written, it throws ReservationError;
+ *    No row, no call: if the reservation cannot be written, it throws ReservationError, after one
+ *    attempt to close a row that landed with its response lost;
  * 5. checks the caps again without its own reservation, so calls that reserved concurrently see
  *    each other; a reached cap closes the reservation with a zero-usage row and throws CapError;
  * 6. calls client.beta.messages with server-side fallbacks in "default" mode and nothing else the
@@ -717,7 +718,40 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
       return { id, estimatedInput, totals: { raw }, trace };
     } catch (error) {
       deps.failures.log('reservation_failed', { usageId: id, task: prepared.row.task, error: errorName(error) });
-      throw new ReservationError(id, { cause: error });
+      throw new ReservationError(id, { cause: error, closed: await closeLostReservation(prepared, id) });
+    }
+  }
+
+  /**
+   * After a reservation that could not be confirmed: an attempt may have reached the store with only
+   * its response lost, leaving the row open at its worst case. One zero-usage row that replaces it
+   * closes it, since the API was not called. If the row never landed, the store refuses the closing
+   * row (llm_usage_replaces_fkey) and nothing is written. One attempt, no retry: a store that just
+   * failed twice is unlikely to answer a third, and the error still names the id.
+   */
+  async function closeLostReservation(prepared: Prepared<M>, id: string): Promise<boolean> {
+    try {
+      await deps.usage.record({
+        ...prepared.row,
+        ...NO_TOKEN_COLUMNS,
+        id: crypto.randomUUID(),
+        reservation: false,
+        replaces: id,
+        modelResponded: null,
+        thinkingTokens: null,
+        costUsd: 0,
+        stopReason: null,
+        refusalCategory: null,
+        attempts: null,
+        requestId: null,
+        durationMs: 0,
+        incomplete: false,
+        estimatedInputTokens: null,
+        errorCode: 'reservation_failed',
+      });
+      return true;
+    } catch {
+      return false;
     }
   }
 
