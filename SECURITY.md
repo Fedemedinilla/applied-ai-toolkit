@@ -94,4 +94,4 @@ Input from these sources is untrusted, and each is checked at one place before t
 - **LLM02:2026 Sensitive Information Disclosure** has no row. The fixtures hold no personal data, and no test checks what a model reply discloses.
 - **The prompt leak check (LLM08) runs only in the red-team runner.** No production code filters a reply for the rules' text.
 - **No code scanning is configured.** CI writes SARIF files and checks that they parse, but does not upload them (root README, "Run everything").
-- **The live demos on GitHub Pages run without the Content-Security-Policy header**, since Pages cannot send response headers (root README, "Live demos").
+- **The live demos on GitHub Pages carry their Content-Security-Policy in a `<meta>` tag, not a header**, since Pages cannot send response headers (root README, "Live demos"). A `<meta>` policy cannot set `frame-ancestors`, so nothing stops another site from framing a demo.

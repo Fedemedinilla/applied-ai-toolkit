@@ -68,7 +68,7 @@ The apps that work as static files are published on GitHub Pages at <https://fed
 | [Site checklist](https://fedemedinilla.github.io/applied-ai-toolkit/checklist/) | Mark a check Fails, then try to mark it Fixed before acknowledging the pre-change list. |
 | [Rewriter](https://fedemedinilla.github.io/applied-ai-toolkit/rewriter/) | Pick a recorded rewrite of an invented cover letter, revert one change and watch your words come back. On Pages it makes no model call; rewriting your own text needs its local server. |
 
-The chat widget, the writer, the salon assistant and push-lab need their own server, so they are not published; each README says how to run it. GitHub Pages cannot send response headers, so the published apps run without the Content-Security-Policy that their `csp-guard.config.json` checks the build against. To publish from a fork, enable Pages once in the repository: Settings > Pages > Source: GitHub Actions.
+The chat widget, the writer, the salon assistant and push-lab need their own server, so they are not published; each README says how to run it. GitHub Pages cannot send response headers, so each published app carries its Content-Security-Policy in a `<meta>` tag that its build writes ([`apps/meta-csp.ts`](apps/meta-csp.ts)), and `csp-build-guard` checks that tag in CI. To publish from a fork, enable Pages once in the repository: Settings > Pages > Source: GitHub Actions.
 
 ## Apps
 

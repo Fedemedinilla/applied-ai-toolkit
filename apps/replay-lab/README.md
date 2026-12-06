@@ -75,4 +75,4 @@ The current build (Vite 8.3.4) writes 26.08 kB of page JavaScript, 10.40 kB gzip
 - **10,000 runs at most per batch.** The worker holds every final state until the report is built. The library allows 100,000 from Node.
 - **One policy family.** The batch tab offers "roll n dice whenever the chips allow". Other policies exist only in code.
 - **Not tested in a real phone browser.** The checks ran in jsdom and in headless Chromium; installation and offline start on iOS and Android were not tried.
-- **No host config.** There is no deploy file. The CSP in `csp-guard.config.json` is the policy a host should send, checked against the build, not one the app sends itself.
+- **No host config.** There is no deploy file. The build writes the CSP into a `<meta>` tag ([`../meta-csp.ts`](../meta-csp.ts)), and `csp-guard.config.json` checks it. A `<meta>` policy cannot set `frame-ancestors`.

@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { defineConfig, type Plugin, type ResolvedConfig } from 'vite';
+import { metaCsp } from '../meta-csp.ts';
 
 const here = import.meta.dirname;
 // A URL rather than a joined path, so import-fences sees this read of amount-parser's published data.
@@ -88,11 +89,14 @@ function cajaPlugin(): Plugin {
   };
 }
 
+/** The policy GitHub Pages cannot send as a header; csp-guard.config.json expects the same. */
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'";
+
 export default defineConfig(({ command }) => ({
   root: here,
   base: './',
   define: { __CAJA_DEV__: JSON.stringify(command === 'serve') },
-  plugins: [cajaPlugin()],
+  plugins: [metaCsp(CSP), cajaPlugin()],
   // Model mode's endpoint, when server/dev-server.ts runs. Without it the proxy answers with an
   // error, the health check fails, and the toggle stays hidden. changeOrigin sets Host to
   // 127.0.0.1:8787, the only name the dev server answers besides localhost (server/dev-host.ts);
