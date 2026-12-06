@@ -219,6 +219,22 @@ describe('lookbehind targets', () => {
     expect(findLookbehind('\uFEFFx\n/(?<!a)b/')).toEqual({ count: 1, line: 2, column: 2 });
   });
 
+  it('fails when the files a config lists match no browser file, since it then scans nothing', () => {
+    const report = guard(files, { lookbehind: { files: ['_astro/**/*.js'] } });
+    expect(check(report, 'lookbehind')?.status).toBe('fail');
+    expect(messages(report, 'lookbehind')).toEqual(['the lookbehind files "_astro/**/*.js" match no browser file, so the check scans nothing']);
+  });
+
+  it('passes when the default globs match nothing: a build may hold no script file', () => {
+    const report = guard({ 'index.html': '<p></p>' }, {});
+    expect(check(report, 'lookbehind')).toMatchObject({ status: 'pass', summary: '0 browser files and 0 inline scripts, no regex lookbehind' });
+  });
+
+  it('passes when one of the listed globs matches a file', () => {
+    const report = guard({ 'index.html': '<p></p>', 'a.js': 'const x = 1;' }, { lookbehind: { files: ['**/*.js', '**/*.mjs'] } });
+    expect(check(report, 'lookbehind')?.status).toBe('pass');
+  });
+
   it('rejects a fractional number, which would read 16.10 as 16.1', () => {
     expect(() => parseConfig({ lookbehind: { targets: { safari: 16.4 } } }, '.')).toThrow(ConfigError);
   });

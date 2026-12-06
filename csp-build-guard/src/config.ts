@@ -39,6 +39,9 @@ const budget = z
 /** A browser version as [major, minor], compared as a tuple: 16.10 is newer than 16.4. */
 export type Version = readonly [major: number, minor: number];
 
+/** The browser files the lookbehind check scans when the config lists none. */
+export const DEFAULT_LOOKBEHIND_FILES: readonly string[] = ['**/*.js', '**/*.mjs'];
+
 /** The first version of each browser that parses regex lookbehind, keyed as in `lookbehind.targets`. */
 export const LOOKBEHIND_SUPPORT = {
   chrome: [62, 0], edge: [79, 0], firefox: [78, 0], safari: [16, 4], ios: [16, 4], opera: [49, 0], samsung: [8, 2],
@@ -89,8 +92,12 @@ export const configSchema = z.strictObject({
     .union([
       z.literal(false),
       z.strictObject({
-        /** Browser files to scan, as globs relative to the static root. Inline scripts are always scanned. */
-        files: z.array(z.string()).default(['**/*.js', '**/*.mjs']),
+        /**
+         * Browser files to scan, as globs relative to the static root. Inline scripts are always
+         * scanned. Omitted: DEFAULT_LOOKBEHIND_FILES, which may match nothing in a valid build. A
+         * list given here that matches no file fails, since the check would scan nothing.
+         */
+        files: z.array(z.string()).min(1).optional(),
         /**
          * Oldest supported version per browser. Omitted: any lookbehind fails. An empty object is
          * rejected, since it would leave the check nothing to compare against.
@@ -101,7 +108,7 @@ export const configSchema = z.strictObject({
           .optional(),
       }),
     ])
-    .default({ files: ['**/*.js', '**/*.mjs'] }),
+    .default({}),
   /** JS budgets; each page uses the first entry whose glob matches it. */
   budgets: z.array(budget).default([]),
 });

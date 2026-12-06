@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Browser, compareVersions, LOOKBEHIND_SUPPORT } from '../config.ts';
+import { type Browser, compareVersions, DEFAULT_LOOKBEHIND_FILES, LOOKBEHIND_SUPPORT } from '../config.ts';
 import { matchesAny } from '../glob.ts';
 import { listFiles } from '../site.ts';
 import { type CheckResult, type Context, type Failure, plural } from '../types.ts';
@@ -44,7 +44,12 @@ export function checkLookbehind(ctx: Context): CheckResult {
   }
   const failures: Failure[] = [];
   const prefix = ctx.site.buildOutput ? 'static/' : '';
-  const files = listFiles(ctx.site.staticRoot).filter((f) => matchesAny(f, config.files));
+  const files = listFiles(ctx.site.staticRoot).filter((f) => matchesAny(f, config.files ?? DEFAULT_LOOKBEHIND_FILES));
+  // Globs the config lists that match nothing scan nothing (a typo such as "_astro/*.js" for a
+  // nested build), so they fail. The defaults may match nothing in a build with no script file.
+  if (config.files !== undefined && files.length === 0) {
+    failures.push({ message: `the lookbehind files ${config.files.map((g) => `"${g}"`).join(', ')} match no browser file, so the check scans nothing` });
+  }
   // The match may sit in a string or a comment, which only fails if it reaches new RegExp.
   const describe = (count: number) =>
     `${plural(count, 'regex lookbehind')}, which ${unsupported} cannot parse; in a regex literal the whole script fails to load`;
