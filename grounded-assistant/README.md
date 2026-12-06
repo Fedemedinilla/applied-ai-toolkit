@@ -36,9 +36,10 @@ The salon's data, the context the model reads and both prompts (Spanish and Engl
 
 ## One turn
 
-1. 405 for anything but POST, 415 for anything but JSON, 413 above 24 KiB, an optional per-client limit.
+1. 405 for anything but POST, 415 for anything but JSON, 413 above 24 KiB. With the optional per-client `limit`, a client already over it gets 429 before its body is read.
 2. Every assistant turn in the history must carry a valid signature for the conversation up to that turn. A missing or wrong one is 400 `history`, before any model call. A ninth user turn is 400 `turn_limit`.
 3. Each turn is cut to 600 characters and trimmed; the last one must be a user turn.
+   Only now does the turn take from the `limit`, so a broken body, a bad history or a turn past the eighth counts nothing. A client over the limit gets 429 `limited`, with no model call.
 4. `propose` gets the rules and the context (one stable block), today's date and time in the salon's zone (a second block), the schema and the messages. A reply with a control character in it gets one more try.
 5. Links and `www.` come out of the prose, and control characters are mended.
 6. A proposed booking goes through `decide()`. A refusal replaces the prose with a sentence that names the failed check, and `bookingRejected` carries its code. A refusal that quotes the model's `service` quotes at most 60 characters of it and goes through the same cleaning as step 5.

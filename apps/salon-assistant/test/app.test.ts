@@ -182,15 +182,15 @@ describe('the per-IP limit on the app', () => {
     expect(api.seen).toHaveLength(12);
   });
 
-  it('counts a malformed request too: the handler asks the limiter before reading the body', async () => {
+  it('does not count a malformed request: only a valid turn takes from the minute', async () => {
     const { api, handle } = app([message({ booking: null, reply: 'Hola.' })]);
     const junk = () => new Request('http://127.0.0.1:8791/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{not json' });
     const statuses: number[] = [];
     for (let i = 0; i < 12; i++) statuses.push((await handle(junk())).status);
     expect(statuses).toEqual(Array<number>(12).fill(400));
     const res = await handle(post([{ role: 'user', content: 'hola' }]));
-    expect([res.status, await res.json()]).toEqual([429, { error: 'limited' }]);
-    expect(api.seen).toHaveLength(0);
+    expect(res.status).toBe(200);
+    expect(api.seen).toHaveLength(1);
   });
 });
 
@@ -211,24 +211,32 @@ describe('env', () => {
 });
 
 describe('the per-minute limiter', () => {
-  it('counts accepted turns per address and frees them after a minute', () => {
+  it('takes accepted turns per address and frees them after a minute', () => {
     let t = 0;
-    const limited = perMinuteLimiter(2, () => t);
-    expect([limited('a'), limited('a'), limited('a'), limited('b')]).toEqual([false, false, true, false]);
+    const limit = perMinuteLimiter(2, () => t);
+    expect([limit.take('a'), limit.take('a'), limit.take('a'), limit.take('b')]).toEqual([true, true, false, true]);
     t = 60_000;
-    expect(limited('a')).toBe(false);
+    expect(limit.take('a')).toBe(true);
+  });
+
+  it('over() reads the count and takes nothing', () => {
+    const limit = perMinuteLimiter(1, () => 0);
+    expect([limit.over('a'), limit.over('a')]).toEqual([false, false]);
+    expect(limit.take('a')).toBe(true);
+    expect(limit.over('a')).toBe(true);
+    expect(limit.over('b')).toBe(false);
   });
 
   it('past 10,000 addresses it drops the least recently seen, not an active one', () => {
-    const limited = perMinuteLimiter(2, () => 0);
-    limited('active');
-    for (let i = 0; i < 9_999; i++) limited(`idle-${i}`);
-    limited('active');
-    limited('new-1');
-    limited('new-2');
+    const limit = perMinuteLimiter(2, () => 0);
+    limit.take('active');
+    for (let i = 0; i < 9_999; i++) limit.take(`idle-${i}`);
+    limit.take('active');
+    limit.take('new-1');
+    limit.take('new-2');
     // Still counted: two turns already, so the third is over the limit.
-    expect(limited('active')).toBe(true);
-    // Dropped: idle-0 had one turn, so if it were still kept its second call would be over the limit.
-    expect([limited('idle-0'), limited('idle-0')]).toEqual([false, false]);
+    expect(limit.take('active')).toBe(false);
+    // Dropped: idle-0 had one turn, so if it were still kept its second turn would be over the limit.
+    expect([limit.take('idle-0'), limit.take('idle-0')]).toEqual([true, true]);
   });
 });

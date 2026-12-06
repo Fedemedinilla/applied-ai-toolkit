@@ -2,7 +2,7 @@
 // without a key it answers 503 with no model call. Framework-free, so serve.ts and the tests drive
 // the same function.
 
-import { createAssistantHandler } from '../../../grounded-assistant/src/index.ts';
+import { createAssistantHandler, type TurnLimit } from '../../../grounded-assistant/src/index.ts';
 import { createSalonModel, type ModelOptions } from './model.ts';
 
 export interface AppOptions {
@@ -12,28 +12,34 @@ export interface AppOptions {
   readonly now?: () => Date;
   readonly monthlyCapUsd?: number;
   readonly log?: (line: string) => void;
-  /** Per-IP JSON requests per minute, counted as the limiter below counts them. Default 12, the source's figure. */
+  /** Per-IP valid turns per minute, counted as the limiter below counts them. Default 12, the source's figure. */
   readonly perMinute?: number;
 }
 
 /**
- * Requests per IP in the last minute. A request this limiter refuses is not counted. The handler
- * asks it before reading the body, so every JSON POST counts, including one later refused as
- * invalid JSON, a bad history or a model failure. One process only, at most 10,000 addresses.
+ * Turns per IP in the last minute. `take` counts a turn the handler found valid, right before the
+ * model call, and refuses one past `max` without counting it. `over` only reads, so the handler
+ * can refuse a client already over its limit before reading the body. A request refused as broken
+ * JSON, a bad history or a turn past the conversation limit counts nothing. One process only, at
+ * most 10,000 addresses.
  */
-export function perMinuteLimiter(max: number, now: () => number): (ip: string) => boolean {
+export function perMinuteLimiter(max: number, now: () => number): TurnLimit {
   const hits = new Map<string, number[]>();
-  return (ip) => {
-    const t = now();
-    const recent = (hits.get(ip) ?? []).filter((x) => t - x < 60_000);
-    const over = recent.length >= max;
-    if (!over) recent.push(t);
-    // Re-inserted so the Map's order is least recently seen first, and the eviction below drops
-    // an idle address, not an active one.
-    hits.delete(ip);
-    hits.set(ip, recent);
-    if (hits.size > 10_000) hits.delete(hits.keys().next().value ?? '');
-    return over;
+  const recent = (ip: string, t: number) => (hits.get(ip) ?? []).filter((x) => t - x < 60_000);
+  return {
+    over: (ip) => recent(ip, now()).length >= max,
+    take: (ip) => {
+      const t = now();
+      const kept = recent(ip, t);
+      const over = kept.length >= max;
+      if (!over) kept.push(t);
+      // Re-inserted so the Map's order is least recently seen first, and the eviction below drops
+      // an idle address, not an active one.
+      hits.delete(ip);
+      hits.set(ip, kept);
+      if (hits.size > 10_000) hits.delete(hits.keys().next().value ?? '');
+      return !over;
+    },
   };
 }
 
@@ -55,7 +61,7 @@ export function createApp(options: AppOptions): (request: Request, clientAddress
         historySecret: options.historySecret,
         propose: model.propose,
         now,
-        limited: perMinuteLimiter(options.perMinute ?? 12, () => now().getTime()),
+        limit: perMinuteLimiter(options.perMinute ?? 12, () => now().getTime()),
       })
     : null;
 

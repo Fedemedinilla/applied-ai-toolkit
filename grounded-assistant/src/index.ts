@@ -9,6 +9,7 @@ export {
   type ModelReply,
   type ProposeInput,
   type ProposeReply,
+  type TurnLimit,
   type TurnResponse,
 } from './handler.ts';
 export { conversationDigest, createHistorySigner, MIN_SECRET_BYTES, type AssistantTurn, type HistorySigner, type Turn, type UserTurn } from './history.ts';

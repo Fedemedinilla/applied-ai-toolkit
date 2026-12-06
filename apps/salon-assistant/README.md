@@ -26,7 +26,7 @@ The build writes 8.00 kB of JavaScript (3.72 kB gzipped) and 2.42 kB of CSS. csp
 
 **A history secret of its own.** `server/env.ts` reads `ASSISTANT_HISTORY_SECRET` and the API key separately. The source derived the signing key from the API key, so rotating the key ended every conversation.
 
-**JSON only, small bodies, a per-IP minute.** The handler refuses anything but `application/json` (a cross-site page can POST `text/plain` without a preflight), bodies above 24 KiB, and a thirteenth JSON request from one IP within a minute. The handler asks the limiter before it reads the body, so a request later refused as broken JSON, a bad history or a failed model call still counts; one the limiter refuses does not. The limiter lives in one process.
+**JSON only, small bodies, a per-IP minute.** The handler refuses anything but `application/json` (a cross-site page can POST `text/plain` without a preflight), bodies above 24 KiB, and a thirteenth valid turn from one IP within a minute. Only a turn the handler found valid counts, right before the model call, so a request refused as broken JSON or a bad history counts nothing, and a failed model call still counts. A client already over the limit is refused before its body is read. The limiter lives in one process.
 
 **One turn at a time.** The page keeps a pending flag and ignores Enter and the reset button while a turn is in flight. `requestSubmit()` does not check a disabled submit button, so without the flag a second Enter started another request from the same history. Whichever reply landed last then dropped the other exchange from what the page sent next. A turn that fails puts its text back in the box and marks its bubble "(no enviado)", because it is not part of the conversation any more.
 
