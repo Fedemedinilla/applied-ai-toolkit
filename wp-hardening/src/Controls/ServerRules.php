@@ -236,6 +236,21 @@ final class ServerRules implements Control
         return $lines(substr($text, $begin, $end + \strlen(self::END) - $begin)) === $lines($this->uploadsBlock());
     }
 
+    /**
+     * Whether the file holds this plugin's BEGIN line with no END line after it: a paste that
+     * stopped partway. hasBlock() reads that as no block at all, which would send the owner to paste
+     * a second block under the half one.
+     */
+    public static function hasHalfBlock(string $file): bool
+    {
+        if (!is_file($file) || !is_readable($file)) {
+            return false;
+        }
+        $text = (string) file_get_contents($file, false, null, 0, 1 << 20);
+        $begin = strpos($text, self::BEGIN);
+        return $begin !== false && strpos($text, self::END, $begin) === false;
+    }
+
     public static function hasBlock(string $file): bool
     {
         if (!is_file($file) || !is_readable($file)) {
@@ -270,6 +285,20 @@ final class ServerRules implements Control
                 State::Recommended,
                 __('This server is nginx, which does not read .htaccess, and the plugin cannot see its configuration.', 'wp-hardening'),
                 [__('Add the nginx rules from `wp harden htaccess --server=nginx` to the server block and check them from outside.', 'wp-hardening')],
+            );
+        }
+        $half = [];
+        if (self::hasHalfBlock($this->paths()->home . '/.htaccess')) {
+            $half[] = __('the site root .htaccess', 'wp-hardening');
+        }
+        if (self::hasHalfBlock($this->paths()->uploads . '/.htaccess')) {
+            $half[] = __('the uploads/ .htaccess', 'wp-hardening');
+        }
+        if ($half !== []) {
+            return new Report(
+                State::Recommended,
+                \sprintf(__('The generated block in %s has its BEGIN line but no END line, so part of it may be missing.', 'wp-hardening'), implode(', ', $half)),
+                [__('Delete the half block, print it again with `wp harden htaccess`, and paste the whole of it, from BEGIN to END.', 'wp-hardening')],
             );
         }
         $installed = $this->installed();
