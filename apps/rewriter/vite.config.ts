@@ -8,14 +8,19 @@
 
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
+import { metaCsp } from '../meta-csp.ts';
 
 const here = import.meta.dirname;
 /** server/dev-server.ts listens here. Not imported from it: that would start the server. */
 const API_PORT = 8789;
 
+/** The policy GitHub Pages cannot send as a header; csp-guard.config.json expects the same. */
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'";
+
 export default defineConfig({
   root: here,
   base: './',
+  plugins: [metaCsp(CSP)],
   publicDir: resolve(here, 'demo'),
   server: {
     proxy: { '/api': `http://127.0.0.1:${API_PORT}` },

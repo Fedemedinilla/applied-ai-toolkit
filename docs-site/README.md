@@ -53,4 +53,4 @@ After the build, [`scripts/check-links.ts`](scripts/check-links.ts) reads `dist/
 - The link rewriter reads inline links, images and reference definitions. It does not read `href` or `src` in raw HTML, which no README uses today.
 - The sync checks that a link's file exists, not its anchor. Anchors on docs pages are checked by `check-links.ts` after `astro build`, which runs in `build:docs` in the CI docs job on every push to `main` and every pull request. Anchors on links that become GitHub URLs are not checked at all.
 - The root README has no page. Links to it go to GitHub.
-- GitHub Pages cannot send response headers, so the site is served without a Content-Security-Policy, like the demos.
+- GitHub Pages cannot send response headers, so the site is served without a Content-Security-Policy. The demos carry theirs in a `<meta>` tag ([`apps/meta-csp.ts`](../apps/meta-csp.ts)); the docs site does not have one yet.

@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { defineConfig, type Plugin, type ResolvedConfig } from 'vite';
+import { metaCsp } from '../meta-csp.ts';
 
 const here = import.meta.dirname;
 const SW_NAME = 'sw.js';
@@ -59,11 +60,14 @@ function precachePlugin(): Plugin {
   };
 }
 
+/** The policy GitHub Pages cannot send as a header; csp-guard.config.json expects the same. */
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'";
+
 export default defineConfig(({ command }) => ({
   root: here,
   base: './',
   define: { __CHECKLIST_DEV__: JSON.stringify(command === 'serve') },
-  plugins: [precachePlugin()],
+  plugins: [metaCsp(CSP), precachePlugin()],
   build: {
     outDir: resolve(here, '../../dist/apps/checklist'),
     emptyOutDir: true,
