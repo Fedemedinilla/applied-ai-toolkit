@@ -258,6 +258,27 @@ final class ServerRulesTest extends TestCase
         self::assertSame(State::Good, $rules->report(true)->state);
     }
 
+    public function testABeginLineWithoutItsEndIsReportedAsAHalfPastedBlock(): void
+    {
+        $rules = $this->rules();
+        file_put_contents($this->root . '/.htaccess', $rules->rootBlock());
+        // Half the block: the paste stopped before the END line.
+        $half = implode("\n", \array_slice(explode("\n", $rules->uploadsBlock()), 0, 3)) . "\n";
+        self::assertStringNotContainsString(ServerRules::END, $half);
+        file_put_contents($this->root . '/wp-content/uploads/.htaccess', $half);
+        $report = $rules->report(true);
+        self::assertSame(State::Recommended, $report->state);
+        self::assertStringContainsString('BEGIN line but no END line', $report->summary);
+        self::assertStringContainsString('the uploads/ .htaccess', $report->summary);
+        self::assertStringContainsString('from BEGIN to END', implode(' ', $report->details));
+        // A whole block clears it.
+        file_put_contents($this->root . '/wp-content/uploads/.htaccess', $rules->uploadsBlock());
+        self::assertSame(State::Good, $rules->report(true)->state);
+        // A file with no markers at all is still a missing block, not a half one.
+        unlink($this->root . '/wp-content/uploads/.htaccess');
+        self::assertStringContainsString('missing from', $rules->report(true)->summary);
+    }
+
     /** @return list<string> */
     private static function listing(string $dir): array
     {
