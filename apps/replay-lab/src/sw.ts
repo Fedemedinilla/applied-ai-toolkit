@@ -2,7 +2,7 @@
 // every file it wrote and a hash of their contents, so each build gets its own cache. The project's
 // TypeScript lib is DOM, not WebWorker, so the few worker types used here are declared locally.
 
-import { cacheFirst, cacheName, networkFirst, staleCaches, strategyFor, type Deps } from './sw-core.ts';
+import { cacheFirst, cacheName, networkFirst, previousCache, staleCaches, strategyFor, type Deps } from './sw-core.ts';
 
 declare const __REPLAY_LAB_PRECACHE__: string[];
 declare const __REPLAY_LAB_VERSION__: string;
@@ -31,6 +31,11 @@ const deps: Deps = {
   fetch: (request) => fetch(request),
   cache: () => caches.open(CACHE),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  previous: async () => {
+    const name = previousCache(await caches.keys(), CACHE);
+    // has() first: caches.open() would create a cache under a name that is not there.
+    return name !== undefined && (await caches.has(name)) ? caches.open(name) : undefined;
+  },
 };
 
 worker.addEventListener('install', (event) => {

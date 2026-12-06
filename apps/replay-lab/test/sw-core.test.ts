@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cacheFirst, cacheName, NETWORK_TIMEOUT_MS, networkFirst, staleCaches, strategyFor, type CacheLike, type Deps } from '../src/sw-core.ts';
+import { cacheFirst, cacheName, NETWORK_TIMEOUT_MS, networkFirst, previousCache, staleCaches, strategyFor, type CacheLike, type Deps } from '../src/sw-core.ts';
 
 const SCOPE = 'https://lab.example.test/apps/replay-lab/';
 
@@ -61,6 +61,18 @@ describe('cacheFirst', () => {
     const res = await cacheFirst(req('assets/b.js'), deps(cache, async () => new Response('b')));
     expect(await res.text()).toBe('b');
   });
+
+  it('after an update, an open tab offline still gets its own build\'s hashed files from the previous cache', async () => {
+    // The tab loaded build v1. Build v2's worker took over and its cache does not hold v1's files.
+    const current = new FakeCache();
+    const previous = new FakeCache();
+    await previous.put(req('assets/batch-worker-v1.js'), new Response('v1 worker'));
+    const d: Deps = { ...deps(current, async () => Promise.reject(new TypeError('offline'))), previous: async () => previous };
+    const res = await cacheFirst(req('assets/batch-worker-v1.js'), d);
+    expect(await res.text()).toBe('v1 worker');
+    // Copied forward, so it survives the next update too.
+    expect(await (await current.match(req('assets/batch-worker-v1.js')))?.text()).toBe('v1 worker');
+  });
 });
 
 describe('networkFirst', () => {
@@ -109,8 +121,13 @@ describe('networkFirst', () => {
 });
 
 describe('cache names', () => {
-  it('deletes only older replay-lab caches', () => {
-    const current = cacheName('v2');
-    expect(staleCaches(['replay-lab-v1', current, 'caja-abc-v1', 'other'], current)).toEqual(['replay-lab-v1']);
+  it('keeps the previous build\'s cache and deletes older replay-lab caches only', () => {
+    const current = cacheName('v3');
+    // caches.keys() lists caches in the order they were created.
+    const names = ['replay-lab-v1', 'replay-lab-v2', current, 'caja-abc-v1', 'other'];
+    expect(staleCaches(names, current)).toEqual(['replay-lab-v1']);
+    expect(previousCache(names, current)).toBe('replay-lab-v2');
+    expect(staleCaches(['replay-lab-v1', current], current)).toEqual([]);
+    expect(previousCache([current, 'other'], current)).toBeUndefined();
   });
 });
