@@ -841,16 +841,37 @@ describe('the ledger', () => {
     expect(harness.failures).toEqual([{ event: 'reservation_failed', data: { usageId: harness.recordAttempts[0]?.id, task: 'triage', error: 'connection_failure' } }]);
   });
 
-  it('if the first reservation insert lands but its response is lost and the retry fails, the error says the row may be open', async () => {
+  it('if the first reservation insert lands, its response is lost, and the retry and the closing row fail, the error says the row may be open', async () => {
     const { gateway, harness, requests } = setup([]);
-    harness.recordBehavior = ['store_then_fail', 'fail'];
+    harness.recordBehavior = ['store_then_fail', 'fail', 'fail'];
     const error = await failure(gateway.structured(Triage, REQUEST));
     const [reservation] = harness.ledger;
     expect(error).toBeInstanceOf(ReservationError);
-    expect(error).toMatchObject({ code: 'reservation_failed', usageId: reservation?.id });
+    expect(error).toMatchObject({ code: 'reservation_failed', usageId: reservation?.id, closed: false });
     expect(error.message).toBe(`Could not confirm reservation ${reservation?.id}: Claude was not called, and the row may be in the ledger, open at its worst case`);
     expect(requests).toHaveLength(0);
     expect(harness.openReservations).toEqual([reservation]);
+  });
+
+  it('if the first reservation insert lands but its response is lost and the retry fails, the reservation is closed at zero cost', async () => {
+    const { gateway, harness, requests } = setup([]);
+    harness.recordBehavior = ['store_then_fail', 'fail'];
+    const error = await failure(gateway.structured(Triage, REQUEST));
+    const [reservation, closing] = harness.ledger;
+    expect(error).toBeInstanceOf(ReservationError);
+    expect(error).toMatchObject({ code: 'reservation_failed', usageId: reservation?.id, closed: true });
+    expect(error.message).toBe(`Could not confirm reservation ${reservation?.id}: Claude was not called, and the row reached the ledger and was closed at zero cost`);
+    expect(requests).toHaveLength(0);
+    expect(harness.openReservations).toEqual([]);
+    expect(closing).toMatchObject({ reservation: false, replaces: reservation?.id, costUsd: 0, errorCode: 'reservation_failed' });
+  });
+
+  it('if the reservation never reached the store, closing it writes nothing', async () => {
+    const { gateway, harness } = setup([]);
+    harness.recordBehavior = ['fail', 'fail'];
+    const error = await failure(gateway.structured(Triage, REQUEST));
+    expect(error).toMatchObject({ code: 'reservation_failed', closed: false });
+    expect(harness.ledger).toEqual([]);
   });
 
   describe('a reservation write that does not answer', () => {
