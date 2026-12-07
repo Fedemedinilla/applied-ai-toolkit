@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # Checks sql/upgrade.sql, the migration for a database created from an older schema.sql. It builds
 # that database in a scratch database: schema.sql with the eleven *_positive checks dropped, and an
-# application role that can write prices and update or delete ledger rows. Then:
-#   1. upgrade.sql adds every check back, with the definition a fresh schema.sql gives it;
-#   2. the role keeps SELECT on model_prices and SELECT, INSERT on llm_usage, and loses the rest;
-#   3. a second run changes nothing and still exits 0;
-#   4. with a zero price in the table, the run fails and leaves the database as it was;
-#   5. without -v app_role, the run fails.
+# application role that can write every table, TRIGGER and REFERENCES included. Then:
+#   1. upgrade.sql adds every check back, on the same table and with the definition a fresh
+#      schema.sql gives it;
+#   2. the role keeps SELECT and, on llm_usage, INSERT, and loses every write;
+#   3. a second run changes nothing, not even the checks' identity;
+#   4. a zero price stops the run, which names the check;
+#   5. a check already there with another definition stops the run;
+#   6. a write the role still holds through another grantor, or through a role it belongs to,
+#      stops the run;
+#   7. a run that fails after the checks were added leaves none of them (one transaction);
+#   8. without -v app_role, the run fails and says so.
 # Connection through the libpq variables, with a role that can create databases and roles. From
 # the repository root:
 #
@@ -18,6 +23,9 @@ here="$(cd "$(dirname "$0")" && pwd)"
 fresh="gateway_upgrade_fresh_$$"
 old="gateway_upgrade_old_$$"
 role="gateway_upgrade_app_$$"
+grantor="gateway_upgrade_grantor_$$"
+group="gateway_upgrade_group_$$"
+tables="model_prices llm_global_caps llm_task_config llm_account_caps llm_usage"
 checks="model_prices_input_positive model_prices_output_positive model_prices_cache_read_positive
 model_prices_cache_write_5m_positive model_prices_cache_write_1h_positive
 llm_global_caps_per_job_positive llm_global_caps_daily_positive llm_global_caps_monthly_positive
@@ -25,22 +33,28 @@ llm_account_caps_per_job_positive llm_account_caps_daily_positive llm_usage_max_
 
 q() { psql -X -q -At -v ON_ERROR_STOP=1 "$@"; }
 cleanup() {
-  psql -X -q -d postgres -c "drop database if exists $fresh" -c "drop database if exists $old" >/dev/null 2>&1 || true
-  psql -X -q -d postgres -c "drop role if exists $role" >/dev/null 2>&1 || true
+  for db in "$fresh" "$old"; do
+    psql -X -q -d postgres -c "drop database if exists $db" >/dev/null || echo "upgrade-test.sh: could not drop $db" >&2
+  done
+  for r in "$role" "$grantor" "$group"; do
+    psql -X -q -d postgres -c "drop role if exists $r" >/dev/null || echo "upgrade-test.sh: could not drop role $r" >&2
+  done
 }
 trap cleanup EXIT
 fail() { echo "upgrade-test.sh: $*" >&2; exit 1; }
 
-defs() { # name and definition of each *_positive check, one per line, sorted
-  q -d "$1" -c "select conname || ' ' || pg_get_constraintdef(oid) from pg_constraint
-    where connamespace = 'public'::regnamespace and conname like '%\_positive' order by conname"
+defs() { # table, name, definition and oid of each *_positive check, sorted
+  q -d "$1" -c "select conrelid::regclass || ' ' || conname || ' ' || pg_get_constraintdef(oid) || ' ' || oid
+    from pg_constraint where connamespace = 'public'::regnamespace and conname like '%\_positive' order by conname"
 }
-privs() { # what the role may do on the two tables
+shape() { sed 's/ [0-9]*$//' <<<"$1"; } # defs without the oid
+privs() { # every privilege the role holds on the five tables, inherited ones included
   q -d "$old" -c "select string_agg(t || ':' || p, ' ' order by t, p) from
-    unnest(array['model_prices', 'llm_usage']) t,
-    unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p
+    unnest(string_to_array('$tables', ' ')) t,
+    unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
     where has_table_privilege('$role', 'public.' || t, p)"
 }
+all_tables() { echo "$tables" | sed 's/[a-z_]*/public.&/g; s/ /, /g'; }
 build_old() {
   q -d postgres -c "drop database if exists $old" -c "create database $old"
   q -d "$old" -f "$here/schema.sql" >/dev/null
@@ -48,43 +62,78 @@ build_old() {
     table="$(q -d "$old" -c "select conrelid::regclass from pg_constraint where conname = '$c'")"
     q -d "$old" -c "alter table $table drop constraint $c"
   done
-  q -d "$old" -c "grant select, insert, update, delete on public.model_prices to $role" \
-    -c "grant select, insert, update, delete, truncate on public.llm_usage to $role"
+  q -d "$old" -c "grant all on $(all_tables) to $role"
 }
-upgrade() { psql -X -q -v ON_ERROR_STOP=1 -v app_role="$role" -d "$old" -f "$here/upgrade.sql" >/dev/null; }
+upgrade() { psql -X -q -v ON_ERROR_STOP=1 -v app_role="${1:-$role}" -d "$old" -f "$here/upgrade.sql" >/dev/null; }
+no_checks() { local out; out="$(defs "$old")"; [ -z "$out" ] || fail "$1: checks were left behind: $out"; }
 
-q -d postgres -c "create role $role nologin"
+q -d postgres -c "create role $role nologin" -c "create role $grantor nologin" -c "create role $group nologin"
 q -d postgres -c "create database $fresh"
 q -d "$fresh" -f "$here/schema.sql" >/dev/null
-want="$(defs "$fresh")"
-[ "$(echo "$want" | wc -l)" -eq 11 ] || fail "schema.sql has $(echo "$want" | wc -l) *_positive checks, expected 11"
+want="$(shape "$(defs "$fresh")")"
+[ "$(wc -l <<<"$want")" -eq 11 ] || fail "schema.sql has $(wc -l <<<"$want") *_positive checks, expected 11"
 
+# 1 and 2
 build_old
-[ -z "$(defs "$old")" ] || fail "the old database still has *_positive checks"
+no_checks "the old database"
 upgrade || fail "upgrade.sql failed on the old database"
-[ "$(defs "$old")" = "$want" ] || fail "the checks after upgrade.sql differ from schema.sql:
-$(diff <(echo "$want") <(defs "$old"))"
-echo "upgrade-test.sh: 11 checks added, each as schema.sql defines it"
-
+after="$(defs "$old")"
+[ "$(shape "$after")" = "$want" ] || fail "the checks after upgrade.sql differ from schema.sql:
+$(diff <(echo "$want") <(shape "$after"))"
+echo "upgrade-test.sh: 11 checks added, each on its table as schema.sql defines it"
 got="$(privs)"
-[ "$got" = "llm_usage:INSERT llm_usage:SELECT model_prices:SELECT" ] || fail "role privileges after upgrade.sql: $got"
-echo "upgrade-test.sh: the role reads prices and appends to the ledger, nothing more"
+read_only="llm_account_caps:SELECT llm_global_caps:SELECT llm_task_config:SELECT llm_usage:INSERT llm_usage:SELECT model_prices:SELECT"
+[ "$got" = "$read_only" ] || fail "role privileges after upgrade.sql: $got"
+echo "upgrade-test.sh: the role reads every table and appends to the ledger, nothing more"
 
+# 3
 upgrade || fail "a second run of upgrade.sql failed"
-[ "$(defs "$old")" = "$want" ] && [ "$(privs)" = "$got" ] || fail "a second run changed the database"
-echo "upgrade-test.sh: a second run changes nothing"
+[ "$(defs "$old")" = "$after" ] || fail "a second run changed the checks (oids included)"
+[ "$(privs)" = "$got" ] || fail "a second run changed privileges: $(privs)"
+echo "upgrade-test.sh: a second run changes nothing, not even the checks' oids"
 
+# 4
 build_old
 q -d "$old" -c "insert into public.model_prices (model, valid_from, input, output, cache_read, cache_write_5m, cache_write_1h, source)
   values ('claude-sonnet-5-5', '2026-01-01T00:00:00Z', 0, 10, 0.2, 2.5, 4, 'zero input price')"
 if err="$(upgrade 2>&1)"; then fail "upgrade.sql passed over a zero price"; fi
-echo "$err" | grep -q model_prices_input_positive || fail "the error does not name the check: $err"
-[ -z "$(defs "$old")" ] || fail "the failed run left checks behind"
-[ "$(privs)" = "llm_usage:DELETE llm_usage:INSERT llm_usage:SELECT llm_usage:TRUNCATE llm_usage:UPDATE model_prices:DELETE model_prices:INSERT model_prices:SELECT model_prices:UPDATE" ] \
-  || fail "the failed run changed privileges: $(privs)"
-echo "upgrade-test.sh: a zero price stops the run, names the check and changes nothing"
+grep -q model_prices_input_positive <<<"$err" || fail "the zero price error does not name the check: $err"
+no_checks "after the zero price"
+echo "upgrade-test.sh: a zero price stops the run and names the check"
 
-if psql -X -q -v ON_ERROR_STOP=1 -d "$old" -f "$here/upgrade.sql" >/dev/null 2>&1; then
+# 5
+build_old
+q -d "$old" -c "alter table public.model_prices add constraint model_prices_input_positive check (input >= 0)"
+if err="$(upgrade 2>&1)"; then fail "upgrade.sql kept a check with another definition"; fi
+grep -q "model_prices_input_positive exists as" <<<"$err" || fail "the wrong-definition error is not the expected one: $err"
+echo "upgrade-test.sh: a check with another definition stops the run"
+
+# 6, through another grantor
+build_old
+q -d "$old" -c "grant all on $(all_tables) to $grantor with grant option"
+q -d "$old" -c "set role $grantor" -c "grant update on public.model_prices to $role"
+if err="$(upgrade 2>&1)"; then fail "upgrade.sql passed with an update granted by another role"; fi
+grep -q "can still model_prices UPDATE" <<<"$err" || fail "the other-grantor error is not the expected one: $err"
+no_checks "after the other-grantor failure"
+# 6, through membership
+build_old
+q -d "$old" -c "grant trigger on public.llm_global_caps to $group" -c "grant $group to $role"
+if err="$(upgrade 2>&1)"; then fail "upgrade.sql passed with a trigger privilege inherited from a group"; fi
+grep -q "can still llm_global_caps TRIGGER" <<<"$err" || fail "the inherited-privilege error is not the expected one: $err"
+q -d postgres -c "revoke $group from $role"
+echo "upgrade-test.sh: a write left through another grantor or a group stops the run and is named"
+
+# 7
+build_old
+if upgrade "gateway_upgrade_missing_$$" >/dev/null 2>&1; then fail "upgrade.sql passed with a role that does not exist"; fi
+no_checks "after a failure past the checks"
+echo "upgrade-test.sh: a failure after the checks were added leaves none of them"
+
+# 8
+build_old
+if err="$(psql -X -q -v ON_ERROR_STOP=1 -d "$old" -f "$here/upgrade.sql" 2>&1)"; then
   fail "upgrade.sql passed without -v app_role"
 fi
-echo "upgrade-test.sh: without -v app_role the run fails"
+grep -q "app_role is not set" <<<"$err" || fail "the run without app_role failed for another reason: $err"
+no_checks "without app_role"
+echo "upgrade-test.sh: without -v app_role the run fails and says so"

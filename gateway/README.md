@@ -14,7 +14,7 @@ import { createClaudeClient, createGateway, createMemoryStores } from '@fedemedi
 
 The package entry is built from `src/index.ts`. Inside this repository nothing changes. Node runs the `.ts` files directly, and apps import `gateway/src/index.ts` as before.
 
-The package has one entry, and everything is imported from it. Besides the gateway, the client and the error classes, it exports `createModelRegistry` with the `ModelSpec` schema, `createPostgresStores`, and `otelObserver` with the `CallObserver` and `CallSpan` types. The SQL schema is not in the tarball; copy [`sql/schema.sql`](sql/schema.sql) from the repository into your migrations. A database created from an older `schema.sql` gets the current checks and grants from [`sql/upgrade.sql`](sql/upgrade.sql), which is safe to run more than once.
+The package has one entry, and everything is imported from it. Besides the gateway, the client and the error classes, it exports `createModelRegistry` with the `ModelSpec` schema, `createPostgresStores`, and `otelObserver` with the `CallObserver` and `CallSpan` types. The SQL schema is not in the tarball; copy [`sql/schema.sql`](sql/schema.sql) from the repository into your migrations. A database created from an older `schema.sql` gets the current checks from [`sql/upgrade.sql`](sql/upgrade.sql), and its application role loses every write `schema.sql` does not suggest. The run fails if a write survives, and it is safe to run more than once.
 
 - **The package ships JavaScript.** Node does not strip types for files inside `node_modules`, so `npm pack` compiles `src/` to `dist/` with [`tsconfig.build.json`](tsconfig.build.json), with declarations and source maps. The `.ts` sources are not shipped, so each source map carries their text (`inlineSources`), and there are no declaration maps, which could only point at those missing files. Its `rewriteRelativeImportExtensions` turns each `./x.ts` import into `./x.js`. The `.d.ts` files keep the `.ts` specifiers, which TypeScript resolves to the `.d.ts` next to them; `npm run pack:check` typechecks a strict consumer against them with TypeScript 5.9.
 - **zod is a peer dependency** (`^4.6.7`). The caller builds the schemas it passes to `structured()`, and the gateway turns them into a JSON schema with `z.toJSONSchema` and validates the reply with them. Two copies of zod in one application would mean schemas from one copy handled by the other. As a peer, the application's own zod is the one the gateway uses. 4.6.7 is the version the tests run.
@@ -44,8 +44,8 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f gateway/sql/test.sql
 # database it creates and drops. Needs a role that can create databases. Checked on PostgreSQL 16.
 PGHOST=localhost PGUSER=postgres bash gateway/sql/race.sh
 
-# Builds a database the old way (no *_positive checks, an application role that can write prices
-# and edit the ledger), runs upgrade.sql on it twice, and checks a zero price stops the run.
+# Builds a database the old way (no *_positive checks, an application role that can write every
+# table), runs upgrade.sql on it twice, and checks the eight cases listed at the top of the script.
 # Needs a role that can create databases and roles.
 PGHOST=localhost PGUSER=postgres bash gateway/sql/upgrade-test.sh
 
