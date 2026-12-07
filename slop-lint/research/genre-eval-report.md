@@ -83,7 +83,7 @@ Only the rules that fired or that a label names, per genre.
 | email | SIN-01 | 1 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/183) |
 | email | SIN-02 | 2 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/183) |
 | email | SIN-EN-06 | 2 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/183) |
-| follow-up | ESP-02 | 2 | text | 2 | 1 | 0 | 0.67 (2/3) | 1.00 (2/2) | 0.06 (1/18) |
+| follow-up | ESP-02 | 2 | text | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/18) |
 | follow-up | EST-04 | 1 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/142) |
 | follow-up | LEX-01 | 1 | sentence | 3 | 0 | 0 | 1.00 (3/3) | 1.00 (3/3) | 0.00 (0/141) |
 | follow-up | LEX-03 | 1 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/142) |
@@ -115,7 +115,6 @@ Sentence 0 is the whole text. "on slop" says the sentence is labelled slop for a
 | email | email-es-06 | 3 | FMT-01-LIST | 2 | no |
 | email | email-en-06 | 3 | FMT-01-LIST | 2 | no |
 | email | email-es-07 | 5 | LEX-07 | 3 | yes |
-| follow-up | follow-up-es-04 | 0 | ESP-02 | 2 | no |
 | follow-up | follow-up-es-08 | 0 | OFI-01 | 2 | yes |
 | whatsapp | whatsapp-en-84 | 1 | ESP-01 | 2 | no |
 

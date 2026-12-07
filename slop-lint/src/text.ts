@@ -212,12 +212,23 @@ export const NUMBER_WORDS: Record<Lang, readonly string[]> = {
 /** Tools usually written in lowercase, so the proper-noun test would miss them. */
 const LOWERCASE_TOOLS = ['pandas', 'numpy', 'dbt', 'npm', 'git', 'scikit-learn', 'pytorch', 'kubectl', 'bash', 'vim'];
 
+/**
+ * Spanish months and weekdays. Spanish writes them in lowercase (RAE, Ortografía de la lengua
+ * española, 2010, on the names of months and days), so the proper-noun test misses the dates English
+ * catches by the capital.
+ */
+const DATE_WORDS_ES: ReadonlySet<string> = new Set([
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'setiembre', 'octubre', 'noviembre', 'diciembre',
+  'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo',
+]);
+
 const FIRST_PERSON_EN = new Set(['I', "I'm", "I've", "I'd", "I'll", 'I’m', 'I’ve', 'I’d', 'I’ll']);
 
 /**
  * The anchors in a sentence, as the words or phrases that hold them, in order: numbers (digits or
  * number words), proper nouns (a capitalized word that is not the sentence's first word, and not
- * "I"), acronyms (two or more capitals, anywhere), and the extra terms given by the caller.
+ * "I"), acronyms (two or more capitals, anywhere), Spanish months and weekdays in any case, and the
+ * extra terms given by the caller.
  * "una", "one", "half" and "medio" are not anchors: they are articles or pronouns far more often
  * than figures. A multi-word extra term is one more anchor, as the sentence writes it, on top of
  * the words in it that are anchors on their own.
@@ -235,6 +246,7 @@ export function extractAnchors(sentence: string, lang: Lang, extra: readonly str
     else if (numberWords.has(lower)) found.push(w.text);
     else if (/^\p{Lu}{2,}/u.test(w.text)) found.push(w.text);
     else if (index > 0 && /^\p{Lu}/u.test(w.text) && !(lang === 'en' && FIRST_PERSON_EN.has(w.text))) found.push(w.text);
+    else if (lang === 'es' && DATE_WORDS_ES.has(lower.normalize('NFC'))) found.push(w.text);
     else if (terms.includes(lower)) found.push(w.text);
   });
   // Multi-word extra terms ("Power BI", "SQL Server") are matched on the whole sentence, as whole
