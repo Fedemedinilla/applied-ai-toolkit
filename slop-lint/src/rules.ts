@@ -22,7 +22,13 @@ import type { PatternRule, Rule, StructuralRule } from './types.ts';
  */
 const PLACEHOLDER = String.raw`\[(?=[^\]\n]{2,40}\])\p{Lu}[\p{L}_]*(?: [\p{L}_]+){0,4}\]|\{\{[^}\n]+\}\}`;
 
-const WIKI = 'Wikipedia, Signs of AI writing (en.wikipedia.org/wiki/Signs_of_AI_writing)';
+/** The list itself. The title without the namespace holds an article about the list. */
+const WIKI = 'Wikipedia, Signs of AI writing (en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing)';
+/** ORT-05's source today: the list read on 7 December 2026, revision 1389877657. messages.ts repeats it outside a letter. */
+export const EM_DASH_HISTORY =
+  'Wikipedia lists the sign under its historical indicators, since newer models are often made to avoid the dash, and calls it ' +
+  'most useful with other indicators. The same section cites a July 2026 study in which, of contemporary models, only Claude ' +
+  'used more em dashes than professional writers.';
 const NUM = [...NUMBER_WORDS.en, ...NUMBER_WORDS.es].join('|');
 // Verbs of movement before "to": "headed to" ends a trip, not a range (EST-07).
 const MOVING_EN = String.raw`(?<![\p{L}])(?:head(?:ed|ing|s)?|go(?:es|ing)?|went|travel(?:l?ed|l?ing|s)?|driv(?:e|es|ing)|drove|fly(?:ing)?|flew|walk(?:ed|ing|s)?|mov(?:e|ed|es|ing)|get(?:ting)?|got|back)`;
@@ -1200,8 +1206,12 @@ const structural: StructuralRule[] = [
     severity: 'medium',
     message: 'More than one em dash in the text.',
     suggestion: 'Use a comma or a period.',
-    source: { evidence: ['REPORTADO'], ref: WIKI, section: '3, 13.2' },
-    deviation: 'The report sets one per cover letter. The budget does not scale with length, so lint longer texts section by section.',
+    source: {
+      evidence: ['REPORTADO'],
+      ref: `${WIKI}, "Overuse of em dashes (2022–September 2026)", under "Historical indicators", read on 7 December 2026`,
+      section: '3, 13.2',
+    },
+    deviation: `The report sets one per cover letter. The budget does not scale with length, so lint longer texts section by section. ${EM_DASH_HISTORY}`,
     examples: [
       {
         lang: 'en',

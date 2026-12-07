@@ -3,7 +3,7 @@
  * other genre gets. A cover letter keeps the catalog's text byte for byte. test/genres.test.ts
  * fails when a message in rules.ts speaks of a letter or a candidate and has no variant here.
  */
-import { RULES } from './rules.ts';
+import { EM_DASH_HISTORY, RULES } from './rules.ts';
 import type { Genre, Rule } from './types.ts';
 
 export interface MessageVariant {
@@ -26,7 +26,7 @@ export const MESSAGE_VARIANTS: Readonly<Record<string, MessageVariant>> = {
   'FMT-04': { message: 'Template placeholder or chat residue. It cannot be sent as it is.' },
   'ORT-04': { message: 'A raya that opens an aside must close it, and a short text tolerates one aside between rayas.' },
   'ORT-05': {
-    deviation: 'The report sets one per cover letter and gives no figure for other genres. The budget does not scale with length, so lint longer texts section by section.',
+    deviation: `The report sets one per cover letter and gives no figure for other genres. The budget does not scale with length, so lint longer texts section by section. ${EM_DASH_HISTORY}`,
   },
 };
 
