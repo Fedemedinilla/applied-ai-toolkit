@@ -249,8 +249,9 @@ jobs:
   # The gateway's SQL against a real PostgreSQL 16, the version its README names. test.sql checks
   # schema.sql inside a transaction it rolls back. race.sh fires 20 reserve_usage calls at once
   # from separate connections, three rounds, which the PGlite suites (one connection) cannot do:
-  # it fails if the advisory lock stops ordering them. The service trusts local connections, so
-  # the job holds no password. The runner's psql is the client.
+  # it fails if the advisory lock stops ordering them. upgrade-test.sh runs upgrade.sql over a
+  # database built the old way. The service trusts local connections, so the job holds no
+  # password. The runner's psql is the client.
   postgres:
     name: Gateway SQL (PostgreSQL)
     runs-on: ubuntu-latest
@@ -283,3 +284,6 @@ jobs:
 
       - name: Concurrent reservations
         run: bash gateway/sql/race.sh
+
+      - name: Upgrade of a database created from an older schema
+        run: bash gateway/sql/upgrade-test.sh
