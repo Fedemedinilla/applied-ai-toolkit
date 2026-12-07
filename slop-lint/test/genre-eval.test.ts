@@ -194,6 +194,55 @@ describe('evaluate, on the formulas the report rests on', () => {
   });
 });
 
+describe('evaluate, by text', () => {
+  // Fictional: invented names. Three human mails and one slop mail. The first human mail has a
+  // whole-text finding at level 2, the second none, the third a level 1 finding in a sentence and a
+  // list at level 2. A reader sees the mail with an alarm, not the sentence.
+  const A = 'We should think about the way things move along when people get together and talk about what they want to do.';
+  const B = 'They feel the same about the plans they have for the time ahead of them and about the way it all goes.';
+  const FILE = 'the file for March is on the shared drive, 14 tabs.';
+  const plain = (text: string) => ({ text, slop: false, rules: [] });
+  const human = (id: string, body: readonly string[], after: readonly string[] = []) => ({
+    id,
+    kind: 'human' as const,
+    text: `Hi Dana,\n\n${body.join(' ')}${after.map((l) => `\n${l}`).join('')}\n\nBest,\nSam`,
+    sentences: [plain('Hi Dana,'), ...body.map(plain), ...after.map(plain), plain('Best,'), plain('Sam')],
+  });
+  const SLOP = {
+    id: 'email-en-04',
+    kind: 'slop' as const,
+    text: 'Hi Dana,\n\nI am writing to express my interest in the analyst role.\n\nBest,\nSam',
+    sentences: [plain('Hi Dana,'), { text: 'I am writing to express my interest in the analyst role.', slop: true, rules: ['LEX-03'] }, plain('Best,'), plain('Sam')],
+  };
+  const SET: LabeledSet = {
+    fictional: 'Fictional texts written for this test.',
+    genre: 'email',
+    lang: 'en',
+    items: [human('email-en-01', [A, B]), human('email-en-02', [`The ${FILE.slice(4)}`]), human('email-en-03', [`Honestly, ${FILE}`], ['- sales', '- stock']), SLOP],
+  };
+  const level = (l: 1 | 2 | 3 | 'any') => evaluate([SET]).levels.find((x) => x.level === l);
+
+  it('counts each human text once per level, a whole-text rule included, and leaves the slop text out', () => {
+    expect(level(1)?.textFpRate).toEqual({ num: 1, den: 3 });
+    expect(level(2)?.textFpRate).toEqual({ num: 2, den: 3 });
+    expect(level(3)?.textFpRate).toEqual({ num: 0, den: 3 });
+    expect(level('any')?.textFpRate).toEqual({ num: 2, den: 3 });
+  });
+
+  it('gives n/a where the genre has no human text', () => {
+    const row = evaluate([{ ...SET, items: [SLOP] }]).levels.find((x) => x.level === 'any');
+    expect(row?.textFpRate).toEqual({ num: 0, den: 0 });
+    expect(formatRatio(row?.textFpRate ?? { num: 1, den: 1 })).toBe('n/a');
+  });
+
+  it('prints the rate by text next to the rate by sentence', () => {
+    const md = toMarkdown(evaluate([SET]));
+    expect(md).toContain('| genre | level | precision | recall | false-positive rate | false-positive rate by text |');
+    // By sentence, 2 of 18 human sentences; by text, 2 of the 3 human mails.
+    expect(md).toContain('| email | any | 0.33 (1/3) | 1.00 (1/1) | 0.11 (2/18) | 0.67 (2/3) |');
+  });
+});
+
 describe('guessGrid', () => {
   it('scores each pair of cuts and marks the current one', () => {
     const cases = [

@@ -10,7 +10,7 @@ The same hand wrote the texts and knows the catalog, so the slop texts lean on p
 
 - A finding counts for the sentence it starts in. ESP-02, EST-11 and OFI-01 judge the whole text, so they count per text against the labels in `textRules`.
 - Per rule, the unit is a sentence, or a text for the three rules above. A true positive is a unit the rule reports and whose label names it. A false positive is one it reports and whose label does not name it. A false negative is one whose label names the rule and that the rule does not report. The false-positive rate divides the false positives by the units whose label does not name the rule.
-- Per level, precision is the share of reported sentences labelled slop. Recall is the share of slop sentences that name a rule of that level and are reported at it. The false-positive rate is the share of human sentences reported at it.
+- Per level, precision is the share of reported sentences labelled slop. Recall is the share of slop sentences that name a rule of that level and are reported at it. The false-positive rate is the share of human sentences reported at it. The rate by text is the share of human texts with a finding at that level, a whole-text rule's included, since a reader sees a mail with an alarm and not a sentence.
 - A ratio reads as value (count/denominator); n/a means the denominator is 0.
 
 ## The set
@@ -36,20 +36,20 @@ The criterion for whatsapp to leave experimental is zero here (design 3.6).
 
 ## Per level
 
-| genre | level | precision | recall | false-positive rate |
-|---|---|---|---|---|
-| email | 1 | 1.00 (21/21) | 1.00 (21/21) | 0.00 (0/145) |
-| email | 2 | 0.89 (17/19) | 0.89 (17/19) | 0.01 (2/145) |
-| email | 3 | 1.00 (1/1) | n/a | 0.00 (0/145) |
-| email | any | 0.94 (30/32) | 0.97 (30/31) | 0.01 (2/145) |
-| follow-up | 1 | 1.00 (9/9) | 1.00 (9/9) | 0.00 (0/119) |
-| follow-up | 2 | 1.00 (10/10) | 0.91 (10/11) | 0.00 (0/119) |
-| follow-up | 3 | n/a | n/a | 0.00 (0/119) |
-| follow-up | any | 1.00 (18/18) | 1.00 (18/18) | 0.00 (0/119) |
-| whatsapp | 1 | 1.00 (6/6) | 1.00 (6/6) | 0.00 (0/177) |
-| whatsapp | 2 | 0.86 (6/7) | 0.75 (6/8) | 0.01 (1/177) |
-| whatsapp | 3 | n/a | n/a | 0.00 (0/177) |
-| whatsapp | any | 0.92 (12/13) | 0.86 (12/14) | 0.01 (1/177) |
+| genre | level | precision | recall | false-positive rate | false-positive rate by text |
+|---|---|---|---|---|---|
+| email | 1 | 1.00 (21/21) | 1.00 (21/21) | 0.00 (0/145) | 0.00 (0/14) |
+| email | 2 | 0.89 (17/19) | 0.89 (17/19) | 0.01 (2/145) | 0.14 (2/14) |
+| email | 3 | 1.00 (1/1) | n/a | 0.00 (0/145) | 0.00 (0/14) |
+| email | any | 0.94 (30/32) | 0.97 (30/31) | 0.01 (2/145) | 0.14 (2/14) |
+| follow-up | 1 | 1.00 (9/9) | 1.00 (9/9) | 0.00 (0/119) | 0.00 (0/12) |
+| follow-up | 2 | 1.00 (10/10) | 0.91 (10/11) | 0.00 (0/119) | 0.00 (0/12) |
+| follow-up | 3 | n/a | n/a | 0.00 (0/119) | 0.00 (0/12) |
+| follow-up | any | 1.00 (18/18) | 1.00 (18/18) | 0.00 (0/119) | 0.00 (0/12) |
+| whatsapp | 1 | 1.00 (6/6) | 1.00 (6/6) | 0.00 (0/177) | 0.00 (0/92) |
+| whatsapp | 2 | 0.86 (6/7) | 0.75 (6/8) | 0.01 (1/177) | 0.01 (1/92) |
+| whatsapp | 3 | n/a | n/a | 0.00 (0/177) | 0.00 (0/92) |
+| whatsapp | any | 0.92 (12/13) | 0.86 (12/14) | 0.01 (1/177) | 0.01 (1/92) |
 
 ## Per rule
 
