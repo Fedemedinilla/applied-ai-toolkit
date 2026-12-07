@@ -33,7 +33,7 @@ npm test -- gateway   # offline, no API key
 npm run check         # tsc --noEmit (strict, exactOptionalPropertyTypes, noUncheckedIndexedAccess)
 ```
 
-Three opt-in checks, none part of the test suite:
+Three checks outside the test suite. CI runs the first two in the `postgres` job of `.github/workflows/ci.yml`, against PostgreSQL 16.16. The third calls the API and stays opt-in.
 
 ```sh
 # Applies sql/schema.sql inside a transaction, runs the assertions, rolls back.
@@ -205,7 +205,7 @@ The rest go under the `claude_gateway.` prefix, namely `operation`, `task`, `pro
 
 **A Postgres adapter with no driver.** The adapter needs one method, `query(text, params)`, so it fits `pg`, PGlite and a Supabase database, and the package stays without a database dependency. Every parameter is sent as text and cast in the SQL (`$1::text::uuid`). Drivers serialize numbers, dates, arrays and JSON in different ways, and they all pass a string through unchanged. Money columns come back cast to `float8` and counts as `integer`, because `numeric` arrives as a string in `pg`. Each method is a single statement, so it works on a pool that gives every query a different connection, and nothing opens a transaction. `created_at` is the database's `now()`, while the cap windows come from the gateway's clock, so the two hosts have to agree on the time.
 
-**One contract, two stores.** `test/helpers/store-contract.ts` is one suite, and `test/store-contract.test.ts` runs it over the in-memory stores and over the Postgres adapter on PGlite with `sql/schema.sql` applied. The same rows go in, and the same totals and the same constraint names have to come out. Before this the SQL was only checked by `sql/test.sql`, which needs a database and is not part of CI.
+**One contract, two stores.** `test/helpers/store-contract.ts` is one suite, and `test/store-contract.test.ts` runs it over the in-memory stores and over the Postgres adapter on PGlite with `sql/schema.sql` applied. The same rows go in, and the same totals and the same constraint names have to come out. Before this the SQL was only checked by `sql/test.sql`, which needs a database.
 
 **Constraints shared by both stores.** `sql/schema.sql` encodes the row rules as check constraints: a reservation has measured nothing, an incomplete row has no cost, every finished row names its model unless it is an unbilled error with zero tokens. `MemoryUsageStore.record` enforces every check constraint of `llm_usage`, the foreign key and the unique index, under the SQL names. Column types (integer, `numeric(12, 6)`, the effort enum) are left to the TypeScript types of `UsageRow`. A gateway bug that writes an inconsistent row therefore fails in the offline tests as it would against Postgres. `sql/test.sql` asserts the cap totals cases of `test/memory-store.test.ts` and the constraints a gateway row could break.
 
@@ -270,7 +270,7 @@ The second case needed a fetch wrapper. The SDK treats any fetch error whose tex
 | `test/caps.test.ts` | Window boundaries in a time zone and across DST, cap precedence, null handling, float-safe sums |
 | `test/client.test.ts` | Environment isolation, `maxRetries` 0, API version header, connect failures against real local TCP servers |
 
-The two Postgres suites run on PGlite, which has one connection. They exercise the SQL as written and the interleaving of the gateway's steps between statements. They do not make two connections wait on the advisory lock. `sql/race.sh` does, on a real server. With the lock every call returns a different total, and with the lock line removed the totals repeat in every run.
+The two Postgres suites run on PGlite, which has one connection. They exercise the SQL as written and the interleaving of the gateway's steps between statements. They do not make two connections wait on the advisory lock. `sql/race.sh` does, on a real server, in CI. With the lock every call returns a different total, and with the lock line removed the totals repeat in every run.
 
 `test/helpers/fake-claude.ts` is the fake API. It answers the real client with JSON or server-sent events in the API's format. It can cut a stream after any event, send an error event, hang until aborted or fail the connection. No test touches the network or needs a key.
 
@@ -346,7 +346,7 @@ src/
 sql/
   schema.sql       tables, constraints, indexes, usage_for_caps(), reserve_usage()
   test.sql         assertions, run in a rolled-back transaction
-  race.sh          parallel reserve_usage calls over separate connections, opt-in
+  race.sh          parallel reserve_usage calls over separate connections
 examples/
   live-call.ts     one real call, opt-in
 test/              Vitest suites and the fake API

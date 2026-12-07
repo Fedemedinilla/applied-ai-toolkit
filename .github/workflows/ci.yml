@@ -1,15 +1,17 @@
-# Runs the same commands as the root README: type check, the Vitest suites, the import fences,
-# the pack check of the npm packages, the app builds and their CSP guard, the site-check unittest
-# suite and slop-lint over the repository's own docs. The docs site build with its link check and
-# the wp-hardening PHPUnit suite each have a job of their own. Another job runs the repository's
-# three composite actions (./slop-lint, ./csp-build-guard and ./import-fences) as a user's
-# workflow would, and checks the SARIF each one writes. It does not upload SARIF: that needs
-# security-events: write, which no job here has. Tests make no network call; the only downloads
-# are the locked npm packages (root and docs-site) and Composer packages, plus, at exact versions
-# but outside any lockfile, zod for the guard action and typescript and zod for the fences action.
-# No job has secrets. Actions are pinned to the commit SHA of their release tag, with the version
-# in a comment. To upgrade one, change both. setup-node is pinned again in slop-lint/action.yml,
-# csp-build-guard/action.yml and import-fences/action.yml, and their tests fail until the SHAs match.
+# Runs the same commands as the root README: type check, the Vitest suites, the import fences, the
+# pack check of the npm packages, the app builds and their CSP guard, the site-check unittest suite
+# and slop-lint over the repository's own docs. The docs site build with its link check, the
+# wp-hardening PHPUnit suite and the gateway's SQL against PostgreSQL each have a job of their own.
+# Another job runs the repository's three composite actions (./slop-lint, ./csp-build-guard and
+# ./import-fences) as a user's workflow would, and checks the SARIF each one writes. It does not
+# upload SARIF: that needs security-events: write, which no job here has. Tests make no network
+# call; the only downloads are the locked npm packages (root and docs-site) and Composer packages,
+# plus, at exact versions but outside any lockfile, zod for the guard action and typescript and zod
+# for the fences action, and the PostgreSQL image, pinned to its digest. No job has secrets.
+# Actions are pinned to the commit SHA of their release tag, with the version in a comment. To
+# upgrade one, change both. setup-node is pinned again in slop-lint/action.yml,
+# csp-build-guard/action.yml and import-fences/action.yml, and their tests fail until the SHAs
+# match.
 name: CI
 
 # Pushes to main, and pull requests. A push to a PR branch runs once, through pull_request.
@@ -243,3 +245,41 @@ jobs:
 
       - name: PHPUnit
         run: vendor/bin/phpunit
+
+  # The gateway's SQL against a real PostgreSQL 16, the version its README names. test.sql checks
+  # schema.sql inside a transaction it rolls back. race.sh fires 20 reserve_usage calls at once
+  # from separate connections, three rounds, which the PGlite suites (one connection) cannot do:
+  # it fails if the advisory lock stops ordering them. The service trusts local connections, so
+  # the job holds no password. The runner's psql is the client.
+  postgres:
+    name: Gateway SQL (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16.16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Server version
+        run: psql -X -At -d postgres -c 'show server_version'
+
+      - name: schema.sql assertions
+        run: psql -X -v ON_ERROR_STOP=1 -d postgres -f gateway/sql/test.sql
+
+      - name: Concurrent reservations
+        run: bash gateway/sql/race.sh
