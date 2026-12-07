@@ -4,7 +4,8 @@ Libraries, tools and apps for LLM applications in production, built with Claude 
 
 ## Where to continue
 
-- Plan and status live outside this repository, in the maintainer's private roadmap: `../roadmap-2026/roadmap/toolkit-plan.md`. Section 4 is the plan by stage, section 5 lists the decisions only Federico makes, and section 3 lists what is already done. Read it first when it is checked out next to this repository. If it is not there, ask Federico.
+- The last session's handoff is `../roadmap-2026/docs/traspaso/ACTUAL.md`. It says what that session left open and what comes next. Read it before the plan.
+- Plan and status live outside this repository, in the maintainer's private roadmap: `../roadmap-2026/roadmap/toolkit-plan.md`. Section 4 is the plan by stage, section 5 lists the decisions only Federico makes, and section 3 lists what is already done. Read it next when it is checked out next to this repository. If it is not there, ask Federico.
 - The current week is `../roadmap-2026/roadmap/04-semana-actual.md`. The designs behind the rewriter and slop-lint's genres are in `../roadmap-2026/salidas/disenos/`.
 - The plan was written on 2026-12-04. Before calling an item pending, check it against the code, because a later pull request may have closed it.
 - When an item closes, the roadmap's own `CLAUDE.md` says what to update there.
