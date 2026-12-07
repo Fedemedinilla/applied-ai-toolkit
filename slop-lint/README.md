@@ -459,7 +459,7 @@ A rule can hold alternatives whose source is weaker than its own, reported at a 
 
 **The score is one rubric dimension, not the rubric.** The report's rubric has 100 points, and "absence of slop" is 15 of them. It is scored as 15 minus 3 per high finding, 1.5 per medium and 0.5 per low, and 0 with three or more high findings. That is the only part a linter can score without the CV and the posting, so it is the only part it scores.
 
-**Dashes follow each language's norm.** The raya is a normative sign in Spanish (RAE, Diccionario panhispánico de dudas). The linter accepts one aside between rayas per letter. It flags a raya glued between two words, which is the English em dash copied over, and an aside that never closes. In English the em dash is correct punctuation and the problem is density, so the budget is one per letter.
+**Dashes follow each language's norm.** The raya is a normative sign in Spanish (RAE, Diccionario panhispánico de dudas). The linter accepts one aside between rayas per letter. It flags a raya glued between two words, which is the English em dash copied over, and an aside that never closes. In English the em dash is correct punctuation and the problem is density, so the budget is one per letter. Wikipedia's list, read on 7 December 2026, files em dash overuse under its historical indicators (2022 to September 2026), because newer models are often made to avoid the dash. The same section cites a July 2026 study in which, of contemporary models, only Claude used more em dashes than professional writers. ORT-05 keeps its budget and severity.
 
 **Quoted text is exempt from the lexical bans.** A letter that writes `the posting asks for a "proven track record"` is quoting the phrase, not using it. The Tier 1 phrase rules, the summary closer and the self-assessment rule skip matches inside straight, curly or angle quotes. A quotation stays inside one sentence and under 80 characters, so one stray quote mark cannot pair with a later one and exempt everything in between.
 
@@ -479,6 +479,7 @@ On 2026-11-18, `npx vitest run slop-lint` ran 618 tests in 19 files, all offline
 - `cli.test.ts`: exit codes 0, 1 and 2, `--help` and `-h` on stdout with exit 0, text and JSON output, stdin, `--anchors`, `--format` and the `.md` default, several files with one summary line each.
 - `output-regression.test.ts`: the text and JSON output for one file and for two, and the SARIF output for two, byte for byte against `test/golden/`, on a fixture with accents, emoji and a ZWJ sequence.
 - `sarif.test.ts`: the level mapping for every level and severity, `helpUri` from the source references, uri normalization (`./`, absolute paths, Windows separators and drives, percent-encoding, the paths it refuses), code point columns on the multibyte fixture, regions across a line break, the log against a zod schema of what code scanning requires (`sarif-schema.ts`), clean input, several files, the same file given twice, determinism, and fingerprints that survive moved lines and columns, tell repeated matches apart, and count them again from 0 in each file.
+- `wikipedia-source.test.ts`: the help link of every rule that cites Wikipedia's list of signs of AI writing opens the list itself, not the article about it, in the catalog and in SARIF. ORT-05 names its section and says Wikipedia now files it as a historical indicator.
 - `cli-sarif.test.ts`: `--sarif` as a child process. The log validates, the exit codes stay, the bytes repeat and columns are code points. Several files share one run, uris are relative, and stdin is `stdin` or the `--sarif-uri` value. `--json` with `--sarif`, a misused `--sarif-uri`, an unreadable file or a Windows path exit 2 with nothing on stdout.
 - `action.test.ts`: `action.yml` as text (no expression in the run block, every input through `env:`, setup-node pinned to the SHA in ci.yml, every input and output in this README), then its script, run with bash in a temporary workspace, against `**` globs, space and newline separators, `fail: false`, exit 2 on a pattern with no match or an unwritable SARIF file even with `fail: false`, inputs that look like shell code, a file named `-letter.txt`, the SARIF file and the outputs, and a `sarif-file` with a line break.
 - `config.test.ts`: the globs; the validator's message and key path for 25 bad values; the `X-` prefix against the catalog; custom rules through `lint()` at each level; one charge per span next to a built-in rule; `settingsFor()` with settings, overrides in order, stdin and `ignore`.
@@ -558,16 +559,16 @@ Generated with `node slop-lint/scripts/rules-table.ts`. A test checks that every
 | LEX-08 | Tier 3 context words (English) | en | 3 | medium | anchor, else Tier 2 | pattern | SÍNTESIS | Section 12, Tier 3 decision rule |
 | ESP-01 | Inflated quantity (candidate for the judge) | both | 2 | medium | 0 | pattern | SÍNTESIS | Section 1.4; rubric disqualifiers, section 10 |
 | ESP-04 | Self-assessment without proof | both | 1 | high | 0 | pattern | CONSENSO | Sections 1.4 and 13.1 |
-| EST-01 | Negative parallelism | both | 1 | high | 0 | pattern | REPORTADO | Wikipedia, Signs of AI writing (en.wikipedia.org/wiki/Signs_of_AI_writing) |
-| EST-02 | "Not only... but also" | both | 2 | medium | 0 | pattern | REPORTADO | Wikipedia, Signs of AI writing (en.wikipedia.org/wiki/Signs_of_AI_writing) |
+| EST-01 | Negative parallelism | both | 1 | high | 0 | pattern | REPORTADO | Wikipedia, Signs of AI writing (en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing) |
+| EST-02 | "Not only... but also" | both | 2 | medium | 0 | pattern | REPORTADO | Wikipedia, Signs of AI writing (en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing) |
 | EST-03 | Abstract triad | both | 2 | medium | 1 | pattern | CONSENSO, SÍNTESIS | Wikipedia talk, Signs of AI writing, Archive 4 |
 | EST-04 | Throat-clearing opener | both | 1 | high | 0 | pattern | CONSENSO | Sections 1.1 and 4.2 |
 | EST-05 | Summary closer | both | 1 | high | 0 | pattern | REPORTADO | erkansaka.net summary of Wikipedia, Signs of AI writing |
-| EST-07 | False range | both | 2 | low | 0 | pattern | REPORTADO | Wikipedia, Signs of AI writing (en.wikipedia.org/wiki/Signs_of_AI_writing) |
+| EST-07 | False range | both | 2 | low | 0 | pattern | REPORTADO | Wikipedia, Signs of AI writing (en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing) |
 | EST-08 | Participle tail | both | 2 | medium | 0 | pattern | NORMA, SÍNTESIS | NGLE (RAE/ASALE) on the gerund of posteriority; section 5.1 |
 | EST-09 | Process narration | both | 2 | medium | 0 | pattern | REPORTADO | Wikipedia talk, Signs of AI writing, Archive 8 |
 | RET-01 | Flattery without a fact | both | 2 | medium | 0 | pattern | SÍNTESIS | Section 4.3 |
-| RET-03 | Vague attribution | both | 2 | medium | 0 | pattern | REPORTADO | Wikipedia, Signs of AI writing (en.wikipedia.org/wiki/Signs_of_AI_writing) |
+| RET-03 | Vague attribution | both | 2 | medium | 0 | pattern | REPORTADO | Wikipedia, Signs of AI writing (en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing) |
 | RET-04 | Excessive hedging | both | 2 | low | 1 | pattern | CONSENSO | Section 4.3 |
 | FMT-01 | Markdown in plain text | both | 1 | high | 0 | pattern | REPORTADO | Wikipedia, Signs of AI writing, October 2026 |
 | FMT-02 | Emoji | both | 1 | high | 0 | pattern | CONSENSO | Section 4.4 |
@@ -593,10 +594,10 @@ Generated with `node slop-lint/scripts/rules-table.ts`. A test checks that every
 | EST-06 | Rhetorical question as a hook | both | 2 | medium | 0 in the first half | structural | CONSENSO | Section 4.2 |
 | EST-10 | Long sentence | both | 2 | medium | 35 words (en), 40 (es) | structural | MEDIDO | Anthropic, prompting guide for Claude Fable 5.1 (density) |
 | EST-11 | Flat rhythm | both | 2 | low | CV at least 0.25 with 8+ sentences | structural | SÍNTESIS | Section 8.2; no validated threshold for letters exists |
-| FMT-05 | Revelation colons | both | 2 | low | 2 per text | structural | REPORTADO | Wikipedia, Signs of AI writing (en.wikipedia.org/wiki/Signs_of_AI_writing) |
+| FMT-05 | Revelation colons | both | 2 | low | 2 per text | structural | REPORTADO | Wikipedia, Signs of AI writing (en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing) |
 | ORT-01 | Missing opening ¿ or ¡ | es | 2 | medium | 0 | structural | NORMA | RAE, Ortografía 2010 |
 | ORT-04 | Unclosed or extra inciso dash (Spanish) | es | 2 | medium | 1 aside per text, all closed | structural | NORMA | RAE, Ortografía básica, la raya como signo delimitador |
-| ORT-05 | Em dash density (English) | en | 2 | medium | 1 per text | structural | REPORTADO | Wikipedia, Signs of AI writing (en.wikipedia.org/wiki/Signs_of_AI_writing) |
+| ORT-05 | Em dash density (English) | en | 2 | medium | 1 per text | structural | REPORTADO | Wikipedia, Signs of AI writing (en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing), "Overuse of em dashes (2022–September 2026)", under "Historical indicators", read on 7 December 2026 |
 | REG-01 | Mixed voseo and tuteo | es | 1 | high | 0 | structural | SÍNTESIS | Section 7.3 |
 | OFI-01 | Nominalization density | both | 2 | low | 1 per 12 words | structural | SÍNTESIS | Section 5, OFI-01 (actions as verbs); section 8.2, suffix approximation |
 | MED-01 | Adverbs in -mente | es | 2 | low | 2 per text | structural | SÍNTESIS | Section 8.2 |
