@@ -37,4 +37,14 @@ describe('ESP-02 reads a Spanish date as an anchor', () => {
   it('counts a weekday typed without its accent, as a chat often types it', () => {
     expect(countAnchors('Nos vemos el miercoles y el sabado.', 'es')).toBe(2);
   });
+
+  it('counts a date once at the start of a sentence or in capitals', () => {
+    expect(countAnchors('Viernes arrancamos con el sitio.', 'es')).toBe(1);
+    expect(countAnchors('Arrancamos el MIÉRCOLES.', 'es')).toBe(1);
+  });
+
+  it('leaves a Spanish month or weekday alone in English text', () => {
+    expect(countAnchors('The cafe calls it the domingo special.', 'en')).toBe(0);
+    expect(countAnchors('Add marzo to it.', 'en')).toBe(0);
+  });
 });
