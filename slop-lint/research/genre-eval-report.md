@@ -91,7 +91,6 @@ Only the rules that fired or that a label names, per genre.
 | follow-up | MAIL-01 | 1 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/142) |
 | follow-up | MAIL-02 | 2 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/143) |
 | follow-up | MAIL-04 | 2 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/142) |
-| follow-up | OFI-01 | 2 | text | 0 | 1 | 0 | 0.00 (0/1) | n/a | 0.05 (1/20) |
 | follow-up | REG-02 | 2 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/143) |
 | follow-up | SEG-03 | 2 | sentence | 6 | 0 | 0 | 1.00 (6/6) | 1.00 (6/6) | 0.00 (0/138) |
 | follow-up | SIN-01 | 1 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/143) |
@@ -115,7 +114,6 @@ Sentence 0 is the whole text. "on slop" says the sentence is labelled slop for a
 | email | email-es-06 | 3 | FMT-01-LIST | 2 | no |
 | email | email-en-06 | 3 | FMT-01-LIST | 2 | no |
 | email | email-es-07 | 5 | LEX-07 | 3 | yes |
-| follow-up | follow-up-es-08 | 0 | OFI-01 | 2 | yes |
 | whatsapp | whatsapp-en-84 | 1 | ESP-01 | 2 | no |
 
 ## guessGenre

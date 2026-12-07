@@ -244,11 +244,12 @@ const checks: Record<string, Check> = {
   },
 
   'OFI-01': (ctx) => {
-    const ws = words(ctx.text);
+    const ps = prose(ctx);
+    const ws = ps.flatMap((s) => words(s.text));
     if (ws.length < ctx.thresholds.minWordsForNominalization) return [];
     const count = ws.filter((w) => NOMINALIZATION[ctx.lang].test(w.text)).length;
     if (count * ctx.thresholds.wordsPerNominalization <= ws.length) return [];
-    return [{ ruleId: 'OFI-01', start: ws[0]?.start ?? 0, end: ws[ws.length - 1]?.end ?? 0, detail: `${count} in ${ws.length} words` }];
+    return [{ ruleId: 'OFI-01', ...wholeRange(ps), detail: `${count} in ${ws.length} words of prose` }];
   },
 
   'MAIL-01': (ctx) => {
