@@ -33,4 +33,8 @@ describe('ESP-02 reads a Spanish date as an anchor', () => {
     const ids = lint(item.text, options).findings.map((f) => f.ruleId);
     expect(ids).not.toContain('ESP-02');
   });
+
+  it('counts a weekday typed without its accent, as a chat often types it', () => {
+    expect(countAnchors('Nos vemos el miercoles y el sabado.', 'es')).toBe(2);
+  });
 });
