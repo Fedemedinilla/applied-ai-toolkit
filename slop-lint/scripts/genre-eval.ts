@@ -203,6 +203,8 @@ export interface LevelRow {
   recall: Ratio;
   /** Human sentences reported at this level over all human sentences. */
   fpRate: Ratio;
+  /** Human texts with a finding at this level, a whole-text rule's included, over all human texts. */
+  textFpRate: Ratio;
 }
 
 export interface HumanLevel1Row {
@@ -306,6 +308,7 @@ function levelRows(genre: LabeledGenre, runs: readonly ItemRun[]): LevelRow[] {
   const levels = levelsIn(genre);
   const sentences = runs.flatMap((run) => run.item.sentences.map((s, i) => ({ s, hits: [...(run.sentenceHits[i] ?? new Map<string, Level>()).values()] })));
   const human = sentences.filter((x) => !x.s.slop).length;
+  const humanTexts = runs.filter((run) => run.item.kind === 'human').map((run) => [...run.sentenceHits.flatMap((m) => [...m.values()]), ...run.textHits.values()]);
   return ([1, 2, 3, 'any'] as const).map((level) => {
     const at = (l: Level) => level === 'any' || l === level;
     const flagged = sentences.filter((x) => x.hits.some(at));
@@ -316,6 +319,7 @@ function levelRows(genre: LabeledGenre, runs: readonly ItemRun[]): LevelRow[] {
       precision: ratio(flagged.filter((x) => x.s.slop).length, flagged.length),
       recall: ratio(expected.filter((x) => x.hits.some(at)).length, expected.length),
       fpRate: ratio(flagged.filter((x) => !x.s.slop).length, human),
+      textFpRate: ratio(humanTexts.filter((hits) => hits.some(at)).length, humanTexts.length),
     };
   });
 }
@@ -424,7 +428,7 @@ export function toMarkdown(r: EvalResult): string {
     '',
     '- A finding counts for the sentence it starts in. ESP-02, EST-11 and OFI-01 judge the whole text, so they count per text against the labels in `textRules`.',
     '- Per rule, the unit is a sentence, or a text for the three rules above. A true positive is a unit the rule reports and whose label names it. A false positive is one it reports and whose label does not name it. A false negative is one whose label names the rule and that the rule does not report. The false-positive rate divides the false positives by the units whose label does not name the rule.',
-    '- Per level, precision is the share of reported sentences labelled slop. Recall is the share of slop sentences that name a rule of that level and are reported at it. The false-positive rate is the share of human sentences reported at it.',
+    '- Per level, precision is the share of reported sentences labelled slop. Recall is the share of slop sentences that name a rule of that level and are reported at it. The false-positive rate is the share of human sentences reported at it. The rate by text is the share of human texts with a finding at that level, a whole-text rule\'s included, since a reader sees a mail with an alarm and not a sentence.',
     '- A ratio reads as value (count/denominator); n/a means the denominator is 0.',
     '',
     '## The set',
@@ -446,8 +450,8 @@ export function toMarkdown(r: EvalResult): string {
     '## Per level',
     '',
     ...table(
-      ['genre', 'level', 'precision', 'recall', 'false-positive rate'],
-      r.levels.map((l) => [l.genre, String(l.level), formatRatio(l.precision), formatRatio(l.recall), formatRatio(l.fpRate)]),
+      ['genre', 'level', 'precision', 'recall', 'false-positive rate', 'false-positive rate by text'],
+      r.levels.map((l) => [l.genre, String(l.level), formatRatio(l.precision), formatRatio(l.recall), formatRatio(l.fpRate), formatRatio(l.textFpRate)]),
     ),
     '',
     '## Per rule',
