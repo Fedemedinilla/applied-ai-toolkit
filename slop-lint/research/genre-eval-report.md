@@ -63,7 +63,6 @@ Only the rules that fired or that a label names, per genre.
 | email | EST-04 | 1 | sentence | 1 | 0 | 0 | 1.00 (1/1) | 1.00 (1/1) | 0.00 (0/183) |
 | email | EST-05 | 1 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/182) |
 | email | EST-09 | 2 | sentence | 2 | 0 | 0 | 1.00 (2/2) | 1.00 (2/2) | 0.00 (0/182) |
-| email | EST-11 | 2 | text | 0 | 2 | 0 | 0.00 (0/2) | n/a | 0.08 (2/24) |
 | email | FMT-01-LIST | 2 | sentence | 0 | 2 | 0 | 0.00 (0/2) | n/a | 0.01 (2/184) |
 | email | FMT-04 | 1 | sentence | 4 | 0 | 0 | 1.00 (4/4) | 1.00 (4/4) | 0.00 (0/180) |
 | email | LEX-01 | 1 | sentence | 7 | 0 | 0 | 1.00 (7/7) | 1.00 (7/7) | 0.00 (0/177) |
@@ -109,8 +108,6 @@ Sentence 0 is the whole text. "on slop" says the sentence is labelled slop for a
 
 | genre | text | sentence | rule | level | on slop |
 |---|---|---|---|---|---|
-| email | email-es-04 | 0 | EST-11 | 2 | no |
-| email | email-en-04 | 0 | EST-11 | 2 | no |
 | email | email-es-06 | 3 | FMT-01-LIST | 2 | no |
 | email | email-en-06 | 3 | FMT-01-LIST | 2 | no |
 | email | email-es-07 | 5 | LEX-07 | 3 | yes |

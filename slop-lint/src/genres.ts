@@ -112,7 +112,9 @@ const FMT_01_IN_A_MAIL: readonly Rule[] =
 export const GENRE_PROFILES: Readonly<Record<Genre, GenreProfile>> = {
   'cover-letter': COVER_LETTER,
   email: {
-    rules: { ...NOT_A_LETTER, 'EST-09': { severity: 'low' } },
+    // A mail is short and each sentence is as long as what it says, so a flat rhythm says little. EST-11
+    // was right on no mail of the labelled set and wrong on 2 of the 14 human ones (D3 audit, 4 December 2026).
+    rules: { ...NOT_A_LETTER, 'EST-09': { severity: 'low' }, 'EST-11': 'off' },
     splits: { 'FMT-01': FMT_01_IN_A_MAIL },
     adds: MAIL_RULES,
     tier2Budget: COVER_LETTER.tier2Budget,
