@@ -220,6 +220,8 @@ const LOWERCASE_TOOLS = ['pandas', 'numpy', 'dbt', 'npm', 'git', 'scikit-learn',
 const DATE_WORDS_ES: ReadonlySet<string> = new Set([
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'setiembre', 'octubre', 'noviembre', 'diciembre',
   'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo',
+  // As a chat often types them, and as the rewriter's fact pass reads them.
+  'miercoles', 'sabado',
 ]);
 
 const FIRST_PERSON_EN = new Set(['I', "I'm", "I've", "I'd", "I'll", 'I’m', 'I’ve', 'I’d', 'I’ll']);
