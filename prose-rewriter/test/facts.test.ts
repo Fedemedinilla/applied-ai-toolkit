@@ -121,6 +121,14 @@ describe('magnitudes, hours and days', () => {
     expect(change('Arranco en marzo.', 'marzo', 'abril')).toMatchObject({ status: 'reverted', reason: 'changed-number' });
     expect(factInvariant('Nos vemos el lunes.', 'Nos vemos el viernes.', { cv: '' }, [], ES).holds).toBe(false);
   });
+
+  it('reads a Spanish date once, though slop-lint also counts it as an anchor', () => {
+    // extractAnchors() returns lowercase Spanish months and weekdays since #73. The date pass claims
+    // them first, so the anchor pass must not add them again as a tool or an anchor.
+    const kinds = (text: string) => extract(text, ES).map((f) => [f.kind, f.key]);
+    expect(kinds('Te mando el detalle el viernes y arranco en diciembre.')).toEqual([['date', 'weekday:5'], ['date', '--12']]);
+    expect(kinds('Nos vemos el miercoles o el sabado.')).toEqual([['date', 'weekday:3'], ['date', 'weekday:6']]);
+  });
 });
 
 describe('phones, lists and fractions', () => {

@@ -194,7 +194,7 @@ The rules then run on that copy, with three differences from text mode:
 - Sentences are split block by block. In plain text, a line that starts in lowercase continues the sentence above it. Once the markers are gone, the lowercase list in The section 15 letters below would read as one sentence of 51 words. A sentence that starts with inline code is also split from the one before it.
 - EST-10, the long-sentence check, reads paragraphs, plus list items that hold two or more prose sentences. A list item with one sentence is usually a label and an inventory, like the test files listed under What the tests cover, and its length is the length of what it lists. Headings and quotes are left out.
 
-Inline code counts as an anchor. It names a file, a command or a field, which is something a reader can check, and masking it would otherwise drop it from the anchor density (ESP-02).
+Inline code counts as an anchor. It names a file, a command or a field, which is something a reader can check, and masking it would otherwise drop it from the anchor density (ESP-02). A Spanish month or weekday counts too, in lowercase as Spanish writes it, since English already counts "November" or "Friday" by its capital.
 
 A quoted example of a banned phrase is still a match. To lint a document that lists banned phrases on purpose, as this one does, wrap the examples in directives:
 
@@ -469,6 +469,7 @@ On 2026-11-18, `npx vitest run slop-lint` ran 618 tests in 19 files, all offline
 
 - `rules.test.ts`: catalog integrity (unique ids, every regex compiles with `giu` and with its flags, no `i` on FMT-03 and FMT-04, a pattern per declared language, level 1 only for high or disqualifying rules, a source and section on every rule, its own source and a lower severity for a rule's weaker alternatives, one structural check per structural rule, every id listed in this README), and the positive and near-miss example of every rule.
 - `lint.test.ts`: the shared Tier 2 budget and the no-repeat rule, Tier 3 words with and without anchors, caller anchors, overlap resolution, quote exemption and stray quote marks, closers by position, language filtering, the Unicode boundary, offsets, line and column, score weights, disqualification, purity, empty input, and the structural checks (register mixing, em dash and raya budgets, opening signs per sentence, openers at every sentence start).
+- `esp-02-dates.test.ts`: a lowercase Spanish month or weekday counted as an anchor, a word that only holds one left alone, and the human follow-up ESP-02 used to report for its dates.
 - `text.test.ts`: sentence splitting with abbreviations, initials, dotted abbreviations, decimals, line breaks and closing quotes; prose detection; anchor counting; offsets to line and column.
 - `cover-letters.test.ts`: the six letters of section 15 (below).
 - `widenings.test.ts`: the REG-02 and LEX-04 phrases added in 0.2.0, in every genre, with the Tier 2 budget they spend and the severity they are reported at, the hits inside X they never swallow, the noun "matters" they leave alone, line breaks between their words and "encantaría" without its accent or in NFD.
