@@ -1239,7 +1239,8 @@ const structural: StructuralRule[] = [
     source: { evidence: ['SÍNTESIS'], ref: 'Section 5, OFI-01 (actions as verbs); section 8.2, suffix approximation', section: '5, 8.2' },
     deviation:
       'The report\'s OFI-01 asks for actions as verbs and names nominalization regexes plus the judge as its check. ' +
-      'This is the regex half, with the section 8.2 threshold (more than 1 per 12 words). Applied from 24 words up.',
+      'This is the regex half, with the section 8.2 threshold (more than 1 per 12 words). It counts the words of prose, as ESP-02 ' +
+      'does, so a subject line, a greeting or a signature does not count, and applies from 24 of them up.',
     examples: [
       {
         lang: 'es',
