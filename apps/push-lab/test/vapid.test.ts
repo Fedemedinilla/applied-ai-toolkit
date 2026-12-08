@@ -32,10 +32,19 @@ describe('checkVapid: the ECDH pair check', () => {
     expect(derivePublicKey(ecdh.getPrivateKey().toString('base64url'))?.equals(ecdh.getPublicKey())).toBe(true);
   });
 
+  it('pads a 31-byte key to 32: node:crypto drops a leading zero byte about once in 256 keys', () => {
+    const short = Buffer.alloc(31, 1);
+    const padded = Buffer.concat([Buffer.alloc(1), short]);
+    const ecdh = createECDH('prime256v1');
+    ecdh.setPrivateKey(padded);
+    expect(derivePublicKey(short.toString('base64url'))?.equals(ecdh.getPublicKey())).toBe(true);
+    expect(derivePublicKey(short.toString('base64url'))?.equals(derivePublicKey(padded.toString('base64url'))!)).toBe(true);
+  });
+
   it('refuses private keys that are not a P-256 scalar', () => {
     expect(derivePublicKey(Buffer.alloc(32).toString('base64url'))).toBeNull(); // zero
     expect(derivePublicKey(Buffer.alloc(32, 0xff).toString('base64url'))).toBeNull(); // above the order
-    expect(derivePublicKey(Buffer.alloc(31, 1).toString('base64url'))).toBeNull();
+    expect(derivePublicKey(Buffer.alloc(33, 1).toString('base64url'))).toBeNull(); // too long
     expect(derivePublicKey('not base64url!')).toBeNull();
   });
 

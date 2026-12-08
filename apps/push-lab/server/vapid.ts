@@ -55,10 +55,15 @@ function decode(text: string): Buffer | null {
   return BASE64URL.test(text) ? Buffer.from(text, 'base64url') : null;
 }
 
-/** The public key that belongs to `privateKey`, or null when it is not a valid P-256 scalar. */
+/**
+ * The public key that belongs to `privateKey`, or null when it is not a valid P-256 scalar.
+ * A key shorter than 32 bytes is padded with leading zeros: `ECDH.getPrivateKey()` drops them,
+ * so about one key in 256 comes out at 31 bytes. web-push pads the same way when it generates.
+ */
 export function derivePublicKey(privateKey: string): Buffer | null {
-  const bytes = decode(privateKey);
-  if (!bytes || bytes.length !== 32) return null;
+  const decoded = decode(privateKey);
+  if (!decoded || decoded.length > 32) return null;
+  const bytes = Buffer.concat([Buffer.alloc(32 - decoded.length), decoded]);
   try {
     const ecdh = createECDH('prime256v1');
     ecdh.setPrivateKey(bytes);
