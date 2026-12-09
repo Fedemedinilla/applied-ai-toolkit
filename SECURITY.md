@@ -85,7 +85,7 @@ Input from these sources is untrusted, and each is checked at one place before t
 - **Model output.** The gateway validates structured output with zod before returning it ([gateway/src/gateway.ts:591](gateway/src/gateway.ts#L591)). A proposed booking goes through `decide()` and the money guard (above). Text for a page goes through `renderMarkdown()`.
 - **The chat history a browser sends back.** Its signatures are verified before the model sees it ([grounded-assistant/src/history.ts:52](grounded-assistant/src/history.ts#L52)).
 - **Visitor input to a server.** The handlers check method, content type and declared size before reading the body, and refuse a body over the limit ([grounded-assistant/src/handler.ts:163](grounded-assistant/src/handler.ts#L163), [safe-contact-form/src/handler.ts:158](safe-contact-form/src/handler.ts#L158)).
-- **Text a user types as an amount.** `parseAmount()` returns `ambiguous: true` instead of guessing ([amount-parser/src/money.ts:777](amount-parser/src/money.ts#L777)).
+- **Text a user types as an amount.** `parseAmount()` returns `ambiguous: true` instead of guessing ([amount-parser/src/money.ts:790](amount-parser/src/money.ts#L790)).
 - **Imported files.** Replay Lab caps a run file's size, replays it and compares the hashes it states ([apps/replay-lab/src/run-file.ts:39](apps/replay-lab/src/run-file.ts#L39), [deterministic-sim/src/tournament/replay.ts:118](deterministic-sim/src/tournament/replay.ts#L118)), and the site checklist validates an imported site-check run ([apps/checklist/src/sitecheck-import.ts:144](apps/checklist/src/sitecheck-import.ts#L144)).
 
 ## Known gaps
