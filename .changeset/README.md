@@ -30,7 +30,7 @@ Each job holds only the permissions its step needs. Select mode and pack can onl
 
 The workflow does nothing until the repository variable `NPM_RELEASE` is set to `enabled`, so merging it publishes nothing by accident. Before setting it:
 
-1. **On npmjs.com,** sign in to the account that owns the `@fedemedinilla` scope. A user named `fedemedinilla` owns it already; any other account first creates a free organization of that name, which creates the scope.
+1. **On npmjs.com,** sign in to an account that belongs to the `fedemedinilla` organization. The `@fedemedinilla` scope belongs to that organization, not to a user. The first version of each package was published by hand under it on 2026-12-09.
 2. **For each package,** open its Settings page, find "Trusted Publisher", choose GitHub Actions and fill in owner `Fedemedinilla`, repository `applied-ai-toolkit`, workflow filename `release.yml` and no environment. Allow `npm publish`. npm does not check these fields when they are saved; a mismatch shows up as a failed publish. The configuration has to see its first publish within two days or it expires.
 3. **In the repository,** under Settings > Actions > General, enable "Allow GitHub Actions to create and approve pull requests", which the version step needs. Then add the variable under Settings > Secrets and variables > Actions > Variables: `NPM_RELEASE` with the value `enabled`.
 
