@@ -361,9 +361,19 @@ interface Reading {
 }
 
 /** "cada una", "c/u", "por unidad", "la docena", "el kilo": the price is for ONE of something. */
+/**
+ * Where the marker after the price at `i` is read from: past one currency word, so that "a 50 pesos
+ * cada una" reads like "a 50 cada una". Without the skip the marker was looked for on "pesos" and the
+ * sentence asked unit_or_total.
+ */
+function afterPrice(tokens: readonly Token[], i: number): number {
+  return NEUTRAL_UNITS.has(tokens[i + 1]?.text ?? '') ? i + 1 : i;
+}
+
 function perUnitAt(tokens: readonly Token[], i: number): { yes: boolean; noun: string } {
-  const a = tokens[i + 1]?.text ?? '';
-  const b = tokens[i + 2]?.text ?? '';
+  const j = afterPrice(tokens, i);
+  const a = tokens[j + 1]?.text ?? '';
+  const b = tokens[j + 2]?.text ?? '';
 
   // "cada una" refers to the thing being counted: three dozen at 8500 "cada una" is 8500 per
   // DOZEN. Only an explicit "la unidad" / "por unidad" means the price of one single item.
@@ -376,8 +386,9 @@ function perUnitAt(tokens: readonly Token[], i: number): { yes: boolean; noun: s
 }
 
 function totalMarkedAt(tokens: readonly Token[], i: number): boolean {
-  const a = tokens[i + 1]?.text ?? '';
-  const b = tokens[i + 2]?.text ?? '';
+  const j = afterPrice(tokens, i);
+  const a = tokens[j + 1]?.text ?? '';
+  const b = tokens[j + 2]?.text ?? '';
   return (a === 'en' && b === 'total') || (a === 'por' && (b === 'todo' || b === 'el'));
 }
 
