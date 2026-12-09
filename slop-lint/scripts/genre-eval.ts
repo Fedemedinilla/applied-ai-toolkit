@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GENRE_PROFILES, GENRES, GUESS_CUTS, guessGenreWith, resolveRules, SPLIT_PART_IDS, type GuessCuts } from '../src/genres.ts';
+import { autoGenre, GENRE_PROFILES, GENRES, GUESS_CUTS, guessGenreWith, resolveRules, SPLIT_PART_IDS, type GuessCuts } from '../src/genres.ts';
 import { lint } from '../src/lint.ts';
 import { GENRE_RULES, RULES } from '../src/rules.ts';
 import { DOCUMENT_SCOPE_IDS } from '../src/structural.ts';
@@ -249,8 +249,10 @@ export interface GuessRow {
   current: boolean;
   /** Right genre, any confidence. */
   accuracy: Ratio;
-  /** Right genre with high confidence: what `--genre auto` keeps, since a low guess falls back to cover-letter. */
+  /** Right genre with high confidence. */
   sure: Ratio;
+  /** Right genre as `--genre auto` lints it (autoGenre): a sure guess, or a low whatsapp one. */
+  auto: Ratio;
   /** Per true genre, right with high confidence. */
   surePerGenre: Record<Genre, Ratio>;
 }
@@ -352,6 +354,7 @@ export function guessGrid(cases: readonly GuessCase[], shorts: readonly number[]
         current: shortWords === GUESS_CUTS.shortWords && mailWords === GUESS_CUTS.mailWords,
         accuracy: ratio(guesses.filter((x) => x.g.genre === x.c.genre).length, cases.length),
         sure: ratio(guesses.filter((x) => x.g.genre === x.c.genre && x.g.confidence === 'high').length, cases.length),
+        auto: ratio(guesses.filter((x) => autoGenre(x.g) === x.c.genre).length, cases.length),
         surePerGenre,
       };
     }),
@@ -483,15 +486,16 @@ export function toMarkdown(r: EvalResult): string {
       GENRES.map((t) => [t, ...GENRES.map((g) => `${r.confusion[t][g].all} (${r.confusion[t][g].high})`)]),
     ),
     '',
-    '"sure" counts a right guess with high confidence. With `--genre auto` a low guess falls back to cover-letter, so a right but low guess is lost. The short cut decides when a text can be a chat. The mail cut decides when a greeting and a sign-off make a mail, and when a follow-up without a subject line is still a sure guess.',
+    '"sure" counts a right guess with high confidence. "auto" counts a text that `--genre auto` lints as its true genre: it keeps a sure guess and a low whatsapp guess, and lints any other low guess as a cover letter (`autoGenre()`), so a right but low email or follow-up guess is lost. The short cut decides when a text can be a chat. The mail cut decides when a greeting and a sign-off make a mail, and when a follow-up without a subject line is still a sure guess.',
     '',
     ...table(
-      ['short cut', 'mail cut', 'accuracy', 'sure', ...GENRES.map((g) => `sure ${g}`)],
+      ['short cut', 'mail cut', 'accuracy', 'sure', 'auto', ...GENRES.map((g) => `sure ${g}`)],
       r.grid.map((g) => [
         g.current ? `**${g.cuts.shortWords}**` : g.cuts.shortWords,
         g.current ? `**${g.cuts.mailWords}**` : g.cuts.mailWords,
         formatRatio(g.accuracy),
         formatRatio(g.sure),
+        formatRatio(g.auto),
         ...GENRES.map((genre) => formatRatio(g.surePerGenre[genre])),
       ]),
     ),
