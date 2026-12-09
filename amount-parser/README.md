@@ -107,7 +107,7 @@ The two source versions of the corpus did not disagree. The earlier 126 phrases 
 | `test/limits.test.ts` | The known limits below, pinned as they behave today |
 | `test/package.test.ts` | The CLI on stdin and arguments, with one set of keys for every answer; `src/` imports only its own files (static, side-effect and dynamic imports), uses no Node API and no regex lookbehind, for Safari before 16.4 |
 
-533 tests, all offline.
+536 tests, all offline.
 
 ## Mutation testing
 

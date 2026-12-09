@@ -128,6 +128,8 @@ const CURRENCY_BEFORE_MARKER: Array<[string, Expected]> = [
   ['compré 4 kilos de queso a 9000 pesos el kilo', 36_000],
   ['vendí 6 alfajores a 500 mangos cada uno', 3_000],
   ['vendí 5 tortas a 8000 pesos en total', 8_000],
+  ['compré 3 docenas de empanadas a 1500 pesos la unidad', 54_000], // the dozens open into units
+  ['compré 2 docenas de facturas a 3000 pesos la docena', 6_000],
   // Controls: with no marker after the currency word, the count and the price still ask.
   ['vendí 5 tortas a 8000 pesos', 'ask'],
   // The marker's own noun is not the count: "el kilo" names what the price is for, not how much was
@@ -162,6 +164,18 @@ describe('a currency word before the marker', () => {
       expect(r?.ambiguous).toBe(false);
       expect(r?.value).toBe(expected);
     }
+  });
+});
+
+describe('a currency word before the marker, field by field', () => {
+  it('keeps the count and the unit price, and the price span covers the figure only', () => {
+    const phrase = '7 cajas de leche a 50 pesos cada una';
+    const r = parseAmount(phrase)!;
+    expect(r).toMatchObject({ value: 350, quantity: 7, unitPrice: 50, ambiguous: false });
+    expect(r.spans.map((x) => [x.text, x.role])).toEqual([
+      ['7', 'quantity'],
+      ['50', 'unit_price'],
+    ]);
   });
 });
 
