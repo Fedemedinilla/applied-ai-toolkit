@@ -81,14 +81,24 @@ const FMT_01 = ruleById('FMT-01');
 const MAIL_RULES: readonly Rule[] = ['MAIL-01', 'MAIL-02', 'MAIL-03', 'MAIL-04', 'MAIL-05'].map(ruleById);
 const MARKUP = String.raw`\*\*[^*\n]+\*\*|__[^_\n]+__|^#{1,6}[ \t]`;
 const LIST_ITEM = String.raw`^[ \t]*(?:[-*•]|\d+[.)])[ \t]+`;
-/** The first item of a list: a list item whose line does not follow another, blank lines aside. */
-export const FIRST_LIST_ITEM = String.raw`(?<!${LIST_ITEM}[^\n]*\n(?:[ \t]*\n)*)${LIST_ITEM}`;
+/** From the end of an item's marker on: the rest of its line, blank lines, and the next item's marker. */
+const NEXT_ITEM = String.raw`[^\n]*\n(?:[ \t]*\n)*${LIST_ITEM}`;
+/**
+ * The first item of a list (a list item whose line does not follow another, blank lines aside)
+ * that the short-list cut reports: a list of one item, or of four or
+ * more. A list of two or three passes (T-11, decided by the maintainer on 9 December 2026). The
+ * Australian Government Style Manual, "Lists" (https://www.stylemanual.gov.au/structuring-content/lists,
+ * copied by hand on 9 December 2026) says "Don't use a list if you have only one item" (NORMA) and
+ * "If you list more than 3 items in a sentence, consider breaking the sentence into a fragment list":
+ * up to three items read as well in a sentence. Reporting from four on is our reading (SÍNTESIS).
+ */
+export const LIST_OUTSIDE_THE_CUT = String.raw`(?<!${LIST_ITEM}[^\n]*\n(?:[ \t]*\n)*)(?=${LIST_ITEM}(?!${NEXT_ITEM})|${LIST_ITEM}(?:${NEXT_ITEM}){3})${LIST_ITEM}`;
 
 /**
  * A mail can hold a short list, so in email and follow-up FMT-01 keeps bold and headings at
  * level 1 and its lists become FMT-01-LIST at level 2, reported once, at the first item: a list
  * is one choice, and counting each line made one human list three false positives (D3 review,
- * 4 December 2026). The markup part and the catalog's list alternative joined are the catalog
+ * 4 December 2026). A list of two or three items is not reported (LIST_OUTSIDE_THE_CUT). The markup part and the catalog's list alternative joined are the catalog
  * pattern, which test/genres.test.ts checks.
  */
 const FMT_01_IN_A_MAIL: readonly Rule[] =
@@ -101,10 +111,10 @@ const FMT_01_IN_A_MAIL: readonly Rule[] =
           name: 'List in a plain-text mail',
           level: 2,
           severity: 'medium',
-          patterns: { en: FIRST_LIST_ITEM, es: FIRST_LIST_ITEM },
-          message: 'List in a plain-text mail, reported once at its first item. A short one reads fine; a long one reads as a report.',
-          suggestion: 'Keep it to a few items, or write them as a sentence.',
-          examples: [{ lang: 'es', fire: '- Power BI\n- SQL', pass: 'Power BI y SQL.' }],
+          patterns: { en: LIST_OUTSIDE_THE_CUT, es: LIST_OUTSIDE_THE_CUT },
+          message: 'List of one item, or of four or more, in a plain-text mail, reported once at its first item. One item is not a list, and a long one reads as a report.',
+          suggestion: 'Write one item as a sentence; keep a list to two or three items.',
+          examples: [{ lang: 'es', fire: '- Power BI\n- SQL\n- Python\n- dbt', pass: '- Power BI\n- SQL' }],
         },
       ]
     : [FMT_01];
