@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { LabeledSet } from '../scripts/genre-eval.ts';
+import { settingsFor } from '../src/config.ts';
 import { EVIDENCE_TAGS } from '../src/genres.ts';
 import { lint } from '../src/lint.ts';
 import type { Genre, Lang, LintResult } from '../src/types.ts';
@@ -60,10 +61,32 @@ describe('"clave" in a doc (LEX-02)', () => {
     }
   });
 
+  it('leaves the noun alone at the start of a sentence and across a line break', () => {
+    for (const sentence of ['La clave del proveedor falta.', 'Falta la\nclave del proveedor.', 'Falta la  clave del proveedor.']) {
+      expect(matches(`${SPENT} ${sentence}`, 'es', 'doc', 'LEX-02'), sentence).toEqual([]);
+    }
+  });
+
+  it('reports the adjective after a noun that only ends like a determiner', () => {
+    for (const sentence of ['Es una regla clave del plan.', 'Es una tabla clave del modelo.', 'Es un paso clave.']) {
+      expect(matches(`${SPENT} ${sentence}`, 'es', 'doc', 'LEX-02'), sentence).toEqual(['clave']);
+    }
+  });
+
   it('still reports the adjective, and the rest of the Tier 2 list', () => {
     expect(matches(`${SPENT} Es un punto clave del plan.`, 'es', 'doc', 'LEX-02')).toEqual(['clave']);
     expect(matches(`${SPENT} Este paso es clave.`, 'es', 'doc', 'LEX-02')).toEqual(['clave']);
     expect(matches(`${SPENT} Hay que potenciar la venta.`, 'es', 'doc', 'LEX-02')).toEqual(['potenciar']);
+  });
+});
+
+describe('a config over the doc profile', () => {
+  it('applies a setting for FMT-04 or LEX-02 to the narrowed rule', () => {
+    const rules = settingsFor({ genre: 'doc', ruleSettings: { 'FMT-04': 'off', 'LEX-02': { severity: 'low' } } }, 'notes.md').rules;
+    const text = 'Falta [COMPLETAR]. Es crucial y fundamental. Es un punto clave.';
+    const findings = lint(text, { lang: 'es', genre: 'doc', rules }).findings;
+    expect(findings.filter((f) => f.ruleId === 'FMT-04')).toEqual([]);
+    expect(findings.filter((f) => f.ruleId === 'LEX-02').map((f) => [f.match, f.severity])).toEqual([['clave', 'low']]);
   });
 });
 

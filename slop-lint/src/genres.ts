@@ -127,9 +127,10 @@ const FMT_04_IN_A_DOC = narrowed(ruleById('FMT-04'), (pattern) => `(?!\\[(?:${EV
 
 /**
  * The noun "clave" (a password, an API key, a key in a JSON file) after an article or another
- * determiner. LEX-02 is after the adjective ("un punto clave", "es clave"); a document names keys.
+ * determiner, a whole word, across any whitespace. LEX-02 is after the adjective ("un punto clave",
+ * "una regla clave"); a document names keys.
  */
-const KEY_NOUN = String.raw`(?<!(?:la|las|una|unas|esa|esas|esta|estas|cada|otra|otras|su|sus|nueva|sin) )claves?`;
+const KEY_NOUN = String.raw`(?<!(?<![\p{L}])(?:la|las|una|unas|esa|esas|esta|estas|cada|otra|otras|su|sus|nueva|sin)\s+)claves?`;
 const LEX_02_IN_A_DOC = narrowed(ruleById('LEX-02'), (pattern) => {
   const word = String.raw`(?<!palabras? )claves?`;
   if (!pattern.includes(word)) throw new Error('LEX-02: the pattern no longer holds the word "clave" as genres.ts expects');
