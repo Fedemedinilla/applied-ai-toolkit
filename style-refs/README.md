@@ -94,4 +94,4 @@ Four new sources back them, each recorded with its licence. The National Careers
 - **The prompt sentence and its check live in one object**, as in `content-forge/src/rules.ts`, so the prompt and the control cannot drift apart.
 - **Only sources that are free where the repository is served.** GitHub serves from the United States, so a work still protected there stays out even when it is free in Argentina. `unverified` counts as not free.
 - **No I/O in the module.** The validator takes the parsed JSON, so a test, a CLI or a browser can use it the same way.
-- **The genre list is local.** `GENRES` (`src/index.ts:18`) holds the same four genres as slop-lint's list (`slop-lint/src/genres.ts:33`), and `test/data.test.ts:147` pins them. This folder imports no other library.
+- **The genre list is local.** `GENRES` (`src/index.ts:18`) holds the four genres the rewriter takes, and `test/data.test.ts:147` pins them. slop-lint's list (`slop-lint/src/genres.ts:49`) holds the same four and `doc`, which the rewriter does not take. This folder imports no other library.

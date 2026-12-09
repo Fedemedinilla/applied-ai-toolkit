@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Usage: node slop-lint/cli.ts <file|-> [file...] --lang en|es [--format text|markdown] [--genre g|auto] [--variety rioplatense|neutral] [--previous file] [--json | --sarif [--sarif-uri uri]] [--anchors "dbt,pandas,Contoso Agro"] [--config file | --no-config]
 //        node slop-lint/cli.ts --list-rules [--json] [--genre g] [file] [--config file | --no-config]
-// --genre is cover-letter (the default), email, follow-up or whatsapp; whatsapp is experimental and the CLI
-// says so on stderr. auto guesses each file's genre and falls back to cover-letter, with a note on stderr, when unsure.
+// --genre is cover-letter (the default), email, follow-up, whatsapp or doc; whatsapp and doc are experimental and
+// the CLI says so on stderr. auto guesses each file's genre and falls back to cover-letter, with a note on stderr, when unsure.
 // --previous names the earlier message of a follow-up; SEG-03 compares the text with it.
 // A file ending in .md is read as Markdown unless --format says otherwise; anything else, stdin included, as text.
 // With several files, each one's findings are followed by its own summary line, prefixed with its name.
@@ -102,7 +102,7 @@ function parseArgs(argv: readonly string[]): Args | string {
   // A missing --lang is judged later, file by file: the config file may supply it.
   if (lang !== undefined && lang !== 'en' && lang !== 'es') return '--lang must be en or es';
   if (format !== undefined && format !== 'text' && format !== 'markdown') return '--format must be text or markdown';
-  if (genre !== undefined && genre !== 'auto' && !isGenre(genre)) return '--genre must be cover-letter, email, follow-up, whatsapp or auto';
+  if (genre !== undefined && genre !== 'auto' && !isGenre(genre)) return '--genre must be cover-letter, email, follow-up, whatsapp, doc or auto';
   if (genre === 'auto' && listRules) return '--list-rules needs a genre, not auto';
   if (variety !== undefined && variety !== 'rioplatense' && variety !== 'neutral') return '--variety must be rioplatense or neutral';
   if (previous !== undefined && listRules) return '--previous is read when linting, not by --list-rules';

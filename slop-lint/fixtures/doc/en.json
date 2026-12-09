@@ -1,0 +1,436 @@
+{
+  "fictional": "Fictional texts written for this labelled set: every person, company, place, date and figure is invented. Each sentence is labelled by hand; see slop-lint/scripts/genre-eval.ts for the schema.",
+  "genre": "doc",
+  "lang": "en",
+  "items": [
+    {
+      "id": "doc-en-01",
+      "kind": "human",
+      "text": "Handoff, 3 March: retry queue\n\nThe retry queue has run in staging since Monday. In 48 hours it handled 1,240 messages and retried 37, all of them after an SMS provider timeout [MEDIDO].\n\nThe provider key for production is still missing. Irene is asking Support for it, since only they can create one.\n\nThe limit of 5 retries comes from the provider's documentation [NORMA]. Whether 5 is enough when the provider is down for over an hour is [SIN VERIFICAR].\n\nNext step: load the key, run the queue in production for a week and compare it with staging.",
+      "sentences": [
+        {
+          "text": "Handoff, 3 March: retry queue",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "The retry queue has run in staging since Monday.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "In 48 hours it handled 1,240 messages and retried 37, all of them after an SMS provider timeout [MEDIDO].",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "The provider key for production is still missing.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Irene is asking Support for it, since only they can create one.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "The limit of 5 retries comes from the provider's documentation [NORMA].",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Whether 5 is enough when the provider is down for over an hour is [SIN VERIFICAR].",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Next step: load the key, run the queue in production for a week and compare it with staging.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "doc-en-02",
+      "kind": "human",
+      "text": "Design: export the sales report as CSV\n\nToday the report only shows on screen, and three branches copy it by hand into a spreadsheet every Friday. I propose an \"Export CSV\" button on the same view that downloads the columns as they are shown.\n\nDates go out as YYYY-MM-DD so the spreadsheet does not swap day and month. I ruled out XLSX: it adds a 2 MB dependency and nobody asked for that format.\n\nTom reviews it before Thursday.",
+      "sentences": [
+        {
+          "text": "Design: export the sales report as CSV",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Today the report only shows on screen, and three branches copy it by hand into a spreadsheet every Friday.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "I propose an \"Export CSV\" button on the same view that downloads the columns as they are shown.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Dates go out as YYYY-MM-DD so the spreadsheet does not swap day and month.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "I ruled out XLSX: it adds a 2 MB dependency and nobody asked for that format.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Tom reviews it before Thursday.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "doc-en-03",
+      "kind": "human",
+      "text": "Incident report, 7 June\n\nBetween 14:05 and 14:52 the shop took no card payments. We lost 41 orders, according to the payment processor's log [MEDIDO].\n\nAfter reviewing the logs, we found an expired certificate on the server that signs calls to the processor. The expiry notice went to an inbox nobody has read since March.\n\nThe notice now goes to the team channel, and a check fails 15 days before a certificate expires. The provider says new certificates last a year [REPORTADO].",
+      "sentences": [
+        {
+          "text": "Incident report, 7 June",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Between 14:05 and 14:52 the shop took no card payments.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "We lost 41 orders, according to the payment processor's log [MEDIDO].",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "After reviewing the logs, we found an expired certificate on the server that signs calls to the processor.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "The expiry notice went to an inbox nobody has read since March.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "The notice now goes to the team channel, and a check fails 15 days before a certificate expires.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "The provider says new certificates last a year [REPORTADO].",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "doc-en-04",
+      "kind": "human",
+      "text": "Notes from the 12 May meeting\n\nLaura, Pedro and Nadia attended. We moved the database migration to Saturday 18 May, from 10 pm to 2 am, when traffic drops below 30 orders an hour [MEDIDO].\n\nPedro rotates the database access key on Friday and stores it in the secrets manager. Nadia emails the two wholesale clients a week ahead.\n\nWho answers the phone that night is still open. Laura decides on Tuesday.",
+      "sentences": [
+        {
+          "text": "Notes from the 12 May meeting",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Laura, Pedro and Nadia attended.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "We moved the database migration to Saturday 18 May, from 10 pm to 2 am, when traffic drops below 30 orders an hour [MEDIDO].",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Pedro rotates the database access key on Friday and stores it in the secrets manager.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Nadia emails the two wholesale clients a week ahead.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Who answers the phone that night is still open.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Laura decides on Tuesday.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "doc-en-05",
+      "kind": "human",
+      "text": "How to restore a backup\n\nBackups are saved every night to the \"daily-backups\" bucket and deleted after 30 days. To restore one, download the file for the day, unzip it and load it with restore.sh.\n\nThe script asks for the database key and the file name. If a restore takes longer than 20 minutes, stop it and say so in the team channel, because something is wrong.\n\nThe last full test ran on 2 April and took 11 minutes [MEDIDO].",
+      "sentences": [
+        {
+          "text": "How to restore a backup",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Backups are saved every night to the \"daily-backups\" bucket and deleted after 30 days.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "To restore one, download the file for the day, unzip it and load it with restore.sh.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "The script asks for the database key and the file name.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "If a restore takes longer than 20 minutes, stop it and say so in the team channel, because something is wrong.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "The last full test ran on 2 April and took 11 minutes [MEDIDO].",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "doc-en-06",
+      "kind": "slop",
+      "text": "Comprehensive Migration Strategy\n\nIn today's fast-paced digital landscape, moving to the cloud has become a crucial pillar of success for any organization. It's not just about moving servers; it's about transforming the way we work.\n\nThis document aims to foster collaboration, efficiency and innovation. It is important to note that every phase will be carefully planned.\n\nIn conclusion, this migration represents a pivotal opportunity for the company to grow.",
+      "textRules": [
+        "ESP-02",
+        "OFI-01"
+      ],
+      "sentences": [
+        {
+          "text": "Comprehensive Migration Strategy",
+          "slop": true,
+          "rules": [
+            "LEX-04"
+          ]
+        },
+        {
+          "text": "In today's fast-paced digital landscape, moving to the cloud has become a crucial pillar of success for any organization.",
+          "slop": true,
+          "rules": [
+            "EST-04",
+            "EST-08",
+            "LEX-04"
+          ]
+        },
+        {
+          "text": "It's not just about moving servers; it's about transforming the way we work.",
+          "slop": true,
+          "rules": [
+            "EST-01"
+          ]
+        },
+        {
+          "text": "This document aims to foster collaboration, efficiency and innovation.",
+          "slop": true,
+          "rules": [
+            "LEX-04",
+            "LEX-08"
+          ]
+        },
+        {
+          "text": "It is important to note that every phase will be carefully planned.",
+          "slop": true,
+          "rules": [
+            "EST-04"
+          ]
+        },
+        {
+          "text": "In conclusion, this migration represents a pivotal opportunity for the company to grow.",
+          "slop": true,
+          "rules": [
+            "EST-05",
+            "LEX-04"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "doc-en-07",
+      "kind": "slop",
+      "text": "Quarterly Results Report\n\nThe data shows robust and sustained growth. Notably, the team demonstrated an unwavering commitment to excellence.\n\nThe metrics not only improved but also exceeded every expectation. This underscores the importance of continuing to invest in innovation.\n\n[Insert chart here]",
+      "textRules": [
+        "ESP-02"
+      ],
+      "sentences": [
+        {
+          "text": "Quarterly Results Report",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "The data shows robust and sustained growth.",
+          "slop": true,
+          "rules": [
+            "LEX-04"
+          ]
+        },
+        {
+          "text": "Notably, the team demonstrated an unwavering commitment to excellence.",
+          "slop": true,
+          "rules": []
+        },
+        {
+          "text": "The metrics not only improved but also exceeded every expectation.",
+          "slop": true,
+          "rules": [
+            "EST-02"
+          ]
+        },
+        {
+          "text": "This underscores the importance of continuing to invest in innovation.",
+          "slop": true,
+          "rules": [
+            "LEX-04"
+          ]
+        },
+        {
+          "text": "[Insert chart here]",
+          "slop": true,
+          "rules": [
+            "FMT-04"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "doc-en-08",
+      "kind": "slop",
+      "text": "Executive Summary\n\nThis document provides a comprehensive overview of the project. In the following sections, we will delve into the challenges, the solutions and the lessons learned.\n\nWithout a doubt, the team achieved significant results. Ultimately, the project laid the foundation for a promising future.",
+      "textRules": [
+        "ESP-02",
+        "OFI-01"
+      ],
+      "sentences": [
+        {
+          "text": "Executive Summary",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "This document provides a comprehensive overview of the project.",
+          "slop": true,
+          "rules": [
+            "LEX-04"
+          ]
+        },
+        {
+          "text": "In the following sections, we will delve into the challenges, the solutions and the lessons learned.",
+          "slop": true,
+          "rules": [
+            "LEX-03"
+          ]
+        },
+        {
+          "text": "Without a doubt, the team achieved significant results.",
+          "slop": true,
+          "rules": [
+            "LEX-08"
+          ]
+        },
+        {
+          "text": "Ultimately, the project laid the foundation for a promising future.",
+          "slop": true,
+          "rules": [
+            "EST-05"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "doc-en-09",
+      "kind": "human",
+      "text": "Customer signup requirements\n\nThe form asks for a name, a tax ID and a contact email. The tax ID is checked against its check digit before saving, and the field turns red if it fails.\n\nEach new customer gets a temporary key that expires after 24 hours. Sales asked to load 20 customers from a spreadsheet; that waits for the second version.",
+      "sentences": [
+        {
+          "text": "Customer signup requirements",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "The form asks for a name, a tax ID and a contact email.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "The tax ID is checked against its check digit before saving, and the field turns red if it fails.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Each new customer gets a temporary key that expires after 24 hours.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Sales asked to load 20 customers from a spreadsheet; that waits for the second version.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "doc-en-10",
+      "kind": "slop",
+      "text": "Introduction\n\nIn the digital age, documentation plays a crucial role in the success of any project. This guide aims to provide a comprehensive and accessible resource for every team member.\n\nThrough an innovative approach, we seek to foster best practices. Together, we will build a more efficient future.",
+      "textRules": [
+        "ESP-02",
+        "OFI-01"
+      ],
+      "sentences": [
+        {
+          "text": "Introduction",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "In the digital age, documentation plays a crucial role in the success of any project.",
+          "slop": true,
+          "rules": [
+            "LEX-04"
+          ]
+        },
+        {
+          "text": "This guide aims to provide a comprehensive and accessible resource for every team member.",
+          "slop": true,
+          "rules": [
+            "LEX-04",
+            "LEX-08"
+          ]
+        },
+        {
+          "text": "Through an innovative approach, we seek to foster best practices.",
+          "slop": true,
+          "rules": [
+            "LEX-04"
+          ]
+        },
+        {
+          "text": "Together, we will build a more efficient future.",
+          "slop": true,
+          "rules": []
+        }
+      ]
+    }
+  ]
+}

@@ -155,10 +155,11 @@ export type Format = 'text' | 'markdown';
 /**
  * The kind of text being linted. Each genre has a profile in genres.ts that turns rules off,
  * changes their level, severity or budget, and sets the structural thresholds. 'cover-letter'
- * is the default and its profile is the catalog as it is. The other three are experimental until
- * each meets the false-positive threshold of genres.ts (EXPERIMENTAL_EXIT); follow-up meets it.
+ * is the default and its profile is the catalog as it is. 'doc' is an internal document, such as a
+ * design or a report. A profile is experimental until it meets the false-positive threshold of
+ * genres.ts (EXPERIMENTAL_EXIT) and no decision holds it (HELD_EXPERIMENTAL).
  */
-export type Genre = 'cover-letter' | 'email' | 'follow-up' | 'whatsapp';
+export type Genre = 'cover-letter' | 'email' | 'follow-up' | 'whatsapp' | 'doc';
 
 /** The Spanish variety the text is written in. REG-01 reads it; English ignores it. */
 export type Variety = 'rioplatense' | 'neutral';
