@@ -1,6 +1,6 @@
 {
   "name": "@fedemedinilla/claude-gateway",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The only code in an application allowed to call the Claude API: spending caps that hold through failed ledger inserts, cut streams and concurrent calls, with structured output validated by zod.",
   "license": "MIT",
   "author": "Federico Medinilla",

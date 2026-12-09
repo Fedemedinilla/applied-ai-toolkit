@@ -1,5 +1,11 @@
 # @fedemedinilla/slop-lint
 
+## 0.2.1
+
+### Patch Changes
+
+- f547585: First release built and published from CI, with npm provenance. No code change.
+
 ## 0.2.0
 
 First published version. It holds everything the `slop-lint/` folder holds at this release: the rule catalog, the pure `lint()` function, the CLI, the config file and its schema, inline suppressions, SARIF output and the GitHub Action. Version 0.1.0 was never published; genres, described below, are part of this first release.

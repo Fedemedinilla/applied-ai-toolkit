@@ -1,6 +1,6 @@
 {
   "name": "@fedemedinilla/import-fences",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Architecture rules about imports as a failing check: forbidden imports followed across files, one importer per SDK, one reader per environment variable. A CLI with SARIF output, a GitHub Action and a library.",
   "license": "MIT",
   "author": "Federico Medinilla",
