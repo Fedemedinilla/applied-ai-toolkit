@@ -291,7 +291,8 @@ export function guessGenreWith(text: string, cuts: Readonly<GuessCuts>): GenreGu
   // A short text with no mark of a mail is a chat more often than a letter: in the labelled set, every
   // such text is a WhatsApp turn. One sentence is thin evidence, so the guess stays low (§5 point 2 of
   // the toolkit plan, option 2, 9 December 2026), and autoGenre() still uses it.
-  if (short && !greeting && !signOff) return { genre: 'whatsapp', confidence: 'low', signals };
+  // An empty text says nothing of its genre, so it stays a cover letter.
+  if (short && wordCount > 0 && !greeting && !signOff) return { genre: 'whatsapp', confidence: 'low', signals };
   // A cover letter has a greeting and a sign-off too; it is longer than most mails.
   if (greeting && signOff && wordCount < cuts.mailWords) return { genre: 'email', confidence: 'low', signals };
   return { genre: DEFAULT_GENRE, confidence: wordCount >= cuts.mailWords && !emoji ? 'high' : 'low', signals };

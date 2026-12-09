@@ -372,6 +372,15 @@ describe('guessGenre', () => {
     expect(guessGenre(text)).toMatchObject({ genre: 'whatsapp', confidence: 'low' });
   });
 
+  it('reads a text with no mark of a mail as whatsapp under 60 words and as a cover letter from 60', () => {
+    expect(guessGenre(`${'word '.repeat(58)}end.`)).toMatchObject({ genre: 'whatsapp', confidence: 'low' });
+    expect(guessGenre(`${'word '.repeat(59)}end.`)).toMatchObject({ genre: 'cover-letter', confidence: 'low' });
+  });
+
+  it('keeps an empty text, which says nothing, a low cover-letter guess', () => {
+    for (const text of ['', '   \n\n  ']) expect(guessGenre(text)).toMatchObject({ genre: 'cover-letter', confidence: 'low' });
+  });
+
   it('keeps a short text with a greeting or a sign-off out of whatsapp', () => {
     expect(guessGenre('Hi Dana,\n\nThe file is in the shared folder.').genre).not.toBe('whatsapp');
     expect(guessGenre('The file is in the shared folder.\n\nBest regards,\nSam').genre).not.toBe('whatsapp');

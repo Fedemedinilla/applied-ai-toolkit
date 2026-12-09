@@ -244,6 +244,20 @@ describe('evaluate, by text', () => {
 });
 
 describe('guessGrid', () => {
+  it('counts as auto what --genre auto lints as the true genre: a sure guess or a low whatsapp one', () => {
+    const cases = [
+      { id: 'a', genre: 'whatsapp' as const, text: 'Te paso el tablero 📊\nLo vemos el jueves' },
+      { id: 'b', genre: 'email' as const, text: 'Hi Dana,\n\nThe file is in the shared folder.\n\nThanks,\nSam' },
+      { id: 'c', genre: 'whatsapp' as const, text: 'Thanks.' },
+    ];
+    const rows = guessGrid(cases, [5, 60], [150]);
+    // a is sure at 60; b is a low email guess, which auto lints as a cover letter; c is a low whatsapp guess, which auto keeps.
+    expect(rows.map((r) => [r.cuts.shortWords, formatRatio(r.sure), formatRatio(r.auto)])).toEqual([
+      [5, '0.00 (0/3)', '0.33 (1/3)'],
+      [60, '0.33 (1/3)', '0.67 (2/3)'],
+    ]);
+  });
+
   it('scores each pair of cuts and marks the current one', () => {
     const cases = [
       { id: 'a', genre: 'whatsapp' as const, text: 'Te paso el tablero 📊\nLo vemos el jueves' },
