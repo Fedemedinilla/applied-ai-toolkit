@@ -1,6 +1,6 @@
 # Research by genre
 
-slop-lint was built for cover letters. Its design for the next version adds three genres (`email`, `follow-up` and `whatsapp`), and a rule enters a genre only with a source. This note gathers the evidence for each genre as of 15 November 2026: what is already sourced, what was checked for this note, and what still has no source and waits.
+slop-lint was built for cover letters. Its design for the next version adds three genres (`email`, `follow-up` and `whatsapp`), and a rule enters a genre only with a source. A fourth, `doc`, came after D19. This note gathers the evidence for each genre as of 15 November 2026: what is already sourced, what was checked for this note, and what still has no source and waits.
 
 Each claim carries an evidence tag of the report, written as code so the linter does not read it as a placeholder. The tags are MEDIDO (measured, primary source), NORMA (normative reference or official documentation), REPORTADO (reported by a secondary source), CONSENSO (agreement across sources) and SÍNTESIS (our own synthesis). Where there is no source, the entry says so. The phrases quoted as examples are the patterns the rules look for, so they sit between `slop-lint-disable` and `slop-lint-enable` directives and the docs lint does not report them.
 
@@ -44,6 +44,19 @@ Each claim carries an evidence tag of the report, written as code so the linter 
 - **Forced informality.** The report says that "che", an emoji or a joke added to sound human do not make a text human (section 11, item 6) `[SÍNTESIS]`. It is not a rule: the rewriter compares the rewritten text with the user's original.
 - **Email formulas in a chat** (a formal salutation, a formal closing, a signature of several lines). The second pass found only indirect support (see WA-02 below). It waits.
 - **Written rioplatense register.** The report finds voseo the normal form of address in Argentina, recognized by the Academia Argentina de Letras `[NORMA/REPORTADO]`. Usted stays the formal form, and tuteo is out of place in a rioplatense text (section 7.3). That supports REG-01 with `variety`.
+
+### Internal documents
+
+Added on 9 December 2026, after design decision D19 (4 December 2026) let a fifth profile, `doc`, in. No outside source was opened for it. Its evidence is our own runs, so every entry is `SÍNTESIS` or `MEDIDO`.
+
+- **Evidence tags.** D19 ran slop-lint on a design document of the maintainer, in Spanish. FMT-04 read its evidence tags, such as `[SIN VERIFICAR]`, as unfilled placeholders, and so disqualified the whole document `MEDIDO`. The tags are the report's own convention for saying how a claim is known. `doc` leaves them alone and keeps every other placeholder.
+- **"Clave" as a noun.** The same run reported "clave" in its technical sense, a key in a file or an API key `MEDIDO`. LEX-02 lists the adjective. `doc` skips the noun after a determiner `SÍNTESIS`.
+- **Colons and straight quotes.** FMT-05 and ORT-02 fired on the same document, and they are typography rules of a letter `SÍNTESIS`. Over the 73 files of `npm run lint:docs` on 9 December 2026, FMT-05 made 69 of the 96 findings of the cover-letter profile `MEDIDO`.
+- **Process narration.** A report says how it reached a result, so EST-09, written for a letter, is off `SÍNTESIS`.
+- **What waits.** No source gives a Tier 2 budget or a length for a document, so `doc` keeps the cover-letter sizes.
+<!-- slop-lint-disable -->
+- **Generated openers.** A rule for openers such as "This document provides a comprehensive overview" has no source yet.
+<!-- slop-lint-enable -->
 
 ### Cover letter
 
