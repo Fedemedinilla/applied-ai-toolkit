@@ -130,6 +130,10 @@ const CURRENCY_BEFORE_MARKER: Array<[string, Expected]> = [
   ['vendí 5 tortas a 8000 pesos en total', 8_000],
   // Controls: with no marker after the currency word, the count and the price still ask.
   ['vendí 5 tortas a 8000 pesos', 'ask'],
+  // The marker's own noun is not the count: "el kilo" names what the price is for, not how much was
+  // bought. Without "pesos" these already asked; with it, the marker moved one word and was counted.
+  ['compré jamón a 18 mil pesos el kilo', 'ask'],
+  ['compré jamón a 18 mil pesos el kilo y medio', 'ask'],
 ];
 
 describe('hand cases', () => {
