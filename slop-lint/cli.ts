@@ -2,7 +2,8 @@
 // Usage: node slop-lint/cli.ts <file|-> [file...] --lang en|es [--format text|markdown] [--genre g|auto] [--variety rioplatense|neutral] [--previous file] [--json | --sarif [--sarif-uri uri]] [--anchors "dbt,pandas,Contoso Agro"] [--config file | --no-config]
 //        node slop-lint/cli.ts --list-rules [--json] [--genre g] [file] [--config file | --no-config]
 // --genre is cover-letter (the default), email, follow-up or whatsapp; whatsapp is experimental and the CLI
-// says so on stderr. auto guesses each file's genre and falls back to cover-letter, with a note on stderr, when unsure.
+// says so on stderr. auto guesses each file's genre; when unsure it says so on stderr and uses whatsapp for a short
+// text with no mark of a mail, and cover-letter otherwise (autoGenre in src/genres.ts).
 // --previous names the earlier message of a follow-up; SEG-03 compares the text with it.
 // A file ending in .md is read as Markdown unless --format says otherwise; anything else, stdin included, as text.
 // With several files, each one's findings are followed by its own summary line, prefixed with its name.
@@ -15,7 +16,7 @@
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { isCustomId, isIgnored, settingsFor, type Config, type Settings } from './src/config.ts';
-import { GENRE_PROFILES, guessGenre, isGenre, resolveRules } from './src/genres.ts';
+import { autoGenre, GENRE_PROFILES, guessGenre, isGenre, resolveRules } from './src/genres.ts';
 import { configPath, findConfig, loadConfig, type LoadedConfig } from './src/config-file.ts';
 import { lint } from './src/lint.ts';
 import { RULES } from './src/rules.ts';
@@ -285,9 +286,9 @@ function main(): number {
     let { settings } = plan;
     if (args.genre === 'auto') {
       const guess = guessGenre(text);
-      const genre = guess.confidence === 'high' ? guess.genre : 'cover-letter';
+      const genre = autoGenre(guess);
       const seen = guess.signals.length > 0 ? guess.signals.join(', ') : 'no signal';
-      if (guess.confidence === 'low') process.stderr.write(`slop-lint: ${file}: unsure of the genre (${seen}); linting it as cover-letter\n`);
+      if (guess.confidence === 'low') process.stderr.write(`slop-lint: ${file}: unsure of the genre (${seen}); linting it as ${genre}\n`);
       settings = settingsFor(config, pathOf(file), undefined, { ...flags, genre });
     }
     warnExperimental(settings.genre);

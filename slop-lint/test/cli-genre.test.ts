@@ -49,16 +49,19 @@ describe('--genre', () => {
   it('guesses with auto, and falls back to cover-letter with a note when unsure', () => {
     const sure = run([FOLLOW_UP, '--lang', 'en', '--genre', 'auto', '--json']);
     expect((JSON.parse(sure.stdout) as LintResult).genre).toBe('follow-up');
-    const unsure = run(['-', '--lang', 'en', '--genre', 'auto', '--json'], { input: 'Thanks.' });
+    // A short mail with a greeting and a sign-off is a low email guess, which falls back.
+    const unsure = run(['-', '--lang', 'en', '--genre', 'auto', '--json', '--no-config'], { input: 'Hi Dana,\n\nThe file is in the shared folder.\n\nThanks,\nSam\n' });
     expect('genre' in (JSON.parse(unsure.stdout) as LintResult)).toBe(false);
     expect(unsure.stderr).toMatch(/^slop-lint: -: unsure of the genre \(.+\); linting it as cover-letter\n$/u);
   });
 
-  it('lints a low guess of another genre as a cover letter, not as that genre', () => {
-    // guessGenre reads this chat as whatsapp, with low confidence.
-    const r = run(['-', '--lang', 'es', '--genre', 'auto', '--json', '--no-config'], { input: 'hola che\nmañana paso por el local\n' });
-    expect('genre' in (JSON.parse(r.stdout) as LintResult)).toBe(false);
-    expect(r.stderr).toMatch(/^slop-lint: -: unsure of the genre \(.+\); linting it as cover-letter\n$/u);
+  it('lints a short text with no mark of a mail as whatsapp, and says it is unsure', () => {
+    // §5 point 2 of the toolkit plan, option 2: the guess stays low, and auto uses whatsapp, not the letter.
+    for (const input of ['Thanks.', 'hola che\nmañana paso por el local\n']) {
+      const r = run(['-', '--lang', 'es', '--genre', 'auto', '--json', '--no-config'], { input });
+      expect((JSON.parse(r.stdout) as LintResult).genre, input).toBe('whatsapp');
+      expect(r.stderr, input).toMatch(/^slop-lint: -: unsure of the genre \(.+\); linting it as whatsapp\nslop-lint: the whatsapp profile is experimental; .+\n$/u);
+    }
   });
 
   it('says the experimental note once per run, however many files use the profile', () => {

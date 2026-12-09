@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { applySetting, DEFAULT_GENRE, FIRST_LIST_ITEM, GENRE_PROFILES, GENRES, GUESS_CUTS, guessGenre, guessGenreWith, resolveRules } from '../src/genres.ts';
+import { applySetting, autoGenre, DEFAULT_GENRE, FIRST_LIST_ITEM, GENRE_PROFILES, GENRES, GUESS_CUTS, guessGenre, guessGenreWith, resolveRules } from '../src/genres.ts';
 import { settingsFor, validateConfig } from '../src/config.ts';
 import { appliesTo, lint } from '../src/lint.ts';
 import { MESSAGE_VARIANTS, messageFor } from '../src/messages.ts';
@@ -359,6 +359,33 @@ describe('guessGenre', () => {
     const guess = guessGenre('Thanks.');
     expect(guess.confidence).toBe('low');
     expect(guess.signals.length).toBeGreaterThan(0);
+  });
+
+  // §5 point 2 of the toolkit plan, option 2, decided on 9 December 2026: a short text with no mark
+  // of a mail is read as a chat, with low confidence, since "Thanks." alone is thin evidence. In the
+  // labelled set, the short texts with no greeting, sign-off or subject line are WhatsApp turns.
+  it.each([
+    ['a word of thanks', 'Thanks.'],
+    ['a chat line with a closing period', 'Mañana paso por el local a las 10.'],
+    ['a short English turn', 'I need a train to Wexbridge on Friday, leaving after 09:00.'],
+  ] as const)('reads %s, with no mark of a mail, as whatsapp with low confidence', (_name, text) => {
+    expect(guessGenre(text)).toMatchObject({ genre: 'whatsapp', confidence: 'low' });
+  });
+
+  it('keeps a short text with a greeting or a sign-off out of whatsapp', () => {
+    expect(guessGenre('Hi Dana,\n\nThe file is in the shared folder.').genre).not.toBe('whatsapp');
+    expect(guessGenre('The file is in the shared folder.\n\nBest regards,\nSam').genre).not.toBe('whatsapp');
+  });
+
+  it('keeps a long text with no mark of a mail a cover letter', () => {
+    expect(guessGenre(`${'The dashboard covers stock in every branch. '.repeat(10)}`)).toMatchObject({ genre: 'cover-letter' });
+  });
+
+  it('lets --genre auto use a sure guess, and a low whatsapp guess, and nothing else', () => {
+    expect(autoGenre({ genre: 'email', confidence: 'high', signals: [] })).toBe('email');
+    expect(autoGenre({ genre: 'whatsapp', confidence: 'low', signals: [] })).toBe('whatsapp');
+    expect(autoGenre({ genre: 'email', confidence: 'low', signals: [] })).toBe(DEFAULT_GENRE);
+    expect(autoGenre({ genre: 'follow-up', confidence: 'low', signals: [] })).toBe(DEFAULT_GENRE);
   });
 
   it('does not read a cover letter that says "follow up" as a sure follow-up', () => {

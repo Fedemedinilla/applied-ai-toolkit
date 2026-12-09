@@ -243,6 +243,16 @@ export function guessGenre(text: string): GenreGuess {
   return guessGenreWith(text, GUESS_CUTS);
 }
 
+/**
+ * The genre `--genre auto` lints a text as: a sure guess as it is, a low whatsapp guess as whatsapp,
+ * and any other low guess as a cover letter. A wrong whatsapp guess turns off rules a letter needs,
+ * but whatsapp is only ever guessed for a short text, where a letter's rules say little; a wrong
+ * email or follow-up guess on a long letter would cost more.
+ */
+export function autoGenre(guess: GenreGuess): Genre {
+  return guess.confidence === 'high' || guess.genre === 'whatsapp' ? guess.genre : DEFAULT_GENRE;
+}
+
 /** The word counts guessGenre cuts at. Not calibrated: scripts/genre-eval.ts measures them on the labelled set. */
 export interface GuessCuts {
   /** Under this many words a text can be a chat message. */
@@ -278,6 +288,10 @@ export function guessGenreWith(text: string, cuts: Readonly<GuessCuts>): GenreGu
   if (previous) return { genre: 'follow-up', confidence: subject || ((greeting || signOff) && wordCount < cuts.mailWords) ? 'high' : 'low', signals };
   if (subject) return { genre: 'email', confidence: 'high', signals };
   if (short && (emoji || chatLines) && !signOff) return { genre: 'whatsapp', confidence: emoji && chatLines ? 'high' : 'low', signals };
+  // A short text with no mark of a mail is a chat more often than a letter: in the labelled set, every
+  // such text is a WhatsApp turn. One sentence is thin evidence, so the guess stays low (§5 point 2 of
+  // the toolkit plan, option 2, 9 December 2026), and autoGenre() still uses it.
+  if (short && !greeting && !signOff) return { genre: 'whatsapp', confidence: 'low', signals };
   // A cover letter has a greeting and a sign-off too; it is longer than most mails.
   if (greeting && signOff && wordCount < cuts.mailWords) return { genre: 'email', confidence: 'low', signals };
   return { genre: DEFAULT_GENRE, confidence: wordCount >= cuts.mailWords && !emoji ? 'high' : 'low', signals };
