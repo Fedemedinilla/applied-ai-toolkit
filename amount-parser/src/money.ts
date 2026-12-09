@@ -569,8 +569,10 @@ function quantityTimesUnitPrice(r: Reading): ParsedAmount | undefined {
   // "kilo y medio de jamon a 18 mil el kilo": the count is the unit itself, with no number in front.
   // That reads as one only when the unit is singular. A plural unit with no number means the count
   // was said in a way the parser failed to read, and assuming one would turn 30.000 into 12.000.
+  // The marker's own noun ("el kilo") is skipped, wherever afterPrice() found the marker.
   if (quantity === null) {
-    const unitIndex = tokens.findIndex((t, j) => COUNT_NOUNS.has(t.text) && !isNumber(tokens[j - 1]) && j !== priced.index + 2);
+    const markerNoun = afterPrice(tokens, priced.index) + 2;
+    const unitIndex = tokens.findIndex((t, j) => COUNT_NOUNS.has(t.text) && !isNumber(tokens[j - 1]) && j !== markerNoun);
     if (unitIndex >= 0) {
       const unit = tokens[unitIndex]!.text;
       const half = tokens[unitIndex + 1]?.text === 'y' && tokens[unitIndex + 2]?.text === 'medio';
