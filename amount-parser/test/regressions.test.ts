@@ -8,6 +8,9 @@
 // RED_TEAM: fourteen phrases a red-team session used to break an earlier copy of the parser, with
 // what that copy returned. The rule they enforce: a correct number or a question, never a confident
 // wrong number.
+//
+// CURRENCY_BEFORE_MARKER: a currency word between the price and its per-unit or total marker. Found
+// on the site's copy of the parser on 2026-11-30 and fixed there first.
 
 import { describe, expect, it } from 'vitest';
 import { parseAmount } from '../src/index.ts';
@@ -117,6 +120,24 @@ const RED_TEAM: RedTeamCase[] = [
   { phrase: 'me devolvieron 3 remeras de 12 mil', before: 'returned 12000 without asking', expected: 'ask' },
 ];
 
+// The marker was looked for on the word right after the figure, found "pesos" there, and the
+// sentence asked a question it already answered: "a 50 cada una" worked, "a 50 pesos cada una" asked.
+const CURRENCY_BEFORE_MARKER: Array<[string, Expected]> = [
+  ['7 cajas de leche a 50 pesos cada una', 350],
+  ['vendí 3 tortas a 8 mil pesos c/u', 24_000],
+  ['compré 4 kilos de queso a 9000 pesos el kilo', 36_000],
+  ['vendí 6 alfajores a 500 mangos cada uno', 3_000],
+  ['vendí 5 tortas a 8000 pesos en total', 8_000],
+  ['compré 3 docenas de empanadas a 1500 pesos la unidad', 54_000], // the dozens open into units
+  ['compré 2 docenas de facturas a 3000 pesos la docena', 6_000],
+  // Controls: with no marker after the currency word, the count and the price still ask.
+  ['vendí 5 tortas a 8000 pesos', 'ask'],
+  // The marker's own noun is not the count: "el kilo" names what the price is for, not how much was
+  // bought. Without "pesos" these already asked; with it, the marker moved one word and was counted.
+  ['compré jamón a 18 mil pesos el kilo', 'ask'],
+  ['compré jamón a 18 mil pesos el kilo y medio', 'ask'],
+];
+
 describe('hand cases', () => {
   it.each(HAND_CASES)('%j -> %s', (phrase, expected) => {
     const r = parseAmount(phrase);
@@ -130,6 +151,31 @@ describe('hand cases', () => {
       expect(r?.ambiguous).toBe(false);
       expect(r?.value).toBe(expected);
     }
+  });
+});
+
+describe('a currency word before the marker', () => {
+  it.each(CURRENCY_BEFORE_MARKER)('%j -> %s', (phrase, expected) => {
+    const r = parseAmount(phrase);
+    if (expected === 'ask') {
+      expect(r?.ambiguous).toBe(true);
+      expect(r?.reason).toBe('unit_or_total');
+    } else {
+      expect(r?.ambiguous).toBe(false);
+      expect(r?.value).toBe(expected);
+    }
+  });
+});
+
+describe('a currency word before the marker, field by field', () => {
+  it('keeps the count and the unit price, and the price span covers the figure only', () => {
+    const phrase = '7 cajas de leche a 50 pesos cada una';
+    const r = parseAmount(phrase)!;
+    expect(r).toMatchObject({ value: 350, quantity: 7, unitPrice: 50, ambiguous: false });
+    expect(r.spans.map((x) => [x.text, x.role])).toEqual([
+      ['7', 'quantity'],
+      ['50', 'unit_price'],
+    ]);
   });
 });
 

@@ -99,7 +99,7 @@ The two source versions of the corpus did not disagree. The earlier 126 phrases 
 | File | Covers |
 |---|---|
 | `test/corpus.test.ts` | Every corpus phrase, grouped by family, with the source's acceptance rule, plus quantity and unit price whenever the parser multiplies; the known conflict; a per-family score |
-| `test/regressions.test.ts` | The 39 hand-written cases from the source's test table (identical in both versions), grouped by the audit that found them, each checked as a number, a question or no amount; the 14 red-team phrases with what the earlier copy returned; words that name an `Object.prototype` key; the caller's `slang` |
+| `test/regressions.test.ts` | The 39 hand-written cases from the source's test table (identical in both versions), grouped by the audit that found them, each checked as a number, a question or no amount; the phrases with a currency word between the price and its marker ("a 50 pesos cada una"), found on the site's copy, with their controls; the 14 red-team phrases with what the earlier copy returned; words that name an `Object.prototype` key; the caller's `slang` |
 | `test/reference.test.ts` | Output identical to the source parser on 212 phrases, field for field |
 | `test/properties.test.ts` | fast-check: an integer formatted the Argentine way (`1.234.567`, `1.234,56`) parses back to itself; integers up to 999999 spelled out in words parse back, and so do millions up to 999.999.999 except the colloquial "un millon doscientos" shape the corpus pins; "mil" after a figure multiplies it by a thousand; "y pico" never returns an exact value; `normalize` is idempotent; arbitrary Unicode never throws; capitals and extra spaces do not change the result |
 | `test/numbers.test.ts` | `parseNumber` on separators, including the dot as a decimal point ("1.5", "250000.00") |
@@ -107,7 +107,7 @@ The two source versions of the corpus did not disagree. The earlier 126 phrases 
 | `test/limits.test.ts` | The known limits below, pinned as they behave today |
 | `test/package.test.ts` | The CLI on stdin and arguments, with one set of keys for every answer; `src/` imports only its own files (static, side-effect and dynamic imports), uses no Node API and no regex lookbehind, for Safari before 16.4 |
 
-525 tests, all offline.
+536 tests, all offline.
 
 ## Mutation testing
 
