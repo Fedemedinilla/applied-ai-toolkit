@@ -584,6 +584,99 @@
           "rules": []
         }
       ]
+    },
+    {
+      "id": "email-en-13",
+      "kind": "slop",
+      "text": "Hi Marta,\n\nHere is what our dashboard service includes:\n- real-time data across every branch\n- automated weekly reports\n- custom alerts for low stock\n- secure access for your whole team\n- ongoing support at no extra cost\n\nLet me know a good time for a call.\n\nBest,\nLeo",
+      "sentences": [
+        {
+          "text": "Hi Marta,",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Here is what our dashboard service includes:",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "- real-time data across every branch",
+          "slop": true,
+          "rules": [
+            "FMT-01-LIST"
+          ]
+        },
+        {
+          "text": "- automated weekly reports",
+          "slop": true,
+          "rules": []
+        },
+        {
+          "text": "- custom alerts for low stock",
+          "slop": true,
+          "rules": []
+        },
+        {
+          "text": "- secure access for your whole team",
+          "slop": true,
+          "rules": []
+        },
+        {
+          "text": "- ongoing support at no extra cost",
+          "slop": true,
+          "rules": []
+        },
+        {
+          "text": "Let me know a good time for a call.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Best,",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Leo",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "email-en-14",
+      "kind": "slop",
+      "text": "Hi Marta,\n\nFollowing our call, the next step is:\n- schedule a demo\n\nTalk soon,\nLeo",
+      "sentences": [
+        {
+          "text": "Hi Marta,",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Following our call, the next step is:",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "- schedule a demo",
+          "slop": true,
+          "rules": [
+            "FMT-01-LIST"
+          ]
+        },
+        {
+          "text": "Talk soon,",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Leo",
+          "slop": false,
+          "rules": []
+        }
+      ]
     }
   ]
 }

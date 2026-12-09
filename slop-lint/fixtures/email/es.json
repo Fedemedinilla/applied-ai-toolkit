@@ -599,6 +599,99 @@
           "rules": []
         }
       ]
+    },
+    {
+      "id": "email-es-13",
+      "kind": "slop",
+      "text": "Hola Marta:\n\nTe cuento lo que incluye nuestro servicio de tableros:\n- datos en tiempo real de todas las sucursales\n- reportes semanales automáticos\n- alertas a medida por stock bajo\n- acceso seguro para todo tu equipo\n- soporte continuo sin costo extra\n\nAvisame qué día te queda bien para una llamada.\n\nSaludos,\nLeón",
+      "sentences": [
+        {
+          "text": "Hola Marta:",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Te cuento lo que incluye nuestro servicio de tableros:",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "- datos en tiempo real de todas las sucursales",
+          "slop": true,
+          "rules": [
+            "FMT-01-LIST"
+          ]
+        },
+        {
+          "text": "- reportes semanales automáticos",
+          "slop": true,
+          "rules": []
+        },
+        {
+          "text": "- alertas a medida por stock bajo",
+          "slop": true,
+          "rules": []
+        },
+        {
+          "text": "- acceso seguro para todo tu equipo",
+          "slop": true,
+          "rules": []
+        },
+        {
+          "text": "- soporte continuo sin costo extra",
+          "slop": true,
+          "rules": []
+        },
+        {
+          "text": "Avisame qué día te queda bien para una llamada.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Saludos,",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "León",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "email-es-14",
+      "kind": "slop",
+      "text": "Hola Marta:\n\nDespués de la llamada, el próximo paso es:\n- agendar una demo\n\nHablamos,\nLeón",
+      "sentences": [
+        {
+          "text": "Hola Marta:",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Después de la llamada, el próximo paso es:",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "- agendar una demo",
+          "slop": true,
+          "rules": [
+            "FMT-01-LIST"
+          ]
+        },
+        {
+          "text": "Hablamos,",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "León",
+          "slop": false,
+          "rules": []
+        }
+      ]
     }
   ]
 }

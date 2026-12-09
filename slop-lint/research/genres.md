@@ -23,6 +23,13 @@ Each claim carries an evidence tag of the report, written as code so the linter 
 - **Spanish.** The report names "Estimado/a" with a slash as a sign of generated Spanish (section 11, item 3), and "me encantaría tener la oportunidad de" as a calque of English (section 11, item 4).
 <!-- slop-lint-enable -->
 
+### Lists in a mail
+
+<!-- slop-lint-disable -->
+- **Australian Government Style Manual**, "Lists", https://www.stylemanual.gov.au/structuring-content/lists. The site does not load from the cloud, so the maintainer copied the page by hand on 9 December 2026; the page says it was last updated on 1 April 2025 `NORMA`. It sets no maximum number of items. "Make short lists" carries no figure. It gives two counts. "Don't use a list if you have only one item." "If you list more than 3 items in a sentence, consider breaking the sentence into a fragment list."
+<!-- slop-lint-enable -->
+- FMT-01-LIST lets a list of two or three items pass and reports one of a single item or of four or more (T-11, decided by the maintainer on 9 December 2026). The single item follows the manual `NORMA`. The four is our reading of the second count. Up to three items read as well in a sentence, and from four on a plain-text mail starts to read as a report `SÍNTESIS`.
+
 ### Email subject lines
 
 <!-- slop-lint-disable -->

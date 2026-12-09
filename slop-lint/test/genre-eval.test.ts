@@ -155,9 +155,9 @@ describe('evaluate, on the formulas the report rests on', () => {
       {
         id: 'email-en-03',
         kind: 'human',
-        // A list gives one level 2 finding in a human text, at its first item.
-        text: `Hi Dana,\n\n${A} ${B}\n- sales\n- stock\n\nBest,\nSam`,
-        sentences: [plain('Hi Dana,'), plain(A), plain(B), plain('- sales'), plain('- stock'), plain('Best,'), plain('Sam')],
+        // A list of one item gives one level 2 finding in a human text (a list of two or three would pass).
+        text: `Hi Dana,\n\n${A} ${B}\n- sales\n\nBest,\nSam`,
+        sentences: [plain('Hi Dana,'), plain(A), plain(B), plain('- sales'), plain('Best,'), plain('Sam')],
       },
     ],
   };
@@ -179,7 +179,7 @@ describe('evaluate, on the formulas the report rests on', () => {
   });
 
   it('keeps whole-text findings out of the sentences, so per level only the first list line is a human sentence at level 2', () => {
-    expect(result.levels.find((l) => l.level === 2)).toMatchObject({ precision: { num: 1, den: 2 }, fpRate: { num: 1, den: 14 } });
+    expect(result.levels.find((l) => l.level === 2)).toMatchObject({ precision: { num: 1, den: 2 }, fpRate: { num: 1, den: 13 } });
   });
 
   it('counts only level 1 findings on human texts', () => {
@@ -218,7 +218,7 @@ describe('evaluate, by text', () => {
     fictional: 'Fictional texts written for this test.',
     genre: 'email',
     lang: 'en',
-    items: [human('email-en-01', [A, B]), human('email-en-02', [`The ${FILE.slice(4)}`]), human('email-en-03', [`Honestly, ${FILE}`], ['- sales', '- stock']), SLOP],
+    items: [human('email-en-01', [A, B]), human('email-en-02', [`The ${FILE.slice(4)}`]), human('email-en-03', [`Honestly, ${FILE}`], ['- sales']), SLOP],
   };
   const level = (l: 1 | 2 | 3 | 'any') => evaluate([SET]).levels.find((x) => x.level === l);
 
@@ -238,8 +238,8 @@ describe('evaluate, by text', () => {
   it('prints the rate by text next to the rate by sentence', () => {
     const md = toMarkdown(evaluate([SET]));
     expect(md).toContain('| genre | level | precision | recall | false-positive rate | false-positive rate by text |');
-    // By sentence, 2 of 18 human sentences; by text, 2 of the 3 human mails.
-    expect(md).toContain('| email | any | 0.33 (1/3) | 1.00 (1/1) | 0.11 (2/18) | 0.67 (2/3) |');
+    // By sentence, 2 of 17 human sentences; by text, 2 of the 3 human mails.
+    expect(md).toContain('| email | any | 0.33 (1/3) | 1.00 (1/1) | 0.12 (2/17) | 0.67 (2/3) |');
   });
 });
 

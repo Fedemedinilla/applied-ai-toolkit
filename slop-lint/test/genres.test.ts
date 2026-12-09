@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { applySetting, autoGenre, DEFAULT_GENRE, FIRST_LIST_ITEM, GENRE_PROFILES, GENRES, GUESS_CUTS, guessGenre, guessGenreWith, resolveRules } from '../src/genres.ts';
+import { applySetting, autoGenre, DEFAULT_GENRE, GENRE_PROFILES, GENRES, GUESS_CUTS, guessGenre, guessGenreWith, LIST_OUTSIDE_THE_CUT, resolveRules } from '../src/genres.ts';
 import { settingsFor, validateConfig } from '../src/config.ts';
 import { appliesTo, lint } from '../src/lint.ts';
 import { MESSAGE_VARIANTS, messageFor } from '../src/messages.ts';
@@ -176,12 +176,10 @@ describe('Markdown in a mail', () => {
   const text = 'Hola Laura,\n\nTe paso lo que hablamos:\n\n- el tablero de ventas\n- la carga de datos\n\nEl **jueves** lo vemos.\n\nSaludos,\nAna\n';
   const fmt = (genre?: Genre) => lint(text, { lang: 'es', ...(genre === undefined ? {} : { genre }) }).findings.filter((f) => f.ruleId.startsWith('FMT-01')).map((f) => [f.ruleId, f.level, f.severity, f.match]);
 
-  it('lowers a short list to level 2 medium, once per list, and keeps bold and headings at level 1, in email and follow-up', () => {
+  it('lets a list of two items pass and keeps bold and headings at level 1, in email and follow-up', () => {
+    // FMT-01-LIST and its cut are tested in fmt-01-list.test.ts.
     for (const genre of ['email', 'follow-up'] as const) {
-      expect(fmt(genre), genre).toEqual([
-        ['FMT-01-LIST', 2, 'medium', '- '],
-        ['FMT-01', 1, 'high', '**jueves**'],
-      ]);
+      expect(fmt(genre), genre).toEqual([['FMT-01', 1, 'high', '**jueves**']]);
       const bold = lint(text, { lang: 'es', genre }).findings.find((f) => f.ruleId === 'FMT-01');
       expect(bold?.message, genre).not.toMatch(/portal/u);
     }
@@ -204,8 +202,8 @@ describe('Markdown in a mail', () => {
       const [markup, list] = parts.map((r) => (r.kind === 'pattern' ? r.patterns[lang] : ''));
       const alternative = (catalog.patterns[lang] ?? '').slice((markup ?? '').length + 1);
       expect(`${markup}|${alternative}`, lang).toBe(catalog.patterns[lang]);
-      expect(list, lang).toBe(FIRST_LIST_ITEM);
-      expect(FIRST_LIST_ITEM.endsWith(`)${alternative}`), lang).toBe(true);
+      expect(list, lang).toBe(LIST_OUTSIDE_THE_CUT);
+      expect(LIST_OUTSIDE_THE_CUT.endsWith(`)${alternative}`), lang).toBe(true);
     }
   });
 

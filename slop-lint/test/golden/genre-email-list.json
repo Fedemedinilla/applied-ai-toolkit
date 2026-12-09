@@ -1,23 +1,10 @@
 {
   "lang": "en",
-  "findings": [
-    {
-      "ruleId": "FMT-01-LIST",
-      "level": 2,
-      "severity": "medium",
-      "start": 143,
-      "end": 145,
-      "line": 7,
-      "column": 1,
-      "match": "- ",
-      "message": "List in a plain-text mail, reported once at its first item. A short one reads fine; a long one reads as a report.",
-      "suggestion": "Keep it to a few items, or write them as a sentence."
-    }
-  ],
+  "findings": [],
   "passesTier1": true,
   "disqualified": false,
   "score": {
-    "points": 13.5,
+    "points": 15,
     "max": 15
   },
   "stats": {
