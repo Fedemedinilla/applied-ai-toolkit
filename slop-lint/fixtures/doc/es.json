@@ -1,0 +1,438 @@
+{
+  "fictional": "Fictional texts written for this labelled set: every person, company, place, date and figure is invented. Each sentence is labelled by hand; see slop-lint/scripts/genre-eval.ts for the schema.",
+  "genre": "doc",
+  "lang": "es",
+  "items": [
+    {
+      "id": "doc-es-01",
+      "kind": "human",
+      "text": "Traspaso del 3 de marzo: cola de reintentos\n\nLa cola de reintentos corre en staging desde el lunes. En 48 horas procesó 1.240 mensajes y reintentó 37, todos por un timeout del proveedor de SMS [MEDIDO].\n\nFalta la clave del proveedor en producción. La pide Irene a Soporte, porque solo ellos pueden crearla.\n\nEl límite de 5 reintentos sale de la documentación del proveedor [NORMA]. Que alcancen 5 cuando el proveedor se cae más de una hora está [SIN VERIFICAR].\n\nPróximo paso: cargar la clave, correr la cola una semana en producción y comparar con staging.",
+      "sentences": [
+        {
+          "text": "Traspaso del 3 de marzo: cola de reintentos",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "La cola de reintentos corre en staging desde el lunes.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "En 48 horas procesó 1.240 mensajes y reintentó 37, todos por un timeout del proveedor de SMS [MEDIDO].",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Falta la clave del proveedor en producción.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "La pide Irene a Soporte, porque solo ellos pueden crearla.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "El límite de 5 reintentos sale de la documentación del proveedor [NORMA].",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Que alcancen 5 cuando el proveedor se cae más de una hora está [SIN VERIFICAR].",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Próximo paso: cargar la clave, correr la cola una semana en producción y comparar con staging.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "doc-es-02",
+      "kind": "human",
+      "text": "Diseño: exportar el reporte de ventas a CSV\n\nHoy el reporte solo se ve en pantalla, y tres sucursales lo copian a mano a una planilla todos los viernes. Propongo un botón \"Exportar CSV\" en la misma vista, que baje las columnas tal como se ven.\n\nEl separador va a ser punto y coma, porque Excel en castellano lo espera así. Las fechas salen como AAAA-MM-DD para que la planilla no invierta el día y el mes.\n\nDescarté generar un XLSX: suma una dependencia de 2 MB y nadie pidió ese formato. Lo revisa Tomás antes del jueves.",
+      "sentences": [
+        {
+          "text": "Diseño: exportar el reporte de ventas a CSV",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Hoy el reporte solo se ve en pantalla, y tres sucursales lo copian a mano a una planilla todos los viernes.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Propongo un botón \"Exportar CSV\" en la misma vista, que baje las columnas tal como se ven.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "El separador va a ser punto y coma, porque Excel en castellano lo espera así.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Las fechas salen como AAAA-MM-DD para que la planilla no invierta el día y el mes.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Descarté generar un XLSX: suma una dependencia de 2 MB y nadie pidió ese formato.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Lo revisa Tomás antes del jueves.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "doc-es-03",
+      "kind": "human",
+      "text": "Minuta de la reunión del 12 de mayo\n\nEstuvieron Laura, Pedro y Nadia. Se acordó mover la migración de la base al sábado 18, de 22 a 2, cuando el tráfico baja a menos de 30 pedidos por hora [MEDIDO].\n\nPedro rota la clave de acceso de la base el viernes y la guarda en el gestor de secretos. Nadia avisa por mail a los dos clientes mayoristas con una semana de anticipación.\n\nQuedó abierto quién atiende el teléfono esa noche. Laura lo define el martes.",
+      "sentences": [
+        {
+          "text": "Minuta de la reunión del 12 de mayo",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Estuvieron Laura, Pedro y Nadia.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Se acordó mover la migración de la base al sábado 18, de 22 a 2, cuando el tráfico baja a menos de 30 pedidos por hora [MEDIDO].",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Pedro rota la clave de acceso de la base el viernes y la guarda en el gestor de secretos.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Nadia avisa por mail a los dos clientes mayoristas con una semana de anticipación.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Quedó abierto quién atiende el teléfono esa noche.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Laura lo define el martes.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "doc-es-04",
+      "kind": "human",
+      "text": "Informe del corte del 7 de junio\n\nEntre las 14:05 y las 14:52 la tienda no aceptó pagos con tarjeta. Se perdieron 41 pedidos, según el registro del procesador de pagos [MEDIDO].\n\nLa causa fue un certificado vencido en el servidor que firma las llamadas al procesador. El aviso de vencimiento llegaba a una casilla que nadie lee desde marzo.\n\nAhora el aviso llega al canal del equipo, y un control falla 15 días antes de que venza un certificado. Según el proveedor, los certificados nuevos duran un año [REPORTADO].",
+      "sentences": [
+        {
+          "text": "Informe del corte del 7 de junio",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Entre las 14:05 y las 14:52 la tienda no aceptó pagos con tarjeta.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Se perdieron 41 pedidos, según el registro del procesador de pagos [MEDIDO].",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "La causa fue un certificado vencido en el servidor que firma las llamadas al procesador.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "El aviso de vencimiento llegaba a una casilla que nadie lee desde marzo.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Ahora el aviso llega al canal del equipo, y un control falla 15 días antes de que venza un certificado.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Según el proveedor, los certificados nuevos duran un año [REPORTADO].",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "doc-es-05",
+      "kind": "human",
+      "text": "Cómo restaurar un respaldo\n\nLos respaldos se guardan cada noche en el bucket \"respaldos-diarios\" y se borran a los 30 días. Para restaurar uno, bajá el archivo del día, descomprimilo y cargalo con el script restaurar.sh.\n\nEl script pide la clave de la base y el nombre del archivo. Si la restauración tarda más de 20 minutos, cortala y avisá en el canal, porque algo anda mal.\n\nLa última prueba completa fue el 2 de abril y tardó 11 minutos [MEDIDO].",
+      "variety": "rioplatense",
+      "sentences": [
+        {
+          "text": "Cómo restaurar un respaldo",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Los respaldos se guardan cada noche en el bucket \"respaldos-diarios\" y se borran a los 30 días.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Para restaurar uno, bajá el archivo del día, descomprimilo y cargalo con el script restaurar.sh.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "El script pide la clave de la base y el nombre del archivo.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Si la restauración tarda más de 20 minutos, cortala y avisá en el canal, porque algo anda mal.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "La última prueba completa fue el 2 de abril y tardó 11 minutos [MEDIDO].",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "doc-es-06",
+      "kind": "slop",
+      "text": "Estrategia integral de migración\n\nEn el dinámico mundo actual, la migración a la nube se ha convertido en un pilar fundamental para el éxito de cualquier organización. No se trata solo de mover servidores, sino de transformar la manera en que trabajamos.\n\nEste documento busca potenciar la colaboración, la eficiencia y la innovación. Es importante destacar que cada fase será cuidadosamente planificada.\n\nEn resumen, esta migración representa una oportunidad clave para el crecimiento de la empresa.",
+      "textRules": [
+        "ESP-02",
+        "OFI-01"
+      ],
+      "sentences": [
+        {
+          "text": "Estrategia integral de migración",
+          "slop": true,
+          "rules": [
+            "LEX-02"
+          ]
+        },
+        {
+          "text": "En el dinámico mundo actual, la migración a la nube se ha convertido en un pilar fundamental para el éxito de cualquier organización.",
+          "slop": true,
+          "rules": [
+            "LEX-01",
+            "LEX-02"
+          ]
+        },
+        {
+          "text": "No se trata solo de mover servidores, sino de transformar la manera en que trabajamos.",
+          "slop": true,
+          "rules": [
+            "EST-01"
+          ]
+        },
+        {
+          "text": "Este documento busca potenciar la colaboración, la eficiencia y la innovación.",
+          "slop": true,
+          "rules": [
+            "LEX-02"
+          ]
+        },
+        {
+          "text": "Es importante destacar que cada fase será cuidadosamente planificada.",
+          "slop": true,
+          "rules": [
+            "EST-04"
+          ]
+        },
+        {
+          "text": "En resumen, esta migración representa una oportunidad clave para el crecimiento de la empresa.",
+          "slop": true,
+          "rules": [
+            "EST-05",
+            "LEX-02",
+            "LEX-07"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "doc-es-07",
+      "kind": "slop",
+      "text": "Informe de resultados del trimestre\n\nLos datos muestran un crecimiento robusto y sostenido. Cabe destacar que el equipo demostró un compromiso excepcional con la excelencia.\n\nLas métricas no solo mejoraron, sino que superaron todas las expectativas. Esto pone de manifiesto la importancia de seguir apostando por la innovación.\n\n[Insertar gráfico aquí]",
+      "textRules": [
+        "ESP-02"
+      ],
+      "sentences": [
+        {
+          "text": "Informe de resultados del trimestre",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Los datos muestran un crecimiento robusto y sostenido.",
+          "slop": true,
+          "rules": [
+            "LEX-02"
+          ]
+        },
+        {
+          "text": "Cabe destacar que el equipo demostró un compromiso excepcional con la excelencia.",
+          "slop": true,
+          "rules": [
+            "EST-04",
+            "LEX-02",
+            "LEX-07"
+          ]
+        },
+        {
+          "text": "Las métricas no solo mejoraron, sino que superaron todas las expectativas.",
+          "slop": true,
+          "rules": [
+            "EST-02"
+          ]
+        },
+        {
+          "text": "Esto pone de manifiesto la importancia de seguir apostando por la innovación.",
+          "slop": true,
+          "rules": []
+        },
+        {
+          "text": "[Insertar gráfico aquí]",
+          "slop": true,
+          "rules": [
+            "FMT-04"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "doc-es-08",
+      "kind": "slop",
+      "text": "Resumen ejecutivo\n\nEste documento ofrece una visión integral del proyecto. A lo largo de las próximas secciones, exploraremos los desafíos, las soluciones y los aprendizajes.\n\nSin lugar a dudas, el equipo logró resultados significativos. En conclusión, el proyecto sentó las bases para un futuro prometedor.",
+      "textRules": [
+        "ESP-02",
+        "OFI-01"
+      ],
+      "sentences": [
+        {
+          "text": "Resumen ejecutivo",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Este documento ofrece una visión integral del proyecto.",
+          "slop": true,
+          "rules": [
+            "LEX-02"
+          ]
+        },
+        {
+          "text": "A lo largo de las próximas secciones, exploraremos los desafíos, las soluciones y los aprendizajes.",
+          "slop": true,
+          "rules": []
+        },
+        {
+          "text": "Sin lugar a dudas, el equipo logró resultados significativos.",
+          "slop": true,
+          "rules": [
+            "LEX-07"
+          ]
+        },
+        {
+          "text": "En conclusión, el proyecto sentó las bases para un futuro prometedor.",
+          "slop": true,
+          "rules": [
+            "EST-05"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "doc-es-09",
+      "kind": "human",
+      "text": "Requisitos del alta de clientes\n\nEl formulario pide nombre, CUIT y un mail de contacto. El CUIT se valida con el dígito verificador antes de guardar, y si falla, el campo queda en rojo.\n\nCada cliente nuevo recibe una clave temporal que vence a las 24 horas. Ventas pidió poder cargar 20 clientes desde una planilla; eso queda para la segunda versión.",
+      "sentences": [
+        {
+          "text": "Requisitos del alta de clientes",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "El formulario pide nombre, CUIT y un mail de contacto.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "El CUIT se valida con el dígito verificador antes de guardar, y si falla, el campo queda en rojo.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Cada cliente nuevo recibe una clave temporal que vence a las 24 horas.",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "Ventas pidió poder cargar 20 clientes desde una planilla; eso queda para la segunda versión.",
+          "slop": false,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "doc-es-10",
+      "kind": "slop",
+      "text": "Introducción\n\nEn la era digital, la documentación juega un papel crucial en el éxito de los proyectos. Este manual tiene como objetivo brindar una guía completa y accesible para todos los miembros del equipo.\n\nA través de un enfoque innovador, buscamos fomentar las mejores prácticas. Juntos, construiremos un futuro más eficiente.",
+      "textRules": [
+        "ESP-02",
+        "OFI-01"
+      ],
+      "sentences": [
+        {
+          "text": "Introducción",
+          "slop": false,
+          "rules": []
+        },
+        {
+          "text": "En la era digital, la documentación juega un papel crucial en el éxito de los proyectos.",
+          "slop": true,
+          "rules": [
+            "LEX-02"
+          ]
+        },
+        {
+          "text": "Este manual tiene como objetivo brindar una guía completa y accesible para todos los miembros del equipo.",
+          "slop": true,
+          "rules": []
+        },
+        {
+          "text": "A través de un enfoque innovador, buscamos fomentar las mejores prácticas.",
+          "slop": true,
+          "rules": [
+            "LEX-02"
+          ]
+        },
+        {
+          "text": "Juntos, construiremos un futuro más eficiente.",
+          "slop": true,
+          "rules": []
+        }
+      ]
+    }
+  ]
+}

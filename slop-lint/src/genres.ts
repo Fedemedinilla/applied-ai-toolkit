@@ -46,7 +46,7 @@ export interface GenreProfile {
   experimental: boolean;
 }
 
-export const GENRES: readonly Genre[] = ['cover-letter', 'email', 'follow-up', 'whatsapp'];
+export const GENRES: readonly Genre[] = ['cover-letter', 'email', 'follow-up', 'whatsapp', 'doc'];
 
 export const DEFAULT_GENRE: Genre = 'cover-letter';
 
@@ -109,6 +109,33 @@ const FMT_01_IN_A_MAIL: readonly Rule[] =
       ]
     : [FMT_01];
 
+/**
+ * The evidence tags of the report, which an internal document writes in brackets to say how a claim
+ * is known, and the mark for a claim not yet checked. They are labels, not slots to fill. A tag
+ * joined to another by a slash ("[NORMA/REPORTADO]") never looked like a placeholder.
+ */
+export const EVIDENCE_TAGS: readonly string[] = ['MEDIDO', 'REPORTADO', 'CONSENSO', 'SÍNTESIS', 'NORMA', 'SIN VERIFICAR'];
+
+/** A rule with a lookahead or lookbehind added to the pattern of each language. */
+function narrowed(rule: Rule, wrap: (pattern: string) => string): Rule {
+  if (rule.kind !== 'pattern') throw new Error(`${rule.id}: only a pattern rule can be narrowed`);
+  return { ...rule, patterns: Object.fromEntries(Object.entries(rule.patterns).map(([lang, pattern]) => [lang, wrap(pattern)])) };
+}
+
+/** FMT-04 in a document: every placeholder still counts, an evidence tag does not (D19). */
+const FMT_04_IN_A_DOC = narrowed(ruleById('FMT-04'), (pattern) => `(?!\\[(?:${EVIDENCE_TAGS.join('|')})\\])(?:${pattern})`);
+
+/**
+ * The noun "clave" (a password, an API key, a key in a JSON file) after an article or another
+ * determiner. LEX-02 is after the adjective ("un punto clave", "es clave"); a document names keys.
+ */
+const KEY_NOUN = String.raw`(?<!(?:la|las|una|unas|esa|esas|esta|estas|cada|otra|otras|su|sus|nueva|sin) )claves?`;
+const LEX_02_IN_A_DOC = narrowed(ruleById('LEX-02'), (pattern) => {
+  const word = String.raw`(?<!palabras? )claves?`;
+  if (!pattern.includes(word)) throw new Error('LEX-02: the pattern no longer holds the word "clave" as genres.ts expects');
+  return pattern.replace(word, `(?<!palabras? )${KEY_NOUN}`);
+});
+
 export const GENRE_PROFILES: Readonly<Record<Genre, GenreProfile>> = {
   'cover-letter': COVER_LETTER,
   email: {
@@ -163,6 +190,29 @@ export const GENRE_PROFILES: Readonly<Record<Genre, GenreProfile>> = {
     adds: [ruleById('MAIL-04'), ruleById('MAIL-05'), ruleById('WA-03')],
     tier2Budget: COVER_LETTER.tier2Budget,
     thresholds: { ...COVER_LETTER.thresholds, openingMarksFollowText: true },
+    experimental: true,
+  },
+  doc: {
+    // An internal document: a design, a report, a handoff. Design decision D19 (4 December 2026)
+    // found FMT-04, LEX-02, ORT-02 and FMT-05 wrong on one; test/doc-genre.test.ts pins each choice.
+    rules: {
+      ...NOT_A_LETTER,
+      // A document is formatted text: its headings, bold and lists are its structure. Lint it with
+      // --format markdown to leave its code and tables out too.
+      'FMT-01': 'off',
+      // A colon introduces a list, a definition or a label in a document, so a budget of two per
+      // text says nothing. Over the 73 files of `npm run lint:docs` on 9 December 2026 it made 69 of
+      // the 96 findings, all on docs that pass the run.
+      'FMT-05': 'off',
+      // Straight quotes in a Spanish document quote a key, a flag or a string as written. A letter's
+      // typography is not a document's.
+      'ORT-02': 'off',
+      // A report says how it got to a result: "after reviewing the logs" is its method, not an escort.
+      'EST-09': 'off',
+    },
+    splits: { 'FMT-04': [FMT_04_IN_A_DOC], 'LEX-02': [LEX_02_IN_A_DOC] },
+    tier2Budget: COVER_LETTER.tier2Budget,
+    thresholds: COVER_LETTER.thresholds,
     experimental: true,
   },
 };

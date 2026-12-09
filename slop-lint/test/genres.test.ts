@@ -14,7 +14,7 @@ const letter = (name: string) => readFileSync(new URL(`../fixtures/cover-letters
 const ids = (text: string, options: LintOptions) => lint(text, options).findings.map((f) => f.ruleId);
 const rulesSource = readFileSync(new URL('../src/rules.ts', import.meta.url), 'utf8');
 
-const NEW_GENRES: readonly Genre[] = ['email', 'follow-up', 'whatsapp'];
+const NEW_GENRES: readonly Genre[] = ['email', 'follow-up', 'whatsapp', 'doc'];
 
 describe('the cover-letter profile', () => {
   it('holds the structural constants of today, the Tier 2 budget and no rule change', () => {
@@ -65,9 +65,9 @@ describe('the cover-letter profile', () => {
 describe('the genre profiles', () => {
   // D3 (4 December 2026) took follow-up out of experimental, and email once FMT-01-LIST reported a
   // list once; test/genre-threshold.test.ts checks every flag against the labelled set.
-  it('cover every genre, and whatsapp stays experimental', () => {
+  it('cover every genre, and whatsapp and doc stay experimental', () => {
     expect(Object.keys(GENRE_PROFILES).sort()).toEqual([...GENRES].sort());
-    expect(NEW_GENRES.filter((g) => GENRE_PROFILES[g].experimental)).toEqual(['whatsapp']);
+    expect(NEW_GENRES.filter((g) => GENRE_PROFILES[g].experimental)).toEqual(['whatsapp', 'doc']);
   });
 
   it('name only rules that exist', () => {
