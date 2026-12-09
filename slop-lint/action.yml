@@ -21,7 +21,7 @@ inputs:
     required: false
     default: ''
   genre:
-    description: cover-letter, email, follow-up, whatsapp or auto. Empty leaves it to the config file, and cover-letter without one. whatsapp is experimental; auto guesses per file; when unsure it uses whatsapp for a short text with no mark of a mail, and cover-letter otherwise.
+    description: cover-letter, email, follow-up, whatsapp, doc or auto. Empty leaves it to the config file, and cover-letter without one. whatsapp and doc are experimental; auto guesses per file; when unsure it uses whatsapp for a short text with no mark of a mail, and cover-letter otherwise.
     required: false
     default: ''
   anchors:
