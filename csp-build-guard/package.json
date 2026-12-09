@@ -1,6 +1,6 @@
 {
   "name": "@fedemedinilla/csp-build-guard",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Audits a built static site before deploy: inline script hashes against the Content-Security-Policy, the exact policy per page, secrets in the bundle, regex lookbehind and a JavaScript budget. A CLI with SARIF output, a GitHub Action and a library.",
   "license": "MIT",
   "author": "Federico Medinilla",
