@@ -81,18 +81,27 @@ const FMT_01 = ruleById('FMT-01');
 const MAIL_RULES: readonly Rule[] = ['MAIL-01', 'MAIL-02', 'MAIL-03', 'MAIL-04', 'MAIL-05'].map(ruleById);
 const MARKUP = String.raw`\*\*[^*\n]+\*\*|__[^_\n]+__|^#{1,6}[ \t]`;
 const LIST_ITEM = String.raw`^[ \t]*(?:[-*•]|\d+[.)])[ \t]+`;
-/** From the end of an item's marker on: the rest of its line, blank lines, and the next item's marker. */
-const NEXT_ITEM = String.raw`[^\n]*\n(?:[ \t]*\n)*${LIST_ITEM}`;
 /**
- * The first item of a list (a list item whose line does not follow another, blank lines aside)
+ * From the end of an item's marker to the start of the next line that is not part of the item:
+ * the rest of its line, the indented lines it wraps onto, and blank lines. `\r` is allowed so
+ * that CRLF text reads the same.
+ */
+const ITEM_REST = String.raw`[^\n]*\n(?:(?!${LIST_ITEM})[ \t]+\S[^\n]*\n)*(?:[ \t]*\r?\n)*`;
+/** From the end of an item's marker on: the rest of the item and the next item's marker. */
+const NEXT_ITEM = String.raw`${ITEM_REST}${LIST_ITEM}`;
+/**
+ * The first item of a list (a list item whose line does not follow another item, its wrapped lines
+ * and blank lines aside)
  * that the short-list cut reports: a list of one item, or of four or
  * more. A list of two or three passes (T-11, decided by the maintainer on 9 December 2026). The
  * Australian Government Style Manual, "Lists" (https://www.stylemanual.gov.au/structuring-content/lists,
  * copied by hand on 9 December 2026) says "Don't use a list if you have only one item" (NORMA) and
  * "If you list more than 3 items in a sentence, consider breaking the sentence into a fragment list":
  * up to three items read as well in a sentence. Reporting from four on is our reading (SÍNTESIS).
+ * The first lookahead lets the lookbehind run only at an item, not at every character, which
+ * kept the regex linear: without it, 20,000 blank lines took 4 seconds.
  */
-export const LIST_OUTSIDE_THE_CUT = String.raw`(?<!${LIST_ITEM}[^\n]*\n(?:[ \t]*\n)*)(?=${LIST_ITEM}(?!${NEXT_ITEM})|${LIST_ITEM}(?:${NEXT_ITEM}){3})${LIST_ITEM}`;
+export const LIST_OUTSIDE_THE_CUT = String.raw`(?=${LIST_ITEM})(?<!${LIST_ITEM}${ITEM_REST})(?=${LIST_ITEM}(?!${NEXT_ITEM})|${LIST_ITEM}(?:${NEXT_ITEM}){3})${LIST_ITEM}`;
 
 /**
  * A mail can hold a short list, so in email and follow-up FMT-01 keeps bold and headings at

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { lint } from '../src/lint.ts';
 
 const list = (text: string, genre: 'email' | 'follow-up' = 'email') =>
-  lint(text, { lang: 'es', genre }).findings.filter((f) => f.ruleId === 'FMT-01-LIST').map((f) => text.slice(f.start).split('\n')[0]);
+  lint(text, { lang: 'es', genre }).findings.filter((f) => f.ruleId === 'FMT-01-LIST').map((f) => text.slice(f.start).split(/\r?\n/)[0]);
 
 describe('FMT-01-LIST, once per list', () => {
   it('reports a list of four items once, at its first item, in email and follow-up', () => {
@@ -58,5 +58,26 @@ describe('FMT-01-LIST, the short-list cut', () => {
   it('does not count a line of text between two lists as joining them', () => {
     const text = 'Primero:\n- el logo\n- las fotos\nY también:\n- el dominio\n- el correo\n';
     expect(list(text)).toEqual([]);
+  });
+
+  it('reads CRLF line ends, blank lines included, as plain line ends', () => {
+    expect(list('Falta:\r\n- a\r\n\r\n- b\r\n\r\n- c\r\n')).toEqual([]);
+    expect(list('Falta:\r\n- a\r\n\r\n- b\r\n\r\n- c\r\n\r\n- d\r\n')).toEqual(['- a']);
+  });
+
+  it('keeps an item that wraps onto an indented line as one item', () => {
+    expect(list('Falta:\n- el logo, en alta\n  y con fondo blanco\n- las fotos\n')).toEqual([]);
+    expect(list('Falta:\n- el logo\n  en alta\n- las fotos\n  del local\n- el dominio\n- el menú\n')).toEqual(['- el logo']);
+  });
+
+  it('stays linear on long runs of blank or indented lines', () => {
+    // Measured 9 December 2026: with the lookbehind at the front, 40,000 blank lines took
+    // 4 seconds on the regex alone, and the time grew with the square of the lines.
+    for (const unit of [' \n', '  texto\n']) {
+      const text = `Falta:\n- a\n${unit.repeat(40_000)}- b\n`;
+      const started = performance.now();
+      list(text);
+      expect(performance.now() - started, JSON.stringify(unit)).toBeLessThan(3000);
+    }
   });
 });
