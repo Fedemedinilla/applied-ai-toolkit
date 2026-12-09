@@ -1,5 +1,13 @@
 # @fedemedinilla/slop-lint
 
+## 0.3.0
+
+### Minor Changes
+
+- d8b376d: FMT-01-LIST, the list part of FMT-01 in `email` and `follow-up`, no longer reports a list of two or three items. It still reports a list of a single item and one of four or more, once at the first item. The source is the Australian Government Style Manual's page on lists. On the labelled set, the human mail sentences it reported drop from 2 of 163 to 0. The four slop lists of the set, of one and of five items, are still reported.
+- 47e13b3: `guessGenre()` reads a short text with no greeting, sign-off or subject line as `whatsapp` with low confidence, where it used to say `cover-letter`. `--genre auto` lints a low whatsapp guess as whatsapp and says on stderr that it is unsure; any other low guess still falls back to a cover letter. The rule lives in the new `autoGenre()`. On the labelled set, `auto` now lints 120 of 170 texts as their true genre, up from 28. `guessGenre()` never picks `doc`, so a document still needs `--genre doc`.
+- 57f1210: A fifth genre, `doc`, for internal documents such as a design, a report or a handoff (`--genre doc`, `genre: 'doc'` in `lint()` and in the config). It leaves the report's evidence tags such as `[MEDIDO]` and `[SIN VERIFICAR]` out of FMT-04 and still reports every other placeholder. LEX-02 skips "clave" as a noun after a determiner. FMT-05, ORT-02, FMT-01 and EST-09 are off, and so are EST-06 and CAR-03, as in every genre that is not a letter. The profile is experimental: on its labelled set of 20 fictional texts, 3 of 85 human sentences get a level 2 finding.
+
 ## 0.2.1
 
 ### Patch Changes
