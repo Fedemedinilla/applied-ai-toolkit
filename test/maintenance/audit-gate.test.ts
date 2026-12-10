@@ -75,4 +75,19 @@ describe('the npm audit gate', () => {
     expect(result.ok).toBe(false);
     expect(result.problems).toEqual([`the exception for css-what: ${CSS_WHAT} expires on 2027-06-30, more than 90 days after ${TODAY}`]);
   });
+  // Security review of 2026-12-10: the gate must fail wherever npm audit's own gate would.
+  it('fails an advisory that comes with no url, which no exception can name', () => {
+    const result = gate({ vulnerabilities: { 'left-pad': { name: 'left-pad', severity: 'low', via: [{}] } } }, [], TODAY);
+    expect(result.ok).toBe(false);
+    expect(result.problems).toEqual(['left-pad: an advisory with no url']);
+  });
+
+  it('fails a vulnerable package with no advisory of its own and no vulnerable package behind it', () => {
+    const empty = gate({ vulnerabilities: { a: { name: 'a', severity: 'moderate', via: [] } } }, [], TODAY);
+    expect(empty.ok).toBe(false);
+    expect(empty.problems).toEqual(['a: listed as vulnerable with nothing that explains it']);
+    const dangling = gate({ vulnerabilities: { a: { name: 'a', severity: 'moderate', via: ['b'] } } }, [], TODAY);
+    expect(dangling.ok).toBe(false);
+    expect(dangling.problems).toEqual(['a: listed as vulnerable through b, which the report does not list']);
+  });
 });
