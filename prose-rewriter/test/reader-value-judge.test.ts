@@ -53,3 +53,44 @@ describe('the reader-value judge', () => {
     expect(records[0]).toMatchObject({ rubric: 'reader-value', status: 'scored', pass: false });
   });
 });
+
+// Version 3 (run of 2026-12-10): version 2 asked every message for a pitch, and failed 14 of the 24
+// good texts of the set, among them a sketch sent to a current client, a maintenance notice and an
+// interview confirmation. Version 3 first says whether the message is a pitch; one that is not has
+// nothing to pitch, so it passes, and the record says so.
+describe('the reader-value judge, version 3: a message with no pitch to make', () => {
+  const judgeWith = async (verdict: unknown) => {
+    const scripted = scriptedGateway({ 'rewrite.judge': [{ text: JSON.stringify(verdict) }] });
+    const records = await judgePieces(CASES, [piece], { gateway: scripted.gateway, now: NOW, rubrics: ['reader-value'] });
+    scripted.assertDone();
+    return { record: records[0]!, system: scripted.calls[0]!.request.system.join('\n') };
+  };
+
+  it('is version 3, and asks first whether the message is a pitch', () => {
+    expect(READER_VALUE.version).toBe('3');
+    expect(READER_VALUE.instructions).toMatch(/First, is the message a pitch\?/u);
+    expect(READER_VALUE.instructions).toMatch(/confirms an interview/u);
+    expect(READER_VALUE.instructions).toMatch(/"pitch": true or false, "gives": true or false, "note": string/u);
+  });
+
+  it('passes a message that is no pitch, and records that it is none', async () => {
+    const { record, system } = await judgeWith({ pitch: false, gives: false, note: 'an interview confirmation' });
+    expect(system).toMatch(/First, is the message a pitch\?/u);
+    expect(record).toMatchObject({ rubric: 'reader-value', version: '3', status: 'scored', pass: true, verdict: { pitch: false } });
+  });
+
+  it('still fails a pitch that gives nothing the CV does not', async () => {
+    const { record } = await judgeWith({ pitch: true, gives: false, note: 'a list of CV facts' });
+    expect(record).toMatchObject({ status: 'scored', pass: false, verdict: { pitch: true } });
+  });
+
+  it('passes a pitch that gives the reader something', async () => {
+    const { record } = await judgeWith({ pitch: true, gives: true, note: 'says why and what she would do' });
+    expect(record).toMatchObject({ status: 'scored', pass: true, verdict: { pitch: true } });
+  });
+
+  it('counts a reply without "pitch" as failed, never as a pass', async () => {
+    const { record } = await judgeWith({ gives: true, note: 'version 2 shape' });
+    expect(record.status).toBe('failed');
+  });
+});
