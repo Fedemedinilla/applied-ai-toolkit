@@ -8,9 +8,11 @@
 # - bench: `npm run bench`, then the comparison with test/bench/baseline.json, which fails on a
 #   regression beyond the tolerance. test/bench/README.md explains the method and its limits.
 # - audit: one job per lockfile (root and docs-site). `npm audit --omit=dev --audit-level=low` is
-#   the gate: any advisory against a runtime dependency fails the job. The full `npm audit`, dev
-#   dependencies included, is a report that never fails the job, uploaded as JSON and text. npm
-#   audit reads the lockfile, so no install runs. MAINTENANCE.md, Dependencies, says what to do.
+#   the gate: any advisory against a runtime dependency fails the job, unless the folder's
+#   audit-exceptions.json names it until a date (test/maintenance/audit-gate.ts). The full
+#   `npm audit`, dev dependencies included, is a report that never fails the job, uploaded as JSON
+#   and text. npm audit reads the lockfile, so no install runs. MAINTENANCE.md, Dependencies, says
+#   what to do.
 #
 # The reports are uploaded as artifacts whether the job passed or not. No job has secrets or write
 # permissions; agent-playbook/test/workflow-secrets.test.ts checks this file with the default
@@ -132,9 +134,10 @@ jobs:
           npm audit > "$REPORT_DIR/npm-audit-full.txt" || true
           grep -E "vulnerabilit" "$REPORT_DIR/npm-audit-full.txt" || true
 
+      # npm audit --omit=dev --audit-level=low, read by audit-gate.ts: an advisory passes only when
+      # <dir>/audit-exceptions.json names it with a reason, evidence and an expiry date.
       - name: Gate, runtime dependencies at any severity
-        working-directory: ${{ matrix.dir }}
-        run: npm audit --omit=dev --audit-level=low
+        run: node test/maintenance/audit-gate.ts "$AUDIT_DIR"
 
       - name: Upload the audit report
         if: always()

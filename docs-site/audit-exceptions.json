@@ -1,0 +1,26 @@
+{
+  "$comment": "Read by test/maintenance/audit-gate.ts (MAINTENANCE.md, Dependencies). Each entry lets one advisory past the npm audit gate until it expires. Remove an entry when its advisory is gone.",
+  "exceptions": [
+    {
+      "advisory": "https://github.com/advisories/GHSA-4x64-245j-54h4",
+      "package": "css-what",
+      "reason": "svgo, the only path to css-what (astro 7.4.13 -> svgo 4.1.0 -> css-select 6.0.0 -> css-what 7.0.0), is never run: astro.config.mjs sets no svgoOptimizer, which is the only place Astro imports svgo, and the site imports no .svg as a module. The output is static HTML with no server code.",
+      "evidence": "2026-12-10: grep finds no svgo in docs-site/astro.config.mjs and no .svg import in docs-site/src or docs-site/scripts; npm run build:docs passes, check-links included, with node_modules/svgo and node_modules/css-what moved away; grep -rl for css-what, css-select or svgo in docs-site/dist finds no file. No fixed css-what fits svgo 4.1.0 (^7.0.0); npm audit fix --force would change Astro to 5.15.9.",
+      "expires": "2027-02-28"
+    },
+    {
+      "advisory": "https://github.com/advisories/GHSA-2xp8-p559-r942",
+      "package": "css-what",
+      "reason": "svgo, the only path to css-what (astro 7.4.13 -> svgo 4.1.0 -> css-select 6.0.0 -> css-what 7.0.0), is never run: astro.config.mjs sets no svgoOptimizer, which is the only place Astro imports svgo, and the site imports no .svg as a module. The output is static HTML with no server code.",
+      "evidence": "2026-12-10: grep finds no svgo in docs-site/astro.config.mjs and no .svg import in docs-site/src or docs-site/scripts; npm run build:docs passes, check-links included, with node_modules/svgo and node_modules/css-what moved away; grep -rl for css-what, css-select or svgo in docs-site/dist finds no file. No fixed css-what fits svgo 4.1.0 (^7.0.0); npm audit fix --force would change Astro to 5.15.9.",
+      "expires": "2027-02-28"
+    },
+    {
+      "advisory": "https://github.com/advisories/GHSA-9j36-46c5-8qff",
+      "package": "css-what",
+      "reason": "svgo, the only path to css-what (astro 7.4.13 -> svgo 4.1.0 -> css-select 6.0.0 -> css-what 7.0.0), is never run: astro.config.mjs sets no svgoOptimizer, which is the only place Astro imports svgo, and the site imports no .svg as a module. The output is static HTML with no server code.",
+      "evidence": "2026-12-10: grep finds no svgo in docs-site/astro.config.mjs and no .svg import in docs-site/src or docs-site/scripts; npm run build:docs passes, check-links included, with node_modules/svgo and node_modules/css-what moved away; grep -rl for css-what, css-select or svgo in docs-site/dist finds no file. No fixed css-what fits svgo 4.1.0 (^7.0.0); npm audit fix --force would change Astro to 5.15.9.",
+      "expires": "2027-02-28"
+    }
+  ]
+}

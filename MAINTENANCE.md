@@ -54,17 +54,19 @@ A major PR gets the same steps plus the package's migration guide, and the READM
 
 The `audit` job in [.github/workflows/quality.yml](.github/workflows/quality.yml) runs once per lockfile, for the root and for `docs-site/`, weekly and by hand:
 
-- **The gate** is `npm audit --omit=dev --audit-level=low`. Any advisory of any severity against a runtime dependency fails the job. Those are the packages the libraries and apps ship or run with.
+- **The gate** is `npm audit --omit=dev --audit-level=low`, read by `test/maintenance/audit-gate.ts`. Any advisory of any severity against a runtime dependency fails the job. Those are the packages the libraries and apps ship or run with. The one way past it is an exception in the folder's `audit-exceptions.json`, described below.
 - **The report** is the full `npm audit`, dev dependencies included. It never fails the job and is uploaded as the `npm-audit-root` and `npm-audit-docs-site` artifacts, in JSON and in text. Read it after each run. On 2026-11-15 it showed 3 moderate advisories at the root, all from `minimatch` under `@stryker-mutator/core`, with no fixed version Stryker accepts; the docs site showed none.
 
 The same two commands run locally from the root and from `docs-site/`:
 
 ```sh
-npm audit --omit=dev --audit-level=low   # the gate
-npm audit                                # the report
+node test/maintenance/audit-gate.ts docs-site   # the gate, run from the root (or with .)
+npm audit                                       # the report, run in the folder
 ```
 
-When the gate fails, update the package (a Dependabot security PR may already be open), or replace it, or record in the PR why the advisory does not reach this code. Do not lower the audit level to make it pass. Composer has no audit step, since wp-hardening's Composer packages are dev tools only and Dependabot keeps them current.
+When the gate fails, update the package (a Dependabot security PR may already be open), or replace it, or record in the PR why the advisory does not reach this code. Do not lower the audit level to make it pass.
+
+An advisory that does not reach this code, and that has no fix the dependency accepts, can get an exception. Each entry of `audit-exceptions.json` names one advisory URL and its package. It says why the advisory does not reach this code and how that was checked, so the next person can check it again. It also sets an expiry date at most 90 days ahead. The gate fails on an expired entry and on an entry that matches no advisory, so the list cannot outlive the reason. Since 2026-12-10, `docs-site/audit-exceptions.json` holds the three `css-what` advisories under `svgo`, until 2027-02-28. The docs build never runs `svgo`, and it passes with `svgo` and `css-what` removed. Composer has no audit step, since wp-hardening's Composer packages are dev tools only and Dependabot keeps them current.
 
 ## Quarterly review of risk areas
 
