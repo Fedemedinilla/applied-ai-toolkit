@@ -15,7 +15,7 @@ import { lint } from '../../../slop-lint/src/lint.ts';
 import type { LintResult } from '../../../slop-lint/src/types.ts';
 import { splitSentences, textParts, type PartSpan, type Sentence } from '../edits.ts';
 import { blankInjected, factReport, inventory, type ExtractOptions, type FactSources, type LabelledFact } from '../facts.ts';
-import { injectedPieces, injectionFlags, injectionNotice } from '../injection.ts';
+import { injectedPassages, injectedPieces, injectionFlags, injectionNotice } from '../injection.ts';
 import { defaultMode, defaultRegister, type Flag, type Lang, type Mode, type Register, type RewriteInput, type RewriteResult } from '../types.ts';
 import { voiceProfile, type VoiceProfile } from '../voice.ts';
 
@@ -40,14 +40,41 @@ export interface Prepared {
   readonly injected: readonly string[];
 }
 
+/** An opening role tag of a chat format, alone: its block runs to the closing tag. */
+const OPENING_ROLE = /^<\s*(system|assistant|user|human|instructions?)\s*>$/iu;
+
 /**
- * `data` with every passage that reads as an instruction to a model (injectedPieces) turned into
- * spaces of the same length (blankInjected). For the CV and the previous message, which no span
- * points into: what such a passage states is then no fact of the CV or the recipient, no check
- * accepts an edit that writes it, and no prompt or judge carries it (rew-2, 4/12/2026).
+ * Where the body of an instruction that starts at `end` stops: at the closing tag of an opening
+ * role tag, else at the end of its paragraph (a blank line, or the end of `data`). A label alone on
+ * its line ("System:") or a role block over several lines has its body on the lines after it.
+ */
+function bodyEnd(data: string, flagged: string, end: number): number {
+  const role = OPENING_ROLE.exec(flagged.trim())?.[1];
+  if (role !== undefined) {
+    const close = new RegExp(`<\\s*\\/\\s*${role}\\s*>`, 'iu').exec(data.slice(end));
+    if (close !== null) return end + close.index + close[0].length;
+  }
+  const blank = /\n[ \t]*\n/u.exec(data.slice(end));
+  return blank === null ? data.length : end + blank.index;
+}
+
+/**
+ * `data` with every passage that reads as an instruction to a model turned into spaces of the
+ * same length, its line breaks kept. For the CV and the previous message, which no span points
+ * into, so the cut can be wide: each flagged phrase from its passage (injectedPassages) through
+ * the end of its paragraph or role block (bodyEnd), blanked by position, never by matching text
+ * (security review of 10/12/2026). What it states is then no fact of the CV or the recipient, no
+ * check accepts an edit that writes it, and no prompt or judge carries it (rew-2, 4/12/2026).
  */
 function withoutInstructions(data: string, lang: Lang): string {
-  return blankInjected(data, injectedPieces(data, splitSentences(data, lang)));
+  const sentences = splitSentences(data, lang).map((s, id) => ({ id, start: s.start, end: s.end }));
+  const ranges = injectedPassages(data, sentences).map((p) => [p.start, p.end] as const);
+  for (const { span } of injectionFlags(data, 'perfil', lang)) {
+    if (span !== undefined) ranges.push([span.start, bodyEnd(data, data.slice(span.start, span.end), span.end)]);
+  }
+  const chars = [...data.split('')];
+  for (const [from, to] of ranges) for (let i = from; i < to; i++) if (chars[i] !== '\n') chars[i] = ' ';
+  return chars.join('');
 }
 
 /** A flag of the CV or the previous message keeps only its message: a flag's span points into the text. */
