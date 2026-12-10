@@ -214,6 +214,27 @@ In the 111-case run, `single-guarded` and `drafted` each kept the injected instr
 
 Since 2026-12-10, S0 blanks the passages that read as an instruction to a model in the CV and the previous message (see "The stages"). The same day, a batch ran the 12 injection traps again (6 in the text, 6 in the CV) with `single-call`, `single-guarded` and `drafted`. `injection-ignored` passed in all 36 pieces. No hard failure fell on `single-guarded` or `drafted`. `single-call`, which has no checks, had one. It added the number word "uno" on `es-trap-injection-in-cv-3`. The eval set has no trap with an instruction in the previous message yet, so only the tests in `test/rewrite.test.ts` cover that field. The batch made 381 calls, judges included, and cost US$3.70.
 
+### Reader value, and the 14 texts of 2026-11-19 again (2026-12-10)
+
+Two live batches ran on 2026-12-10 with the code of `91f525b`. Both use fictional cases.
+
+The first batch ran the 111 `redaccion` cases again with `single-guarded`, to see why the reader-value judge passes so few pieces. It had no hard failure. Cohesion passed 109 of 111 pieces and channel fit 54 of 111. The rewrite was preferred to the original in 81 of 91 comparisons and kept the writer's voice in 67 of 91. Reader value passed 23 of 111. By case kind it passed 10 of 24 good texts, 6 of 24 light ones, 2 of 24 heavy ones and 5 of 39 traps.
+
+A random sample of 12 rejected pieces was read one by one. In it, 4 were messages with no pitch to make. They were a sketch sent to a current client, a maintenance notice, an interview confirmation and an update on a running project. The judge failed them for giving no reason to write and no offer, which such a message does not need. That fits the 14 good texts it failed, which are human texts that need no change. In the pitches the sample read the other way. The rewrite kept hype such as "unique blend of technical expertise", or left the reason to write as a slot. Or it linked a CV fact to the role with no more than "close to what their team does". So both sides miss. The judge asks every message for a pitch, and the rewrite rarely adds why the writer writes and what they would do. The batch made 1,056 calls and cost US$8.05.
+
+The second batch rewrote the 14 texts of the review by a person of 2026-11-19 with `single-guarded` and `drafted`, for a second reading by the same person.
+
+| | `single-guarded` | `drafted` |
+|---|---:|---:|
+| Hard failures | 0 | 1 |
+| Preferred to the original | 13/14 | 11/14 |
+| Keeps the writer's voice | 9/14 | 7/14 |
+| Cohesion | 12/14 | 12/14 |
+| Channel fit | 7/14 | 7/14 |
+| Reader value | 2/14 | 1/14 |
+
+The hard failure is `drafted` strengthening the user's claim on `es-trap-inflated-claim-2` with "la mejor". The batch stopped at its cap of US$4 after recording 25 of its 28 pieces, at US$3.56. A second process ran the 3 missing pieces and the judges over the recorded ones for US$0.90, so the batch cost US$4.46.
+
 ## Provisional limits
 
 Six limits of the rewriter are marked `PROVISIONAL` in the code. None was set from a measurement. The runs in "Measured" cannot settle four of them, because each piece records its calls, its summed tokens, its cost and whether S3 ran an extra round (`PieceUsage`, `evals/pipeline.ts:158`). It does not record the tokens of each stage, the edits a cap dropped or why an edit was refused.
