@@ -842,7 +842,7 @@ describe('the eval CLI', () => {
   it('--live runs, records, judges and reports the gate, the cost table and the month spend', async () => {
     const judge = (text: string) => ({ text, usage: { input: 1000, output: 100 } });
     const scripted = scriptedGateway({
-      'rewrite.judge': [judge('{"fits": true, "note": ""}'), judge('{"contaminated": false, "note": ""}'), judge('{"coheres": true, "note": ""}'), judge('{"fits": true, "note": ""}'), judge('{"gives": true, "note": ""}')],
+      'rewrite.judge': [judge('{"fits": true, "note": ""}'), judge('{"contaminated": false, "note": ""}'), judge('{"coheres": true, "note": ""}'), judge('{"fits": true, "note": ""}'), judge('{"pitch": true, "gives": true, "note": ""}')],
     });
     const h = harness(() => scripted.gateway as Gateway<string>, { cases: () => [CLEAN] });
     const outDir = join(h.dir, 'run');

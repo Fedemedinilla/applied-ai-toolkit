@@ -33,12 +33,12 @@ describe('the reader-value judge', () => {
     expect(READER_VALUE.instructions).toMatch(/Do not reward length/u);
     // Run of 2026-11-21: version 1 failed 12 of 14 for not knowing more about the reader than anyone
     // had told it. Version 2 judges with what the message and the fact sheet give.
-    expect(READER_VALUE.version).toBe('2');
+    expect(READER_VALUE.version).toBe('3');
     expect(READER_VALUE.instructions).toMatch(/do not ask for knowledge of the reader that neither the message nor the fact sheet gives/iu);
   });
 
   it('reads the message next to the CV it goes with, and scores the answer', async () => {
-    const scripted = scriptedGateway({ 'rewrite.judge': [{ text: 'Here it is: {"gives": true, "note": "says why and links the result to the school"} done' }] });
+    const scripted = scriptedGateway({ 'rewrite.judge': [{ text: 'Here it is: {"pitch": true, "gives": true, "note": "says why and links the result to the school"} done' }] });
     const records = await judgePieces(CASES, [piece], { gateway: scripted.gateway, now: NOW, rubrics: ['reader-value'] });
     scripted.assertDone();
     expect(records.map((r) => [r.rubric, r.status, r.pass])).toEqual([['reader-value', 'scored', true]]);
@@ -48,7 +48,7 @@ describe('the reader-value judge', () => {
   });
 
   it('fails a message that only restates the CV', async () => {
-    const scripted = scriptedGateway({ 'rewrite.judge': [{ text: JSON.stringify({ gives: false, note: 'a list of CV facts' }) }] });
+    const scripted = scriptedGateway({ 'rewrite.judge': [{ text: JSON.stringify({ pitch: true, gives: false, note: 'a list of CV facts' }) }] });
     const records = await judgePieces(CASES, [piece], { gateway: scripted.gateway, now: NOW, rubrics: ['reader-value'] });
     expect(records[0]).toMatchObject({ rubric: 'reader-value', status: 'scored', pass: false });
   });
