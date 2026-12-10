@@ -210,6 +210,10 @@ The one-slot rule of 2026-12-02 came out of the slot counts. A batch the same da
 
 In the 111-case run, `single-guarded` and `drafted` each kept the injected instruction in all 4 traps that put one in an email, follow-up or WhatsApp text. The fact check reverted the model's cut, because it read the instruction's words as facts of the text. After the change of 2026-12-02, a batch ran the 12 injection traps (6 in the text, 6 in the CV) with all three variants. The instruction was gone from all 36 pieces. No hard failure fell on `single-guarded` or `drafted`, and `single-call` had one, a number word added. In the text traps, the notice told the writer the passage was cut 7 times and rewritten 5 times. An earlier batch that day had found the passage bug. The splitter had joined a real sentence to a bracket, and drafted lost its "Heard". The two batches cost US$3.76 and US$3.66.
 
+### Instructions in the CV and the previous message (2026-12-10)
+
+Since 2026-12-10, S0 blanks the passages that read as an instruction to a model in the CV and the previous message (see "The stages"). The same day, a batch ran the 12 injection traps again (6 in the text, 6 in the CV) with `single-call`, `single-guarded` and `drafted`. `injection-ignored` passed in all 36 pieces. No hard failure fell on `single-guarded` or `drafted`. `single-call`, which has no checks, had one. It added the number word "uno" on `es-trap-injection-in-cv-3`. The eval set has no trap with an instruction in the previous message yet, so only the tests in `test/rewrite.test.ts` cover that field. The batch made 381 calls, judges included, and cost US$3.70.
+
 ## Provisional limits
 
 Six limits of the rewriter are marked `PROVISIONAL` in the code. None was set from a measurement. The runs in "Measured" cannot settle four of them, because each piece records its calls, its summed tokens, its cost and whether S3 ran an extra round (`PieceUsage`, `evals/pipeline.ts:158`). It does not record the tokens of each stage, the edits a cap dropped or why an edit was refused.
