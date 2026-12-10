@@ -219,7 +219,7 @@ const Gives = z.strictObject({ pitch: z.boolean(), gives: z.boolean(), note: z.s
  * Version 3 (run of 2026-12-10): version 2 asked every message for a pitch and failed 14 of the 24
  * good texts, among them logistics with a current client and an interview confirmation. The judge
  * now says first whether the message is a pitch; one that is not has nothing to pitch and passes,
- * with `pitch: false` in its verdict so a report can count it apart.
+ * with `pitch: false` in its verdict and "no pitch" as its detail, so a report can count it apart.
  */
 export const READER_VALUE: JudgeRubric<z.infer<typeof Gives>> = {
   kind: 'judge',
@@ -240,6 +240,8 @@ export const READER_VALUE: JudgeRubric<z.infer<typeof Gives>> = {
   prompt: (piece, reference) => ['BRIEF', piece.brief, '', 'FACT SHEET', wrapData('perfil', reference), '', piece.text].join('\n'),
   // A message with no pitch to make passes: asking it for one is what version 2 got wrong.
   reduce: (v) => ({ pass: !v.pitch || v.gives, metrics: {} }),
+  // judgeRuns() keeps the detail, not the verdict: the mark lets a stored run count these passes apart.
+  describe: (v) => (v.pitch ? '' : 'no pitch'),
 };
 
 /**
