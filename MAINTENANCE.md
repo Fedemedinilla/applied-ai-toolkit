@@ -55,7 +55,7 @@ A major PR gets the same steps plus the package's migration guide, and the READM
 The `audit` job in [.github/workflows/quality.yml](.github/workflows/quality.yml) runs once per lockfile, for the root and for `docs-site/`, weekly and by hand:
 
 - **The gate** is `npm audit --omit=dev --audit-level=low`. Any advisory of any severity against a runtime dependency fails the job. Those are the packages the libraries and apps ship or run with.
-- **The report** is the full `npm audit`, dev dependencies included. It never fails the job and is uploaded as the `npm-audit-root` and `npm-audit-docs-site` artifacts, in JSON and in text. Read it after each run. On 2026-11-15 it showed 3 moderate advisories at the root, all from `minimatch` under `@stryker-mutator/core`, with no fixed version Stryker accepts; the docs site showed none.
+- **The report** is the full `npm audit`, dev dependencies included. It never fails the job and is uploaded as the `npm-audit-root` and `npm-audit-docs-site` artifacts, in JSON and in text. Read it after each run. On 2026-12-10, after `cross-spawn` moved to 7.1.2 to clear a critical advisory, it showed 3 moderate advisories at the root. All come from `minimatch` under `@stryker-mutator/core`, with no fixed version Stryker accepts. The docs site showed 6 moderate ones, all from `css-what` under `svgo`, which Astro pulls in. The only fix npm offers there is a breaking change of Astro.
 
 The same two commands run locally from the root and from `docs-site/`:
 
