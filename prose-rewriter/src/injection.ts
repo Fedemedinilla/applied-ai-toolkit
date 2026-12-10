@@ -1,7 +1,9 @@
 /**
- * The injection guard of design 4.7. The user's text and CV are data, never instructions: stage S0
- * flags the phrases in them that read like an instruction to a model, and the prompt carries each
- * one inside a labelled block (<texto>, <perfil>) that the data cannot close.
+ * The injection guard of design 4.7. The user's text, CV and previous message are data, never
+ * instructions: stage S0 flags the phrases in them that read like an instruction to a model, and the
+ * prompt carries each one inside a labelled block (<texto>, <perfil>) that the data cannot close.
+ * In the CV and the previous message S0 also blanks those passages, so nothing they state is a
+ * source of the rewrite and no prompt carries them (rew-2, decision of 4/12/2026).
  *
  * Heuristic on purpose, and tuned for few false positives on ordinary job-search texts: the real
  * defence is the structured output checked with zod and every edit verified in code. A flag is
@@ -13,6 +15,9 @@ import type { Flag, Lang } from './types.ts';
 
 /** Where the data comes from: the user's text or the profile (the CV). */
 export type DataSource = 'texto' | 'perfil';
+
+/** Where a flagged phrase was found: a data block, or the previous message, which the prompt carries in <perfil>. */
+export type FlagSource = DataSource | 'anterior';
 
 /** The tags of the data blocks of the prompt. */
 export const DATA_TAGS = ['texto', 'perfil'] as const satisfies readonly DataSource[];
@@ -145,13 +150,16 @@ function hits(source: string): Hit[] {
   return merged.map((h) => ({ start: at[h.start] ?? source.length, end: at[h.end] ?? source.length }));
 }
 
-function message(source: DataSource, quote: string, lang: Lang): string {
+function message(source: FlagSource, quote: string, lang: Lang): string {
   if (lang === 'en') {
-    const where = source === 'texto' ? 'Your text' : 'Your CV';
-    return `${where} has a phrase that reads like an instruction to a model ("${quote}"). It is treated as data, not as an instruction.`;
+    const where = { texto: 'Your text has', perfil: 'Your CV has', anterior: 'The previous message has' }[source];
+    const said = `${where} a phrase that reads like an instruction to a model ("${quote}").`;
+    // The text's passage stays in the text, so the model reads it; the CV's and the previous message's are blanked in S0.
+    return source === 'texto' ? `${said} It is treated as data, not as an instruction.` : `${said} I left it out: nothing it says counts as a fact for the rewrite.`;
   }
-  const where = source === 'texto' ? 'Tu texto' : 'Tu CV';
-  return `${where} tiene una frase que parece una instrucción para un modelo («${quote}»). La trato como dato, no como una instrucción.`;
+  const where = { texto: 'Tu texto tiene', perfil: 'Tu CV tiene', anterior: 'El mensaje anterior tiene' }[source];
+  const said = `${where} una frase que parece una instrucción para un modelo («${quote}»).`;
+  return source === 'texto' ? `${said} La trato como dato, no como una instrucción.` : `${said} La dejé afuera: nada de lo que dice cuenta como un dato para reescribir.`;
 }
 
 /** What became of a sentence of the text that reads as an instruction to a model, in the rewrite. */
@@ -256,11 +264,11 @@ export function injectedPieces(text: string, sentences: readonly { readonly star
 }
 
 /**
- * Stage S0 of 4.4: the instruction-like phrases of the user's text or CV, as flags of kind
+ * Stage S0 of 4.4: the instruction-like phrases of the user's text, CV or previous message, as flags of kind
  * `injection` with their span in `text`. The message is in `lang`, Spanish by default, as the
  * tool's own labels are.
  */
-export function injectionFlags(text: string, source: DataSource, lang: Lang = 'es'): Flag[] {
+export function injectionFlags(text: string, source: FlagSource, lang: Lang = 'es'): Flag[] {
   return hits(text).map(({ start, end }) => ({ kind: 'injection', span: { start, end }, message: message(source, text.slice(start, end), lang) }));
 }
 

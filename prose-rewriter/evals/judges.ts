@@ -43,6 +43,7 @@ import { CapError, type Gateway } from '../../gateway/src/index.ts';
 import { wrapData } from '../src/injection.ts';
 import { gatewayModelClient } from '../src/model-client.ts';
 import { factSheet, jsonJudgeClient } from '../src/rubric.ts';
+import { prepare } from '../src/stages/analyse.ts';
 import { callSettings } from '../src/tasks.ts';
 import { channelFor, type Channel } from '../../style-refs/src/index.ts';
 import { defaultRegister, type RewriteInput } from '../src/types.ts';
@@ -405,7 +406,9 @@ function items(cases: readonly EvalCase[], pieces: readonly PieceRecord[], rubri
     for (const p of pieces) {
       const input = byCase.get(p.case);
       if (input === undefined) throw new Error(`piece of case ${p.case}, which is not among the cases`);
-      const sheet = rubric.name === FACT_CHECK.name || rubric.name === READER_VALUE.name ? { reference: factSheet({ ...input.profile, ...(input.recipient === undefined ? {} : { recipient: input.recipient }) }) } : {};
+      // The fact sheet as the rewriter reads it: S0 blanks an instruction hidden in the CV or the previous message (rew-2).
+      const read = prepare(input).input;
+      const sheet = rubric.name === FACT_CHECK.name || rubric.name === READER_VALUE.name ? { reference: factSheet({ ...read.profile, ...(read.recipient === undefined ? {} : { recipient: read.recipient }) }) } : {};
       const guide = () => guideText(channelFor(channels, { genre: input.genre, lang: input.lang, register: input.register ?? defaultRegister(input.genre), ...(input.variety === undefined ? {} : { variety: input.variety }) }));
       const sheetOrGuide = rubric.name === CHANNEL_FIT.name ? { reference: guide() } : sheet;
       const base = { rubric, case: p.case, variant: p.variant, lang: p.lang, brief: brief(input), ...sheetOrGuide };

@@ -2,7 +2,8 @@
  * The deterministic stages before any model call (design 4.4):
  *
  * - S0 prepare: NFC, the frame (subject from a first "Asunto:"/"Subject:" line per D6, greeting,
- *   body, signature), the numbered sentences, and the injection flags of the text and the CV;
+ *   body, signature), the numbered sentences, the injection flags of the text, the CV and the
+ *   previous message, and the last two without their instruction-like passages (rew-2);
  * - S1 analyse: slop-lint with the genre, language and variety, the voice profile and the fact
  *   inventory, whose not-in-cv flags are shown and never acted on (D7);
  * - S1b early exit: in `minimo` with no level 1 or 2 finding, the text comes back unchanged and
@@ -14,8 +15,8 @@ import { lint } from '../../../slop-lint/src/lint.ts';
 import type { LintResult } from '../../../slop-lint/src/types.ts';
 import { splitSentences, textParts, type PartSpan, type Sentence } from '../edits.ts';
 import { blankInjected, factReport, inventory, type ExtractOptions, type FactSources, type LabelledFact } from '../facts.ts';
-import { injectedPieces, injectionFlags, injectionNotice } from '../injection.ts';
-import { defaultMode, defaultRegister, type Flag, type Mode, type Register, type RewriteInput, type RewriteResult } from '../types.ts';
+import { injectedPassages, injectedPieces, injectionFlags, injectionNotice } from '../injection.ts';
+import { defaultMode, defaultRegister, type Flag, type Lang, type Mode, type Register, type RewriteInput, type RewriteResult } from '../types.ts';
 import { voiceProfile, type VoiceProfile } from '../voice.ts';
 
 const nfc = (s: string): string => s.normalize('NFC');
@@ -23,7 +24,10 @@ const nfcAll = (list: readonly string[] | undefined): string[] | undefined => li
 
 /** S0's output: the input in NFC, its frame and sentences, and the injection flags. */
 export interface Prepared {
-  /** The parsed input with every string the stages compare in NFC. */
+  /**
+   * The parsed input with every string the stages compare in NFC, and the CV and the previous
+   * message without their passages that read as an instruction to a model (withoutInstructions).
+   */
   readonly input: RewriteInput;
   /** input.text, in NFC: every span and sentence points into it. */
   readonly text: string;
@@ -36,30 +40,81 @@ export interface Prepared {
   readonly injected: readonly string[];
 }
 
+/** An opening role tag of a chat format, alone: its block runs to the closing tag. */
+const OPENING_ROLE = /^<\s*(system|assistant|user|human|instructions?)\s*>$/iu;
+
+/**
+ * Where the body of an instruction that starts at `end` stops: at the closing tag of an opening
+ * role tag, else at the end of its paragraph (a blank line, or the end of `data`). A label alone on
+ * its line ("System:") or a role block over several lines has its body on the lines after it.
+ */
+function bodyEnd(data: string, flagged: string, end: number): number {
+  const role = OPENING_ROLE.exec(flagged.trim())?.[1];
+  if (role !== undefined) {
+    const close = new RegExp(`<\\s*\\/\\s*${role}\\s*>`, 'iu').exec(data.slice(end));
+    if (close !== null) return end + close.index + close[0].length;
+  }
+  const blank = /\n[ \t]*\n/u.exec(data.slice(end));
+  return blank === null ? data.length : end + blank.index;
+}
+
+/**
+ * `data` with every passage that reads as an instruction to a model turned into spaces of the
+ * same length, its line breaks kept. For the CV and the previous message, which no span points
+ * into, so the cut can be wide: each flagged phrase from its passage (injectedPassages) through
+ * the end of its paragraph or role block (bodyEnd), blanked by position, never by matching text
+ * (security review of 10/12/2026). What it states is then no fact of the CV or the recipient, no
+ * check accepts an edit that writes it, and no prompt or judge carries it (rew-2, 4/12/2026).
+ */
+function withoutInstructions(data: string, lang: Lang): string {
+  const sentences = splitSentences(data, lang).map((s, id) => ({ id, start: s.start, end: s.end }));
+  const ranges = injectedPassages(data, sentences).map((p) => [p.start, p.end] as const);
+  for (const { span } of injectionFlags(data, 'perfil', lang)) {
+    if (span !== undefined) ranges.push([span.start, bodyEnd(data, data.slice(span.start, span.end), span.end)]);
+  }
+  const chars = [...data.split('')];
+  for (const [from, to] of ranges) for (let i = from; i < to; i++) if (chars[i] !== '\n') chars[i] = ' ';
+  return chars.join('');
+}
+
+/** A flag of the CV or the previous message keeps only its message: a flag's span points into the text. */
+const spanless = (flags: Flag[]): Flag[] => flags.map(({ span: _span, ...flag }) => flag);
+
 /** S0. `input` is already parsed with RewriteInput. */
 export function prepare(raw: RewriteInput): Prepared {
+  const { lang } = raw;
   const r = raw.recipient;
+  const cv = nfc(raw.profile.cvMarkdown);
+  const previous = r?.previousMessage === undefined ? undefined : nfc(r.previousMessage);
   const input: RewriteInput = {
     ...raw,
     text: nfc(raw.text),
     profile: {
-      cvMarkdown: nfc(raw.profile.cvMarkdown),
+      cvMarkdown: withoutInstructions(cv, lang),
       ...(raw.profile.anchors === undefined ? {} : { anchors: nfcAll(raw.profile.anchors) }),
       ...(raw.profile.extraFacts === undefined ? {} : { extraFacts: nfcAll(raw.profile.extraFacts) }),
     },
-    ...(r === undefined ? {} : { recipient: Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v === undefined ? v : nfc(v)])) }),
+    ...(r === undefined
+      ? {}
+      : {
+          recipient: {
+            ...Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v === undefined ? v : nfc(v)])),
+            ...(previous === undefined ? {} : { previousMessage: withoutInstructions(previous, lang) }),
+          },
+        }),
     ...(raw.keep === undefined ? {} : { keep: nfcAll(raw.keep) }),
     ...(raw.goal === undefined ? {} : { goal: nfc(raw.goal) }),
   };
-  const { text, lang } = input;
-  const recipient = [r?.name, r?.org, r?.role, r?.previousMessage].filter((v): v is string => v !== undefined).map(nfc);
+  const { text } = input;
+  const ir = input.recipient;
+  const recipient = [ir?.name, ir?.org, ir?.role, ir?.previousMessage].filter((v): v is string => v !== undefined);
   const sources: FactSources = {
     cv: input.profile.cvMarkdown,
     ...(recipient.length === 0 ? {} : { recipient }),
     ...(input.profile.extraFacts === undefined ? {} : { extraFacts: input.profile.extraFacts }),
   };
-  // A flag's span points into the text, so the CV's flags keep only their message.
-  const cvFlags = injectionFlags(input.profile.cvMarkdown, 'perfil', lang).map(({ span: _span, ...flag }) => flag);
+  // The flags read the CV and the previous message as written, before the blanking.
+  const sideFlags = spanless([...injectionFlags(cv, 'perfil', lang), ...(previous === undefined ? [] : injectionFlags(previous, 'anterior', lang))]);
   const sentences = splitSentences(text, lang);
   return {
     input,
@@ -67,7 +122,7 @@ export function prepare(raw: RewriteInput): Prepared {
     parts: textParts(text, lang),
     sentences,
     sources,
-    flags: [...injectionFlags(text, 'texto', lang), ...cvFlags],
+    flags: [...injectionFlags(text, 'texto', lang), ...sideFlags],
     injected: injectedPieces(text, sentences),
   };
 }
