@@ -110,7 +110,7 @@ Write down the date, the versions and the result of each live check in the READM
 Run through this list on the branch that will be merged before the "Version Packages" PR, with the work committed.
 
 1. `npm ci`, then every command of "Run everything" in CONTRIBUTING.md passes as written, among them `npm run check`, `npm test`, the import fences, `npm run pack:check`, `npm run lint:docs` and `npm run build:docs`.
-2. The audit gate passes from the root and from `docs-site/`: `npm audit --omit=dev --audit-level=low`. Read the full report for anything new.
+2. `node test/maintenance/audit-gate.ts .` and `node test/maintenance/audit-gate.ts docs-site` pass, the audit gate for the root and for `docs-site/`. Read the full report for anything new.
 3. No Dependabot PR for a runtime dependency is left open without a decision.
 4. The last Quality run is green, with mutation scores at or above each threshold and no benchmark regression. When a release changes a mutation target, run it again and update the numbers in its README.
 5. The diff-scoped audit has run since the last release: `npm run -s audit:scope -- --base <commit of the last release> --json > scope.json`, with the commit taken from the provenance of the last published version on npm. Before the first release, use 1448515, the head the full audit of 2026-11-15 ended on.

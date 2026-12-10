@@ -54,8 +54,18 @@ export function gate(report: AuditReport, exceptions: readonly AuditException[],
     }
   }
   for (const [name, v] of Object.entries(report.vulnerabilities)) {
+    // npm audit's own gate fails on any listed package, so each one must be explained: by an
+    // advisory of its own, or by a vulnerable package the report also lists.
+    if (v.via.length === 0) problems.push(`${name}: listed as vulnerable with nothing that explains it`);
     for (const via of v.via) {
-      if (typeof via === 'string' || via.url === undefined) continue;
+      if (typeof via === 'string') {
+        if (report.vulnerabilities[via] === undefined) problems.push(`${name}: listed as vulnerable through ${via}, which the report does not list`);
+        continue;
+      }
+      if (via.url === undefined) {
+        problems.push(`${name}: an advisory with no url`);
+        continue;
+      }
       const e = exceptions.find((x) => x.package === name && x.advisory === via.url);
       if (e === undefined) {
         problems.push(`${name}: ${via.url} has no exception`);
