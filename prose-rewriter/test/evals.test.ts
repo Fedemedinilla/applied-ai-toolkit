@@ -314,6 +314,7 @@ describe('the blind judges as a per-piece pass (design 5)', () => {
   });
   const choice = (c: 'A' | 'B') => ({ text: JSON.stringify({ choice: c, note: '' }) });
   const yes = (key: string, value: boolean) => ({ text: JSON.stringify({ [key]: value, note: '' }) });
+  const pitchGives = (value: boolean) => ({ text: JSON.stringify({ pitch: true, gives: value, note: '' }) });
   const noFactDiffers = { text: JSON.stringify({ lost: [], changed: [], added: [], note: '' }) };
 
   it('lists the four judge rubrics of design 5, pairwise twice, cohesion and channel-fit (25/11/2026), reader-value and the fact check', () => {
@@ -349,7 +350,7 @@ describe('the blind judges as a per-piece pass (design 5)', () => {
   it('judges blind through rewrite.judge, maps the choice back through the order, and feeds gate() and decide()', async () => {
     // Every pairwise judge answers "A": whether that is the candidate depends on the order of the case.
     const scripted = scriptedGateway({
-      'rewrite.judge': [choice('A'), choice('A'), choice('A'), yes('same', true), yes('same', false), yes('fits', true), yes('fits', true), yes('contaminated', false), yes('contaminated', true), yes('coheres', true), yes('coheres', false), yes('fits', true), yes('fits', false), yes('gives', true), yes('gives', false), noFactDiffers, noFactDiffers],
+      'rewrite.judge': [choice('A'), choice('A'), choice('A'), yes('same', true), yes('same', false), yes('fits', true), yes('fits', true), yes('contaminated', false), yes('contaminated', true), yes('coheres', true), yes('coheres', false), yes('fits', true), yes('fits', false), pitchGives(true), pitchGives(false), noFactDiffers, noFactDiffers],
     });
     const seen: JudgeRecord[] = [];
     const records = await judgePieces(CASES, [piece('full', pipelined), piece('single-call', single)], { gateway: scripted.gateway, now: NOW, record: (r) => seen.push(r) });
@@ -389,7 +390,7 @@ describe('the blind judges as a per-piece pass (design 5)', () => {
   });
 
   it('does not pay to compare a text with itself, and carries a failed piece to every rubric', async () => {
-    const scripted = scriptedGateway({ 'rewrite.judge': [yes('fits', true), yes('contaminated', false), yes('coheres', true), yes('fits', true), yes('gives', true)] });
+    const scripted = scriptedGateway({ 'rewrite.judge': [yes('fits', true), yes('contaminated', false), yes('coheres', true), yes('fits', true), pitchGives(true)] });
     const failed: PieceRecord = { ...piece('no-style', ''), status: 'failed', error: 'ResponseError: x' } as PieceRecord;
     const records = await judgePieces(CASES, [piece('full', MAIL), failed], { gateway: scripted.gateway, now: NOW });
     scripted.assertDone();
@@ -439,7 +440,7 @@ describe('the blind judges as a per-piece pass (design 5)', () => {
   });
 
   it('records a judge reply it cannot read as failed and goes on', async () => {
-    const scripted = scriptedGateway({ 'rewrite.judge': [{ text: 'I prefer A.' }, yes('same', true), yes('fits', true), yes('contaminated', false), yes('coheres', true), yes('fits', true), yes('gives', true), noFactDiffers] });
+    const scripted = scriptedGateway({ 'rewrite.judge': [{ text: 'I prefer A.' }, yes('same', true), yes('fits', true), yes('contaminated', false), yes('coheres', true), yes('fits', true), pitchGives(true), noFactDiffers] });
     const records = await judgePieces(CASES, [piece('full', pipelined)], { gateway: scripted.gateway, now: NOW });
     scripted.assertDone();
     expect(records.map((r) => [r.rubric, r.status])).toEqual([

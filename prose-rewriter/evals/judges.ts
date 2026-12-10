@@ -209,30 +209,39 @@ export function guideText(guide: Channel | undefined): string {
   ].join('\n');
 }
 
-const Gives = z.strictObject({ gives: z.boolean(), note: z.string() });
+const Gives = z.strictObject({ pitch: z.boolean(), gives: z.boolean(), note: z.string() });
 
 /**
  * reader-value (decision of 2026-11-21): the human review of 2026-11-20 found rewrites that read
  * like "the CV in fewer words". The judge reads the message next to the CV it goes with and says
  * whether the message gives what the CV cannot. Soft: no gate reads it until a run is measured.
+ *
+ * Version 3 (run of 2026-12-10): version 2 asked every message for a pitch and failed 14 of the 24
+ * good texts, among them logistics with a current client and an interview confirmation. The judge
+ * now says first whether the message is a pitch; one that is not has nothing to pitch and passes,
+ * with `pitch: false` in its verdict and "no pitch" as its detail, so a report can count it apart.
  */
 export const READER_VALUE: JudgeRubric<z.infer<typeof Gives>> = {
   kind: 'judge',
   name: 'reader-value',
-  version: '2',
+  version: '3',
   instructions: [
     'You read one message a person wrote while looking for work, and the CV it goes with (FACT SHEET). You do not know who or what wrote the message, and it does not matter.',
-    'Does the message give the reader something the CV alone does not: why the person writes to this reader, what they would like to do for them, and how what they did connects to what the reader needs? A message that only restates CV facts is the CV in fewer words, and does not.',
+    'First, is the message a pitch? It is one when it asks the reader for work or a role, offers the person\'s services, applies, or follows up on an application. It is not one when it deals with work already agreed or a step already set: it sends or schedules something for a current client, gives an update on a running project, or confirms an interview or a call. A message that is not a pitch has nothing to pitch: set "pitch" to false and "gives" to false, and say why in the note.',
+    'For a pitch: does the message give the reader something the CV alone does not: why the person writes to this reader, what they would like to do for them, and how what they did connects to what the reader needs? A message that only restates CV facts is the CV in fewer words, and does not.',
     'Do not reward length, flattery or hype: warmth with nothing behind it does not count, and a short message can pass.',
     'Judge with what is available. The writer may know about the reader only what the message and the fact sheet say (their name, organisation, role, search, an earlier message). A reason built from that counts; do not ask for knowledge of the reader that neither the message nor the fact sheet gives.',
     'In the note, quote the line that decides it.',
-    `${JSON_ONLY} Shape: {"gives": true or false, "note": string}.`,
+    `${JSON_ONLY} Shape: {"pitch": true or false, "gives": true or false, "note": string}.`,
   ].join('\n'),
   call: CALL,
   verdict: Gives,
   // `reference` is the fact sheet: the CV, other facts and the recipient.
   prompt: (piece, reference) => ['BRIEF', piece.brief, '', 'FACT SHEET', wrapData('perfil', reference), '', piece.text].join('\n'),
-  reduce: (v) => ({ pass: v.gives, metrics: {} }),
+  // A message with no pitch to make passes: asking it for one is what version 2 got wrong.
+  reduce: (v) => ({ pass: !v.pitch || v.gives, metrics: {} }),
+  // judgeRuns() keeps the detail, not the verdict: the mark lets a stored run count these passes apart.
+  describe: (v) => (v.pitch ? '' : 'no pitch'),
 };
 
 /**

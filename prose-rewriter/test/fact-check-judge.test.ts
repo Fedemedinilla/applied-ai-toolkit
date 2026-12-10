@@ -46,7 +46,7 @@ const others = () => [
   { text: JSON.stringify({ contaminated: false, note: '' }) },
   { text: JSON.stringify({ coheres: true, note: '' }) },
   { text: JSON.stringify({ fits: true, note: '' }) },
-  { text: JSON.stringify({ gives: true, note: '' }) },
+  { text: JSON.stringify({ pitch: true, gives: true, note: '' }) },
 ];
 const clean = { text: JSON.stringify({ lost: [], changed: [], added: [], note: '' }) };
 
