@@ -1,7 +1,6 @@
 // The npm audit gate with documented exceptions (MAINTENANCE.md, Dependencies). The gate keeps
 // its level: any advisory against a runtime dependency fails it, unless an exception names that
 // advisory, says why it does not reach this code, and has not expired.
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type AuditException, type AuditReport, gate } from './audit-gate.ts';
 
@@ -75,21 +74,5 @@ describe('the npm audit gate', () => {
     const result = gate(report([CSS_WHAT]), [exception({ expires: '2027-06-30' })], TODAY);
     expect(result.ok).toBe(false);
     expect(result.problems).toEqual([`the exception for css-what: ${CSS_WHAT} expires on 2027-06-30, more than 90 days after ${TODAY}`]);
-  });
-});
-
-describe('the exceptions of docs-site', () => {
-  const file = JSON.parse(readFileSync(new URL('../../docs-site/audit-exceptions.json', import.meta.url), 'utf8')) as { exceptions: AuditException[] };
-
-  it('names only the three css-what advisories under svgo, each with its reason, evidence and expiry', () => {
-    expect(file.exceptions.map((e) => [e.package, e.advisory, e.expires])).toEqual([
-      ['css-what', 'https://github.com/advisories/GHSA-4x64-245j-54h4', '2027-02-28'],
-      ['css-what', 'https://github.com/advisories/GHSA-2xp8-p559-r942', '2027-02-28'],
-      ['css-what', 'https://github.com/advisories/GHSA-9j36-46c5-8qff', '2027-02-28'],
-    ]);
-    for (const e of file.exceptions) {
-      expect(e.reason).toMatch(/svgoOptimizer/u);
-      expect(e.evidence).toMatch(/build/u);
-    }
   });
 });

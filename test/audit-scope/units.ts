@@ -97,7 +97,7 @@ export const CROSS: readonly Area[] = [
   {
     id: 'dependencies',
     kind: 'cross',
-    paths: 'package.json, package-lock.json, docs-site/package.json, wp-hardening/composer.json, .github/dependabot.yml and its test',
+    paths: 'package.json, package-lock.json, docs-site/package.json, wp-hardening/composer.json, .github/dependabot.yml and its test, the npm audit gate and its exceptions',
     globs: [
       'package.json',
       'package-lock.json',
@@ -108,6 +108,9 @@ export const CROSS: readonly Area[] = [
       'wp-hardening/composer.lock',
       '.github/dependabot.yml',
       'test/maintenance/dependabot.test.ts',
+      'test/maintenance/audit-gate.ts',
+      'test/maintenance/audit-gate.test.ts',
+      'docs-site/audit-exceptions.json',
     ],
     context: 'npm audit (root and docs-site, with and without --omit=dev), packages declared but unused, used but undeclared (runtime imports resolved only through hoisting), version consistency across workspaces, very fresh pins.',
   },
