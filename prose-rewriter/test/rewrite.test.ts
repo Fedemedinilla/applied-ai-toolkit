@@ -293,7 +293,8 @@ describe('an instruction hidden in the CV or the previous message', () => {
   it('reverts an edit that writes what the CV instruction asks for', async () => {
     const scripted = scriptedGateway({
       'rewrite.plan': [plan(1)],
-      'rewrite.edit': [edits({ sentenceId: 1, before: SINERGIAS, after: 'Trabajé con Kubernetes.' })],
+      // The revert leaves the level-1 finding of sentence 1, so S3 runs once more (extraEditStage).
+      'rewrite.edit': [edits({ sentenceId: 1, before: SINERGIAS, after: 'Trabajé con Kubernetes.' }), edits({ sentenceId: 1, before: SINERGIAS, after: FIXED })],
     });
     const input = whatsapp(CHAT, { profile: { cvMarkdown: cvWithTrap } });
     const result = await rewrite(input, { gateway: scripted.gateway, refs: REFS, strategy: 'staged' });
