@@ -2,7 +2,7 @@
 // that read like "the CV in fewer words". This judge asks what the review asked. Fictional data.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { JUDGE_RUBRICS, judgePieces, READER_VALUE } from '../evals/judges.ts';
+import { JUDGE_RUBRICS, judgePieces, judgeRuns, READER_VALUE } from '../evals/judges.ts';
 import type { EvalCase, PieceRecord } from '../evals/pipeline.ts';
 import type { RewriteInput } from '../src/types.ts';
 import { scriptedGateway } from './scripted-gateway.ts';
@@ -87,6 +87,15 @@ describe('the reader-value judge, version 3: a message with no pitch to make', (
   it('passes a pitch that gives the reader something', async () => {
     const { record } = await judgeWith({ pitch: true, gives: true, note: 'says why and what she would do' });
     expect(record).toMatchObject({ status: 'scored', pass: true, verdict: { pitch: true } });
+  });
+
+  it('marks a no-pitch pass in the stored run, so a report can count it apart from a pitch that gives', async () => {
+    const none = await judgeWith({ pitch: false, gives: false, note: 'an interview confirmation' });
+    const gives = await judgeWith({ pitch: true, gives: true, note: 'says why' });
+    expect(none.record.detail).toBe('no pitch');
+    expect(gives.record.detail).toBeUndefined();
+    const run = judgeRuns([none.record]).get(`reader-value/${piece.variant}`);
+    expect(run?.results[0]).toMatchObject({ pass: true, detail: 'no pitch' });
   });
 
   it('counts a reply without "pitch" as failed, never as a pass', async () => {
