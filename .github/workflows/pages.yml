@@ -14,10 +14,42 @@
 # (v3 called it by the movable v4 tag). Since v4 it leaves dotfiles out; dist/pages has none.
 name: Pages
 
+# Pushes to main that change what the site is built from, and by hand from the Actions tab. The
+# list is the docs (docs-site/ and the files it turns into pages), the five apps with every library
+# folder and data file they import, the root build files and this workflow, without tests. A path
+# that is not listed changes nothing that is published. test/maintenance/pages-paths.test.ts fails
+# when an app imports a file outside the list or a docs page comes from one. A positive pattern
+# after a negative one includes its paths again, so the docs come after the exclusion of tests.
 on:
   push:
     branches:
       - main
+    paths:
+      - 'apps/**'
+      - 'amount-parser/src/**'
+      - 'amount-parser/corpus/**'
+      - 'csp-build-guard/cli.ts'
+      - 'csp-build-guard/src/**'
+      - 'deterministic-sim/src/**'
+      - 'evals/src/**'
+      - 'gateway/src/**'
+      - 'pdf-receipt/src/**'
+      - 'prose-rewriter/src/**'
+      - 'prose-rewriter/evals/cases/**'
+      - 'slop-lint/src/**'
+      - 'style-refs/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.node-version'
+      - 'tsconfig.json'
+      - '.github/workflows/pages.yml'
+      - '!**/test/**'
+      - '!**/*.test.ts'
+      - 'docs-site/**'
+      - '**/README.md'
+      - '**/CASE-STUDY.md'
+      - 'CONTRIBUTING.md'
+      - 'SECURITY.md'
   workflow_dispatch:
 
 permissions:
