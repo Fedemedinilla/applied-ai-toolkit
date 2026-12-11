@@ -1,7 +1,8 @@
 # Runs the same commands as the root README: type check, the Vitest suites, the import fences, the
 # pack check of the npm packages, the app builds and their CSP guard, the site-check unittest suite
 # and slop-lint over the repository's own docs. The docs site build with its link check, the
-# wp-hardening PHPUnit suite and the gateway's SQL against PostgreSQL each have a job of their own.
+# wp-hardening PHPUnit suite and the gateway's SQL against PostgreSQL each have a job of their own;
+# those two run their steps only when their folder changed (.github/scripts/changed.sh).
 # Another job runs the repository's three composite actions (./slop-lint, ./csp-build-guard and
 # ./import-fences) as a user's workflow would, and checks the SARIF each one writes. It does not
 # upload SARIF: that needs security-events: write, which no job here has. Tests make no network
@@ -213,6 +214,8 @@ jobs:
             }
           '
 
+  # The steps run only when the change touches wp-hardening/, this file or changed.sh. Otherwise
+  # the job still runs and passes under its name, so a required check never waits on it.
   php:
     name: wp-hardening (PHP)
     runs-on: ubuntu-latest
@@ -224,10 +227,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+
+      - id: changes
+        name: Did wp-hardening change
+        working-directory: .
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: bash .github/scripts/changed.sh wp-hardening/ .github/workflows/ci.yml .github/scripts/changed.sh
 
       # ubuntu-latest ships PHP and Composer. The plugin needs PHP 8.1 or newer (composer.json
       # pins the platform to 8.1.0); this step fails early if the runner's PHP is older.
       - name: PHP version
+        if: steps.changes.outputs.run == 'true'
         run: |
           php --version
           composer --version
@@ -235,15 +248,19 @@ jobs:
 
       # composer.lock is committed; validate fails if it is out of date with composer.json.
       - name: Validate composer.json and the lock
+        if: steps.changes.outputs.run == 'true'
         run: composer validate --strict --no-check-publish
 
       - name: Install the locked dev dependencies
+        if: steps.changes.outputs.run == 'true'
         run: composer install --no-interaction --no-progress --prefer-dist
 
       - name: Syntax check
+        if: steps.changes.outputs.run == 'true'
         run: find . -path ./vendor -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
 
       - name: PHPUnit
+        if: steps.changes.outputs.run == 'true'
         run: vendor/bin/phpunit
 
   # The gateway's SQL against a real PostgreSQL 16, the version its README names. test.sql checks
@@ -251,7 +268,8 @@ jobs:
   # from separate connections, three rounds, which the PGlite suites (one connection) cannot do:
   # it fails if the advisory lock stops ordering them. upgrade-test.sh runs upgrade.sql over a
   # database built the old way. The service trusts local connections, so the job holds no
-  # password. The runner's psql is the client.
+  # password. The runner's psql is the client. Like php, its steps run only when the change touches
+  # gateway/sql/, this file or changed.sh; the service container starts either way.
   postgres:
     name: Gateway SQL (PostgreSQL)
     runs-on: ubuntu-latest
@@ -275,15 +293,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+
+      - id: changes
+        name: Did the gateway SQL change
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: bash .github/scripts/changed.sh gateway/sql/ .github/workflows/ci.yml .github/scripts/changed.sh
 
       - name: Server version
+        if: steps.changes.outputs.run == 'true'
         run: psql -X -At -d postgres -c 'show server_version'
 
       - name: schema.sql assertions
+        if: steps.changes.outputs.run == 'true'
         run: psql -X -v ON_ERROR_STOP=1 -d postgres -f gateway/sql/test.sql
 
       - name: Concurrent reservations
+        if: steps.changes.outputs.run == 'true'
         run: bash gateway/sql/race.sh
 
       - name: Upgrade of a database created from an older schema
+        if: steps.changes.outputs.run == 'true'
         run: bash gateway/sql/upgrade-test.sh

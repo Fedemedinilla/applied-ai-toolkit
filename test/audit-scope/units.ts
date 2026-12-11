@@ -75,9 +75,9 @@ export const CROSS: readonly Area[] = [
   {
     id: 'ci-workflows-actions',
     kind: 'cross',
-    paths: '.github/workflows/*.yml, */action.yml',
+    paths: '.github/workflows/*.yml, */action.yml, .github/scripts/changed.sh and the tests of it and of the pages.yml paths',
     // The rest of .github/ (the pull request template) has no other home.
-    globs: ['.github/**', '*/action.yml', '.node-version'],
+    globs: ['.github/**', '*/action.yml', '.node-version', 'test/maintenance/changed.test.ts', 'test/maintenance/pages-paths.test.ts'],
     context: 'Script injection, permissions, SHA pins (verify each with git ls-remote against its tag), triggers (forks, pull_request_target), release gating by vars.NPM_RELEASE, OIDC provenance, quality.yml weekly jobs, pages.yml docs step, the Composite actions job. Simulate run: steps locally where possible.',
   },
   {
