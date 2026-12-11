@@ -58,7 +58,7 @@ The parts put an LLM into an application under a spending cap and measure a prom
 
 ## Live demos
 
-The apps that work as static files are published on GitHub Pages at <https://fedemedinilla.github.io/applied-ai-toolkit/>, built and deployed by [.github/workflows/pages.yml](.github/workflows/pages.yml) on every push to `main`. Nothing typed in them leaves the device.
+The apps that work as static files are published on GitHub Pages at <https://fedemedinilla.github.io/applied-ai-toolkit/>, built and deployed by [.github/workflows/pages.yml](.github/workflows/pages.yml). It runs on a push to `main` that changes an app, a library one imports, or the docs. Nothing typed in them leaves the device.
 
 | Demo | Try this |
 |---|---|
