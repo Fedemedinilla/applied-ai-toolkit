@@ -107,6 +107,23 @@ _LANG_PATH_RE = re.compile(r"^/[a-z]{2,3}(?:[-_][a-z]{2,4})?(?:/|$)", re.IGNOREC
 
 # Terms that count in prose only next to a luxury-goods word (or in links and sitemaps).
 _CAUTIOUS_TERMS: frozenset[str] = frozenset({"replica", "slot"})
+# "Casino" and "poker" are also names of playing cards ("naipes casino x12"): in a
+# sitemap URL next to a card word they name a product of the catalog, unless the
+# same URL also carries a word of online gambling.
+_CARD_TERMS: frozenset[str] = frozenset({"casino", "poker"})
+_CARD_WORDS = ("naipe", "naipes", "carta", "cartas", "baraja", "barajas", "mazo", "mazos")
+_GAMBLING_WORDS = ("online", "bono", "bonus", "apuestas", "apuesta", "bet", "dinero", "deposito", "gratis", "jackpot")
+_CARD_RE = re.compile(r"(?<![a-z0-9])(?:" + "|".join(_CARD_WORDS) + r")(?![a-z0-9])")
+_GAMBLING_RE = re.compile(r"(?<![a-z0-9])(?:" + "|".join(_GAMBLING_WORDS) + r")(?![a-z0-9])")
+
+
+def _card_product_terms(norm_url: str, hits: list[str]) -> list[str]:
+    """The weak terms of a sitemap URL that stay once playing-card product names are dropped."""
+    if not _CARD_RE.search(norm_url) or _GAMBLING_RE.search(norm_url):
+        return hits
+    return [h for h in hits if h not in _CARD_TERMS]
+
+
 _CAUTIOUS_CONTEXT = ("reloj", "relojes", "rolex", "watch", "watches", "bolso", "bolsos", "cartera", "carteras", "machine", "machines")
 # Foreign-script characters needed before they count as a signal.
 _SCRIPT_MIN_PROSE = 30
@@ -768,7 +785,9 @@ def evaluate_ext24(obs: "Observations", ctx: "EvalContext") -> "Finding":
       another alphabet (home text beyond 30 characters, a home link beyond 5, a
       sitemap URL beyond 3).
     Never a signal: weak terms in the home prose, in links to the site's own
-    pages, or in the path or text of links to other sites;
+    pages, or in the path or text of links to other sites; "casino" or
+    "poker" in a sitemap URL next to a playing-card word (naipes, cartas,
+    baraja, mazo) and with no online-gambling word (a catalog product);
     language switchers (hreflang, lang, data-gt-lang, plugin classes) and links
     to /ru/, /zh-cn/...; sitemap URLs under a language path or in a language
     the home declares in hreflang (except for strong terms); text inside an
@@ -838,7 +857,7 @@ def evaluate_ext24(obs: "Observations", ctx: "EvalContext") -> "Finding":
                     hits_weak: list[str] = []
                     script = False
                 else:
-                    hits_weak = weak_in(norm)
+                    hits_weak = _card_product_terms(norm, weak_in(norm))
                     script = _script_chars(decoded) >= 3
                 for t in hits_strong:
                     strong.append((t, "mapa del sitio"))
