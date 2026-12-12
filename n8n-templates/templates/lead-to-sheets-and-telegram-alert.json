@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "# Lead to Google Sheets and Telegram alert\n\nReceives a lead, **saves it to Google Sheets** and **pings you on Telegram** right away.\n\n**How it works:** the webhook receives the lead, checks the email, normalizes the fields, appends a row and sends you a Telegram message.\n\n**You need:** a **Google Sheets** credential and a **Telegram bot** (free, created with @BotFather).\n\n**Setup:** follow steps 1 to 3 below.\n\nFree template from kyndredai.com/templates. Runs on n8n 2.x, self-hosted or cloud.",
+        "content": "# Lead to Google Sheets and Telegram alert\n\nReceives a lead, **saves it to Google Sheets** and **pings you on Telegram** right away.\n\n**How it works:** the webhook receives the lead, checks the email, normalizes the fields, appends a row and sends you a Telegram message.\n\n**You need:** a **Google Sheets** credential and a **Telegram bot** (free, created with @BotFather).\n\n**Setup:** follow steps 1 to 3 below.\n\nFree template by Federico Medinilla, federicomedinilla.com. Runs on n8n 2.x, self-hosted or cloud.",
         "height": 291,
         "width": 1260,
         "color": 7

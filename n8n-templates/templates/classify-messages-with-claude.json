@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "# Classify incoming messages with Claude and route them\n\nReceives a message (form, contact page, chat), lets **Claude** classify it as **sales / support / other** with an urgency and a one-line summary, and **routes** it to the matching branch.\n\n**How it works:** the webhook receives the message, empty messages are discarded, Claude classifies it with structured output, and a Switch sends it down the branch for its category.\n\n**You need:** an **Anthropic (Claude)** credential in n8n.\n\n**Setup:** follow steps 1 to 3 below. Each branch ends in a *No Operation* node: connect your real action there (CRM, ticket, alert).\n\nFree template from kyndredai.com/templates. Runs on n8n 2.x, self-hosted or cloud.",
+        "content": "# Classify incoming messages with Claude and route them\n\nReceives a message (form, contact page, chat), lets **Claude** classify it as **sales / support / other** with an urgency and a one-line summary, and **routes** it to the matching branch.\n\n**How it works:** the webhook receives the message, empty messages are discarded, Claude classifies it with structured output, and a Switch sends it down the branch for its category.\n\n**You need:** an **Anthropic (Claude)** credential in n8n.\n\n**Setup:** follow steps 1 to 3 below. Each branch ends in a *No Operation* node: connect your real action there (CRM, ticket, alert).\n\nFree template by Federico Medinilla, federicomedinilla.com. Runs on n8n 2.x, self-hosted or cloud.",
         "height": 333,
         "width": 1416,
         "color": 7

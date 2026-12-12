@@ -64,7 +64,7 @@ describe('rewriteTarget', () => {
     ['../apps/', 'gateway/README.md', `${REPO_URL}/tree/main/apps`],
     ['a%20file.txt', 'gateway/README.md', blob('gateway/a%20file.txt')],
     // Absolute URLs and same-page anchors are left as written.
-    ['https://kyndredai.com/templates', 'gateway/README.md', 'https://kyndredai.com/templates'],
+    ['https://federicomedinilla.com/services/', 'gateway/README.md', 'https://federicomedinilla.com/services/'],
     ['mailto:someone@example.test', 'gateway/README.md', 'mailto:someone@example.test'],
     ['#design-decisions', 'gateway/README.md', '#design-decisions'],
   ])('%s in %s becomes %s', (target, from, expected) => {

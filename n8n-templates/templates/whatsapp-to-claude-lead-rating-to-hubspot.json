@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "# WhatsApp message to Claude lead rating to HubSpot\n\nAn **inbound WhatsApp** arrives, **Claude** extracts the intent, rates the lead (hot / warm / cold) and suggests a reply, and a **contact is created in HubSpot**.\n\n**How it works:** a GET webhook answers Meta's verification. The POST webhook receives events, keeps only inbound text messages, Claude rates each one with structured output, and HubSpot gets a new contact. The last node is where you notify your team or reply.\n\n**You need:** the WhatsApp Cloud API (Meta), an **Anthropic (Claude)** credential and a HubSpot **private app token**.\n\nUse the **official WhatsApp Cloud API**. Unofficial APIs put the number at risk of being banned.\n\nFree template from kyndredai.com/templates. Runs on n8n 2.x, self-hosted or cloud.",
+        "content": "# WhatsApp message to Claude lead rating to HubSpot\n\nAn **inbound WhatsApp** arrives, **Claude** extracts the intent, rates the lead (hot / warm / cold) and suggests a reply, and a **contact is created in HubSpot**.\n\n**How it works:** a GET webhook answers Meta's verification. The POST webhook receives events, keeps only inbound text messages, Claude rates each one with structured output, and HubSpot gets a new contact. The last node is where you notify your team or reply.\n\n**You need:** the WhatsApp Cloud API (Meta), an **Anthropic (Claude)** credential and a HubSpot **private app token**.\n\nUse the **official WhatsApp Cloud API**. Unofficial APIs put the number at risk of being banned.\n\nFree template by Federico Medinilla, federicomedinilla.com. Runs on n8n 2.x, self-hosted or cloud.",
         "height": 312,
         "width": 1416,
         "color": 7

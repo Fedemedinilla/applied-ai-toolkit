@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "# Lead to Google Sheets and welcome email\n\nReceives a lead from your form, **saves it to Google Sheets** and sends an **automatic welcome email** from Gmail.\n\n**How it works:** the webhook receives the lead, checks the email, normalizes the fields, appends a row and sends the welcome email.\n\n**You need:** a **Google Sheets** credential and a **Gmail** credential (one Google account works for both).\n\n**Setup:** follow steps 1 to 3 below.\n\nFree template from kyndredai.com/templates. Runs on n8n 2.x, self-hosted or cloud.",
+        "content": "# Lead to Google Sheets and welcome email\n\nReceives a lead from your form, **saves it to Google Sheets** and sends an **automatic welcome email** from Gmail.\n\n**How it works:** the webhook receives the lead, checks the email, normalizes the fields, appends a row and sends the welcome email.\n\n**You need:** a **Google Sheets** credential and a **Gmail** credential (one Google account works for both).\n\n**Setup:** follow steps 1 to 3 below.\n\nFree template by Federico Medinilla, federicomedinilla.com. Runs on n8n 2.x, self-hosted or cloud.",
         "height": 291,
         "width": 1260,
         "color": 7

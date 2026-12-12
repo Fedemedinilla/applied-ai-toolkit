@@ -1,6 +1,6 @@
 # n8n workflow templates
 
-Thirteen n8n workflows for small businesses: lead capture, payment intake, invoicing, booking confirmations, and five flows where Claude classifies, rates, summarizes or writes text. I publish them for free at [kyndredai.com/templates](https://kyndredai.com/templates). This folder holds the English versions and a test suite that checks each file before it is published. This README explains the parts that are easy to get wrong in n8n. Webhooks arrive unsigned, payment notifications repeat, JSON bodies get built by string interpolation, and model output reaches a CRM without a schema.
+Thirteen n8n workflows for small businesses: lead capture, payment intake, invoicing, booking confirmations, and five flows where Claude classifies, rates, summarizes or writes text. They are free to use. I first published them in Spanish, and this folder holds the English versions and a test suite that checks each file before it is published. This README explains the parts that are easy to get wrong in n8n. Webhooks arrive unsigned, payment notifications repeat, JSON bodies get built by string interpolation, and model output reaches a CRM without a schema.
 
 Preparing this folder found two real bugs in the published versions. The invoicing flow would invoice pending and rejected payments, once per repeated notification. Every Sheets append ran submitted text as a formula. Both are fixed here, and a test fails if either comes back. Running every node of every workflow found six more, listed under [Bugs the node tests found](#bugs-the-node-tests-found).
 
@@ -118,7 +118,7 @@ These are the rules the templates follow, with the exceptions listed under Limit
 
 ## Changes from the published versions
 
-The files on kyndredai.com are in Spanish. Node names, notes, prompts and field names were translated. An n8n expression references nodes by name, so every `$('...')` was renamed with its node, and the tests check that each one resolves. These changes were also made while preparing this folder.
+The published files are in Spanish. Node names, notes, prompts and field names were translated. An n8n expression references nodes by name, so every `$('...')` was renamed with its node, and the tests check that each one resolves. These changes were also made while preparing this folder.
 
 - Removed `webhookId` from every node. With a static path the production URL is `/webhook/<path>`, so the id carried no configuration, only a link to the original instance. Removed the brand from names and paths. Each lead webhook got its own path, since the three published lead templates shared one and n8n refuses to activate two workflows on the same method and path.
 - The signature check compares in constant time on byte length, builds the manifest from the parts present, accepts only numeric payment ids, and fails closed on the placeholder secret.

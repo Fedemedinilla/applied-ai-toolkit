@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "# Tiendanube order to Google Sheets and WhatsApp\n\nWhen a **new order** arrives in Tiendanube, it fetches the order, **logs it to Google Sheets** and sends the customer a **WhatsApp confirmation**.\n\n**How it works:** webhook (order/created), payload check, order fetched from the Tiendanube API, normalized, Google Sheets, WhatsApp template message to the customer.\n\n**You need:** a Tiendanube app with its **access token**, Google Sheets and the **WhatsApp Cloud API** (Meta) with an approved message template, or another WhatsApp provider.\n\nTiendanube only sends the order `id`, so the full order is fetched from the API.\n\nFree template from kyndredai.com/templates. Runs on n8n 2.x, self-hosted or cloud.",
+        "content": "# Tiendanube order to Google Sheets and WhatsApp\n\nWhen a **new order** arrives in Tiendanube, it fetches the order, **logs it to Google Sheets** and sends the customer a **WhatsApp confirmation**.\n\n**How it works:** webhook (order/created), payload check, order fetched from the Tiendanube API, normalized, Google Sheets, WhatsApp template message to the customer.\n\n**You need:** a Tiendanube app with its **access token**, Google Sheets and the **WhatsApp Cloud API** (Meta) with an approved message template, or another WhatsApp provider.\n\nTiendanube only sends the order `id`, so the full order is fetched from the API.\n\nFree template by Federico Medinilla, federicomedinilla.com. Runs on n8n 2.x, self-hosted or cloud.",
         "height": 291,
         "width": 1780,
         "color": 7
