@@ -13,7 +13,7 @@ git add .changeset/*.md    # commit it with the change
 
 A change that needs no release (a test, a README typo) needs no changeset.
 
-No package has been published yet. The first release of each is the version in its `package.json`, and it carries everything the folder does today, so no changeset describes a change against it. For `gateway/`, `import-fences/` and `csp-build-guard/` that is 0.1.0. For `slop-lint/` it is 0.2.0, which also carries genres; [`slop-lint/CHANGELOG.md`](../slop-lint/CHANGELOG.md) describes it. Changesets start with the first change after each first release is on npm.
+The first release of each package was published by hand on 2026-12-09: 0.1.0 for `gateway/`, `import-fences/` and `csp-build-guard/`, and 0.2.0 for `slop-lint/`, which also carried genres. Every release after it comes from a changeset and the workflow below; each package's `CHANGELOG.md` lists them.
 
 ## What happens on main
 

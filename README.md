@@ -185,7 +185,7 @@ Node 24 (the version is in `.node-version`), Python 3.11 or newer for site-check
 
 ## Packages
 
-Four folders are prepared as npm packages. None is published yet.
+Four folders are published as npm packages. The first version of each was published by hand on 2026-12-09, and every version since comes from CI with npm provenance.
 
 | Package | Folder | What it ships |
 |---|---|---|

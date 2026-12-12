@@ -16,7 +16,7 @@ How these pieces show up in client work is on [How I build](https://federicomedi
 npm install @fedemedinilla/claude-gateway zod
 ```
 
-The package is prepared but not yet published, as the [root README](../../README.md#packages) says. Until it is, run it from a clone of the repository:
+To run its tests instead, from a clone of the repository:
 
 ```sh
 npm ci
@@ -43,7 +43,7 @@ npm install @fedemedinilla/slop-lint
 npx slop-lint letter.txt --lang en
 ```
 
-This package is not yet published either ([root README](../../README.md#packages)). From a clone:
+From a clone, without installing it:
 
 ```sh
 node slop-lint/cli.ts slop-lint/fixtures/cover-letters/en-before.txt --lang en
