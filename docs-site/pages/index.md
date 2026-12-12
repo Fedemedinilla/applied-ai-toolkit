@@ -51,6 +51,6 @@ node slop-lint/cli.ts slop-lint/fixtures/cover-letters/en-before.txt --lang en
 
 ## The rest of the toolkit
 
-The sidebar groups the other folders as the root README does: LLM in production, security, data and correctness, then testing, writing, automation and process. The apps come last. Four of them run in the browser as [live demos](https://fedemedinilla.github.io/applied-ai-toolkit/), with no account, and nothing typed in them leaves the device.
+The sidebar groups the other folders as the root README does: LLM in production, security, data and correctness, then testing, writing, automation and process. The apps come last. Five of them run in the browser as [live demos](https://fedemedinilla.github.io/applied-ai-toolkit/), with no account, and nothing typed in them leaves the device.
 
 The code is under the [MIT license](../../LICENSE). To send a change, read [Contributing](../../CONTRIBUTING.md); to report a vulnerability, read [Security](../../SECURITY.md).
