@@ -4,7 +4,7 @@ No WordPress API gives dates. This table maps each major branch x.y to the
 release date of x.y.0, taken from wordpress.org/documentation/article/
 wordpress-versions/ and, for 3.0 to
 4.9, from wordpress.org/documentation/article/wordpress-versions-0-7-to-4-9/
-(verified 2026-10-09). UPDATE IT WITH
+(verified 2026-10-09; 7.2 added 2026-12-12). UPDATE IT WITH
 EACH MAJOR RELEASE (about three per year); a branch missing from the table gives
 no age, so EXT-02 prints no age for it (no number without measurement).
 Age is measured from the branch's x.y.0 date, never from the point release
@@ -17,7 +17,7 @@ import datetime as dt
 import math
 import re
 
-VERIFIED_AT = dt.date(2026, 10, 8)
+VERIFIED_AT = dt.date(2026, 12, 12)
 
 BRANCH_RELEASES: dict[str, dt.date] = {
     # 3.0 to 4.9 added and checked one by one on
@@ -71,6 +71,7 @@ BRANCH_RELEASES: dict[str, dt.date] = {
     "6.9": dt.date(2025, 12, 2),
     "7.0": dt.date(2026, 5, 20),
     "7.1": dt.date(2026, 8, 19),
+    "7.2": dt.date(2026, 12, 8),
 }
 
 
