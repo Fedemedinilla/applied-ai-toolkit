@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "# MercadoPago payment to Google Sheets\n\nWhen a payment notification arrives from MercadoPago, it **verifies the signature**, fetches the payment, drops repeated notifications and **appends it to a sheet**, then hands off to an alert step.\n\n**How it works:** webhook, `x-signature` HMAC check, payment fetched from the MercadoPago API, deduplicated by payment id and status, normalized, Google Sheets.\n\n**You need:** your MercadoPago **webhook secret** (step 1), a MercadoPago **access token** (Header Auth credential) and a Google Sheets credential.\n\n**Test with test credentials before production.** Check the signature against a real MercadoPago notification before you trust it.\n\nFree template from kyndredai.com/templates. Runs on n8n 2.x, self-hosted or cloud.",
+        "content": "# MercadoPago payment to Google Sheets\n\nWhen a payment notification arrives from MercadoPago, it **verifies the signature**, fetches the payment, drops repeated notifications and **appends it to a sheet**, then hands off to an alert step.\n\n**How it works:** webhook, `x-signature` HMAC check, payment fetched from the MercadoPago API, deduplicated by payment id and status, normalized, Google Sheets.\n\n**You need:** your MercadoPago **webhook secret** (step 1), a MercadoPago **access token** (Header Auth credential) and a Google Sheets credential.\n\n**Test with test credentials before production.** Check the signature against a real MercadoPago notification before you trust it.\n\nFree template by Federico Medinilla, federicomedinilla.com. Runs on n8n 2.x, self-hosted or cloud.",
         "height": 291,
         "width": 2222,
         "color": 7

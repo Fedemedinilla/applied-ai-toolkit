@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "# Incoming email triage with Claude and a draft reply\n\nFor each incoming email, **Claude** classifies it (category and urgency) and **writes a suggested reply**. The email gets a Gmail **label** for its category, plus an urgent label when it needs a fast answer, and the reply is saved as a **draft** for you to review and send.\n\n**How it works:** the Gmail Trigger picks up the email, Claude classifies it and writes the reply, the email is labeled and a **draft** is created in the same thread. Nothing is sent automatically.\n\n**You need:** a **Gmail** credential and an **Anthropic (Claude)** credential.\n\n**Setup:** follow steps 1 to 3 below.\n\nFree template from kyndredai.com/templates. Runs on n8n 2.x, self-hosted or cloud.",
+        "content": "# Incoming email triage with Claude and a draft reply\n\nFor each incoming email, **Claude** classifies it (category and urgency) and **writes a suggested reply**. The email gets a Gmail **label** for its category, plus an urgent label when it needs a fast answer, and the reply is saved as a **draft** for you to review and send.\n\n**How it works:** the Gmail Trigger picks up the email, Claude classifies it and writes the reply, the email is labeled and a **draft** is created in the same thread. Nothing is sent automatically.\n\n**You need:** a **Gmail** credential and an **Anthropic (Claude)** credential.\n\n**Setup:** follow steps 1 to 3 below.\n\nFree template by Federico Medinilla, federicomedinilla.com. Runs on n8n 2.x, self-hosted or cloud.",
         "height": 333,
         "width": 896,
         "color": 7

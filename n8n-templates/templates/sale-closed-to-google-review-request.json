@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "# Sale closed to Google review request\n\nWhen a sale closes or a job is done, it emails the customer **asking for a Google review** with your direct link, **once per email address**, and logs who was asked.\n\n**How it works:** webhook (sale or job completed), customer fields, email check, skip anyone already asked, review email, row in Google Sheets.\n\n**You need:** your Google Business Profile **review link**, a Gmail credential and Google Sheets.\n\nReviews feed the answers Google shows for your business. Asking right after a good experience, every time, is what gets them.\n\nFree template from kyndredai.com/templates. Runs on n8n 2.x, self-hosted or cloud.",
+        "content": "# Sale closed to Google review request\n\nWhen a sale closes or a job is done, it emails the customer **asking for a Google review** with your direct link, **once per email address**, and logs who was asked.\n\n**How it works:** webhook (sale or job completed), customer fields, email check, skip anyone already asked, review email, row in Google Sheets.\n\n**You need:** your Google Business Profile **review link**, a Gmail credential and Google Sheets.\n\nReviews feed the answers Google shows for your business. Asking right after a good experience, every time, is what gets them.\n\nFree template by Federico Medinilla, federicomedinilla.com. Runs on n8n 2.x, self-hosted or cloud.",
         "height": 291,
         "width": 1780,
         "color": 7

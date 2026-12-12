@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "# Scheduled report written by Claude\n\nEvery day (or at the frequency you pick), it fetches data from your source, **Claude** turns it into a short report, and it is emailed to you.\n\n**How it works:** the schedule fires, an HTTP request fetches the data, all items are combined into one, Claude writes the summary, Gmail sends it.\n\n**You need:** an **Anthropic (Claude)** credential and a **Gmail** credential.\n\n**Setup:** follow steps 1 to 4 below.\n\nFree template from kyndredai.com/templates. Runs on n8n 2.x, self-hosted or cloud.",
+        "content": "# Scheduled report written by Claude\n\nEvery day (or at the frequency you pick), it fetches data from your source, **Claude** turns it into a short report, and it is emailed to you.\n\n**How it works:** the schedule fires, an HTTP request fetches the data, all items are combined into one, Claude writes the summary, Gmail sends it.\n\n**You need:** an **Anthropic (Claude)** credential and a **Gmail** credential.\n\n**Setup:** follow steps 1 to 4 below.\n\nFree template by Federico Medinilla, federicomedinilla.com. Runs on n8n 2.x, self-hosted or cloud.",
         "height": 291,
         "width": 1260,
         "color": 7

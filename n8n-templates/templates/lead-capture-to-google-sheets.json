@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "# Lead capture to Google Sheets\n\nReceives submissions from your form or landing page and saves each one as a row in Google Sheets.\n\n**How it works:** the webhook receives the lead, checks that it has a valid email, normalizes the fields and appends a row.\n\n**You need:** a Google Sheets credential (OAuth) and a sheet with the headers: name, email, message, received_at.\n\n**Setup:** follow steps 1 to 3 below.\n\nFree template from kyndredai.com/templates. Runs on n8n 2.x, self-hosted or cloud.",
+        "content": "# Lead capture to Google Sheets\n\nReceives submissions from your form or landing page and saves each one as a row in Google Sheets.\n\n**How it works:** the webhook receives the lead, checks that it has a valid email, normalizes the fields and appends a row.\n\n**You need:** a Google Sheets credential (OAuth) and a sheet with the headers: name, email, message, received_at.\n\n**Setup:** follow steps 1 to 3 below.\n\nFree template by Federico Medinilla, federicomedinilla.com. Runs on n8n 2.x, self-hosted or cloud.",
         "height": 312,
         "width": 1000,
         "color": 7
