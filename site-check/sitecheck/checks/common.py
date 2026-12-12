@@ -37,6 +37,9 @@ REASON_PSI_OUTSIDE = "la herramienta de Google terminó en otra dirección"
 REASON_BROWSER_FOCUS = "el foco con teclado requiere una prueba en navegador"
 REASON_BROWSER_REFLOW = "el ajuste a 320 píxeles y el zoom al 200 % requieren una prueba en navegador"
 REASON_CONTROL_SLOW = "la conexión desde donde se midió estaba lenta; se repite"
+# The control answered with a block (429, 403, an anti-bot page): the instrument
+# failed, and nothing says the connection was slow.
+REASON_CONTROL_REFUSED = "el sitio de control no dejó medir su tiempo de respuesta; se repite"
 REASON_DNS_CONTROL = "la consulta de control del correo falló; se repite"
 
 

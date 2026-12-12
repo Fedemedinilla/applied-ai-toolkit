@@ -98,6 +98,25 @@ class Ext20Test(unittest.TestCase):
         self.assertEqual(f.reason, common.REASON_CONTROL_SLOW)
         self.assertEqual(self.evaluate([700, None, None], [300, 320, 310]).state, State.NO_VERIFICADO)
 
+    def test_a_control_that_refuses_is_not_a_slow_connection(self) -> None:
+        # The control answered 429 (or an anti-bot page) every time: the instrument
+        # failed, and the reason must not blame the connection's speed.
+        series = TtfbSeries(
+            site=[TtfbSample(HOME, v, 200) for v in (300, 320, 310)],
+            control=[TtfbSample("https://control.test/", 40, 429) for _ in range(3)],
+        )
+        obs = make_obs(html_page(), ttfb=series)
+        f = speed.evaluate_ext20(obs, make_ctx(obs))
+        self.assertEqual(f.state, State.NO_VERIFICADO)
+        self.assertEqual(f.reason, common.REASON_CONTROL_REFUSED)
+        self.assertNotIn("lenta", f.reason)
+        challenged = TtfbSeries(
+            site=[TtfbSample(HOME, v, 200) for v in (300, 320, 310)],
+            control=[TtfbSample("https://control.test/", 50, 200, challenged=True) for _ in range(3)],
+        )
+        obs = make_obs(html_page(), ttfb=challenged)
+        self.assertEqual(speed.evaluate_ext20(obs, make_ctx(obs)).reason, common.REASON_CONTROL_REFUSED)
+
 
 class Ext21Test(unittest.TestCase):
     def evaluate(self, total: int, images: int):

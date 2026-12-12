@@ -419,13 +419,20 @@ def _valid_samples(samples) -> list[float]:
     return out
 
 
+def _refused(sample) -> bool:
+    """A control answer that blocked the measurement: an anti-bot page or a 4xx/5xx status."""
+    return bool(sample.challenged) or (sample.status is not None and sample.status >= 400)
+
+
 def evaluate_ext20(obs: "Observations", ctx: "EvalContext") -> "Finding":
     """EXT-20 · tiempo de respuesta del servidor.
 
     Median of the valid site samples (challenged or errored ones discarded):
     <= 800 ms APROBADO, > 800 ms FALLA. NO_VERIFICADO when fewer than 2 valid
     site samples, or the control median is > 800 ms or the control failed
-    (REASON_CONTROL_SLOW: the instrument failed, not the site).
+    (REASON_CONTROL_SLOW: the instrument failed, not the site). When the control
+    answered with a block (429, 403, an anti-bot page) the reason is
+    REASON_CONTROL_REFUSED, which does not blame the connection's speed.
     measured keys: ttfb_ms_median, control_ms_median, site_samples,
     control_samples. Evidence: ttfb.json.
 
@@ -459,6 +466,8 @@ def evaluate_ext20(obs: "Observations", ctx: "EvalContext") -> "Finding":
         measured["control"] = "no aplica: el sitio medido es el de control"
         if site_median > TTFB_GOOD_MS:
             return not_verified(spec, REASON_NO_CONTROL, measured=measured)
+    elif len(control) < 2 and any(_refused(s) for s in obs.ttfb.control):
+        return not_verified(spec, common.REASON_CONTROL_REFUSED, measured=measured)
     elif len(control) < 2 or control_median is None or control_median > TTFB_GOOD_MS:
         return not_verified(spec, common.REASON_CONTROL_SLOW, measured=measured)
     evidence = [artifacts.TTFB]
