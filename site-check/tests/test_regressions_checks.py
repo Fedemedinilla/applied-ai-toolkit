@@ -70,6 +70,35 @@ class Ext24FalsePositivesTest(unittest.TestCase):
         sm = SitemapFetch(url=f"{BASE}/sitemap.xml", declared=True, valid=True, doc=SitemapDoc(DocKind.URLSET, locs))
         self.assertEqual(self.ext24("<p>Hola</p>", sitemaps=[sm]).state, State.FALLA)
 
+    def test_playing_cards_in_a_catalog_sitemap_are_products(self) -> None:
+        # A wholesale shop sells playing cards whose names carry "casino" or "poker".
+        # Its product pages are not injected spam pages. Fictional catalog.
+        locs = [
+            f"{BASE}/jugueteria-naipes-casino-x12-cod-55--det--101",
+            f"{BASE}/jugueteria-naipes-poker-plastificado-x54--det--102",
+            f"{BASE}/cartas-casino-de-40-x12--det--103",
+            f"{BASE}/baraja-poker-mini--det--104",
+            f"{BASE}/chocolates-surtidos-x24--det--105",
+        ]
+        sm = SitemapFetch(url=f"{BASE}/sitemap.xml", declared=True, valid=True, doc=SitemapDoc(DocKind.URLSET, locs))
+        f = self.ext24("<p>Hola</p>", sitemaps=[sm])
+        self.assertNotEqual(f.state, State.FALLA)
+        self.assertFalse(f.hack_signal)
+        self.assertEqual(f.measured["sitemap_spam_urls"], 0)
+
+    def test_injected_gambling_pages_still_fire_beside_card_words(self) -> None:
+        locs = [
+            f"{BASE}/casino-online-bono-gratis/",
+            f"{BASE}/poker-online-dinero-real/",
+            f"{BASE}/naipes-casino-online-apuestas/",
+            f"{BASE}/institucional/",
+        ]
+        sm = SitemapFetch(url=f"{BASE}/sitemap.xml", declared=True, valid=True, doc=SitemapDoc(DocKind.URLSET, locs))
+        f = self.ext24("<p>Hola</p>", sitemaps=[sm])
+        self.assertEqual(f.state, State.FALLA)
+        self.assertTrue(f.hack_signal)
+        self.assertEqual(f.measured["sitemap_spam_urls"], 3)
+
 
 # ---------------------------------------------------------------------------
 # the name in the title, by meaningful words

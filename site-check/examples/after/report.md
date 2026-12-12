@@ -124,7 +124,7 @@ Eso solo se revisa con acceso autorizado al sitio.
 
 ## Cómo se midió
 
-Herramientas: la herramienta de velocidad de Google (PageSpeed), la lectura de las respuestas del servidor, la consulta del DNS del dominio, la consulta pública del registro del dominio y la lista de bloqueo de Spamhaus. Condiciones: 18/11/2026, de 10:00 a 10:00, desde Buenos Aires; celular, tres corridas con el valor del medio, y computadora, una corrida; tiempo del servidor medido tres veces, con un sitio de control en el mismo momento. Se hicieron 24 pedidos a su sitio en 1 minuto, de a uno por vez y con pausas. Las mediciones y las salidas completas quedan a disposición, y el anexo técnico con el estado de cada chequeo va aparte.
+Herramientas: la herramienta de velocidad de Google (PageSpeed), la lectura de las respuestas del servidor, la consulta del DNS del dominio, la consulta pública del registro del dominio y la lista de bloqueo de Spamhaus. Condiciones: 18/11/2026, de 10:00 a 10:00, hora de Argentina; celular, tres corridas con el valor del medio, y computadora, una corrida; tiempo del servidor medido tres veces, con un sitio de control en el mismo momento. Se hicieron 24 pedidos a su sitio en 1 minuto, de a uno por vez y con pausas. Las mediciones y las salidas completas quedan a disposición, y el anexo técnico con el estado de cada chequeo va aparte.
 
 ---
 

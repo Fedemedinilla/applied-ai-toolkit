@@ -39,7 +39,7 @@ Prueba de laboratorio de Google, con la caché del navegador vacía.
 
 ### Servidor
 
-Tres pedidos seguidos a la página principal, sin caché propia, desde Buenos Aires; el sitio de control se midió en el mismo momento.
+Tres pedidos seguidos a la página principal, sin caché propia; el sitio de control se midió en el mismo momento.
 
 | Qué se midió | Antes · 14/10/2026 | Después · 18/11/2026 | Cambio | Qué significa |
 |---|---|---|---|---|

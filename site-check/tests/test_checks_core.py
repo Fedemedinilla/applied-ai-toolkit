@@ -99,6 +99,11 @@ class RegistryDataTest(unittest.TestCase):
         self.assertEqual(dates, sorted(dates))
         self.assertIn("7.1", wpversions.BRANCH_RELEASES)
 
+    def test_the_table_has_the_newest_branch(self) -> None:
+        # 7.2 shipped on 8 December 2026 (wordpress.org/documentation/article/wordpress-versions/).
+        self.assertEqual(wpversions.branch_release_date("7.2.0"), dt.date(2026, 12, 8))
+        self.assertIsNone(wpversions.missing_branch("7.2"))
+
 
 class RegistryFunctionsTest(unittest.TestCase):
     def test_lookup(self) -> None:

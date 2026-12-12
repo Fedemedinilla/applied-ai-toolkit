@@ -100,21 +100,21 @@ class Ext02BranchMissingTest(unittest.TestCase):
 
     def test_an_insecure_release_of_a_branch_missing_from_the_table_keeps_its_case(self) -> None:
         # "insecure" is still read before the branch date, and it still decides the report consequence.
-        f = self.ext02("7.2.1", WpVersionStatus("7.2.1", "insecure", "7.2.3", True, branch_highest="7.2.3"))
-        self.assertEqual(security._ext02_case("7.2.1", "insecure", "7.2.3", False, None, None), "insegura")
+        f = self.ext02("7.3.1", WpVersionStatus("7.3.1", "insecure", "7.3.3", True, branch_highest="7.3.3"))
+        self.assertEqual(security._ext02_case("7.3.1", "insecure", "7.3.3", False, None, None), "insegura")
         self.assertEqual(f.phrase_report.consequence, "Alguien puede buscar fallas conocidas de esa versión y entrar")
-        self.assertEqual(f.phrase_report.found, "El sitio funciona con WordPress 7.2.1, y la versión se ve desde afuera")
+        self.assertEqual(f.phrase_report.found, "El sitio funciona con WordPress 7.3.1, y la versión se ve desde afuera")
 
     def test_control_an_outdated_release_of_that_branch_has_no_sentence(self) -> None:
-        f = self.ext02("7.2.1", WpVersionStatus("7.2.1", "outdated", "7.2.3", True, branch_highest="7.2.3"))
+        f = self.ext02("7.3.1", WpVersionStatus("7.3.1", "outdated", "7.3.3", True, branch_highest="7.3.3"))
         self.assertEqual(f.state, State.FALLA)
-        self.assertIsNone(security._ext02_case("7.2.1", "outdated", "7.2.3", False, None, None))
+        self.assertIsNone(security._ext02_case("7.3.1", "outdated", "7.3.3", False, None, None))
 
     def test_the_table_note(self) -> None:
         self.assertEqual(
-            wpversions.table_stale_note("7.2.3"),
-            "La tabla de versiones de WordPress no tiene la rama 7.2: actualizar wpversions.py (se verificó por última "
-            "vez el 8/10/2026).",
+            wpversions.table_stale_note("7.3.3"),
+            "La tabla de versiones de WordPress no tiene la rama 7.3: actualizar wpversions.py (se verificó por última "
+            "vez el 12/12/2026).",
         )
         self.assertEqual(wpversions.missing_branch("8.0"), "8.0")
         # Controls: a branch in the table, and no answer at all.
@@ -217,8 +217,8 @@ class TimeBombRunTest(unittest.TestCase):
     """The two warnings end to end: on the console and in run.json meta."""
 
     WP_LINE = (
-        "Note: La tabla de versiones de WordPress no tiene la rama 7.2: actualizar wpversions.py (se verificó por "
-        "última vez el 8/10/2026)."
+        "Note: La tabla de versiones de WordPress no tiene la rama 7.3: actualizar wpversions.py (se verificó por "
+        "última vez el 12/12/2026)."
     )
     LH_LINE = (
         "Note: PageSpeed respondió con Lighthouse 14.0.0 y los nombres de las pruebas que lee el script se "
@@ -229,7 +229,7 @@ class TimeBombRunTest(unittest.TestCase):
         apis_cfg = default_apis()
         for payload in [*apis_cfg.psi_mobile, apis_cfg.psi_desktop]:
             payload["lighthouseResult"]["lighthouseVersion"] = "14.0.0"
-        apis_cfg.wp_stable = {"6.1.1": "insecure", "7.2.0": "latest"}
+        apis_cfg.wp_stable = {"6.1.1": "insecure", "7.3.0": "latest"}
         with temp_dir() as salidas, FakeSite(school_scenario()) as site, FakeApis(apis_cfg) as apis:
             _, out, _ = cli(site, apis, salidas)
             meta = read_run(only_run(salidas) / "run.json")["meta"]
@@ -237,8 +237,8 @@ class TimeBombRunTest(unittest.TestCase):
         self.assertIn(self.LH_LINE, out.splitlines())
         self.assertEqual(
             meta["aviso_wordpress"],
-            "La tabla de versiones de WordPress no tiene la rama 7.2: actualizar wpversions.py (se verificó por última "
-            "vez el 8/10/2026).",
+            "La tabla de versiones de WordPress no tiene la rama 7.3: actualizar wpversions.py (se verificó por última "
+            "vez el 12/12/2026).",
         )
         self.assertEqual(meta["version_lighthouse"], "14.0.0")
         self.assertEqual(
