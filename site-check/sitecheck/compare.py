@@ -76,7 +76,7 @@ MODULE_NAMES: tuple[tuple[str, str], ...] = (
 
 LAB_CONDITION = "Prueba de laboratorio de Google, con la caché del navegador vacía"
 SERVER_CONDITION = (
-    "Tres pedidos seguidos a la página principal, sin caché propia, desde Buenos Aires; "
+    "Tres pedidos seguidos a la página principal, sin caché propia; "
     "el sitio de control se midió en el mismo momento"
 )
 NO_FIELD = "sin datos de campo"

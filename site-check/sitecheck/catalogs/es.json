@@ -78,7 +78,7 @@
   "how.heading": "## Cómo se midió",
   "how.tools": "Herramientas: {tools}.",
   "how.no_tools": "Herramientas: ninguna respondió.",
-  "how.window": "Condiciones: {date}, de {start} a {end}, desde Buenos Aires",
+  "how.window": "Condiciones: {date}, de {start} a {end}, hora de Argentina",
   "how.request.one": "{n} pedido",
   "how.request.other": "{n} pedidos",
   "how.minute.one": "{n} minuto",

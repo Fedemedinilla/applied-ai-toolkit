@@ -498,6 +498,25 @@ class Ext17AfterCutTest(unittest.TestCase):
         self.assertEqual(ext17["estado"], "APROBADO")
         self.assertEqual(ext17["mediciones"]["variants"], 4)
 
+class MeasuredFromTest(unittest.TestCase):
+    """site-check does not know where it runs: a cloud server is not Buenos Aires.
+    The report gives the time zone of the clock, never a place."""
+
+    def test_the_window_names_the_clock_not_a_place(self) -> None:
+        from sitecheck import i18n
+
+        es = i18n.catalog("es").t("how.window", date="12 de diciembre", start="10:00", end="10:05")
+        self.assertNotIn("desde", es)
+        self.assertIn("hora de Argentina", es)
+        en = i18n.catalog("en").t("how.window", date="December 12", start="10:00", end="10:05")
+        self.assertNotIn("from Buenos Aires", en)
+
+    def test_the_server_condition_claims_no_place(self) -> None:
+        from sitecheck import compare
+
+        self.assertNotIn("Buenos Aires", compare.SERVER_CONDITION)
+
 
 if __name__ == "__main__":
     unittest.main()
+
