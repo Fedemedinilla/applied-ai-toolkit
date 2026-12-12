@@ -113,7 +113,7 @@ Run through this list on the branch that will be merged before the "Version Pack
 2. `node test/maintenance/audit-gate.ts .` and `node test/maintenance/audit-gate.ts docs-site` pass, the audit gate for the root and for `docs-site/`. Read the full report for anything new.
 3. No Dependabot PR for a runtime dependency is left open without a decision.
 4. The last Quality run is green, with mutation scores at or above each threshold and no benchmark regression. When a release changes a mutation target, run it again and update the numbers in its README.
-5. The diff-scoped audit has run since the last release: `npm run -s audit:scope -- --base <commit of the last release> --json > scope.json`, with the commit taken from the provenance of the last published version on npm. Before the first release, use 1448515, the head the full audit of 2026-11-15 ended on.
+5. The diff-scoped audit has run since the last release: `npm run -s audit:scope -- --base <commit of the last release> --json > scope.json`, with the commit taken from the provenance of the last published version on npm.
 6. When the release touches a unit of the quarterly table, its live checks have run on this version.
 7. Each published package that changed has a changeset (`.changeset/`), and the numbers and versions the READMEs state match a run made for this release.
 8. CI on the release PR is green, and `SECURITY.md` names a reporting channel that is switched on.

@@ -7,10 +7,10 @@ This repository holds libraries and apps that sit at security boundaries. Among 
 | Version | Supported |
 |---|---|
 | `main` | Yes |
-| The latest published release of each `@fedemedinilla` package | Yes, once the package is published |
+| The latest published release of each `@fedemedinilla` package | Yes |
 | Older releases and old commits | No; the fix lands on `main` and in the next release |
 
-No package from this repository is published yet. Until one is, `main` is the only supported version.
+The four packages are `@fedemedinilla/claude-gateway`, `@fedemedinilla/slop-lint`, `@fedemedinilla/import-fences` and `@fedemedinilla/csp-build-guard`. A fix lands on `main` and in the next release of each package it touches.
 
 ## Scope
 
