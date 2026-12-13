@@ -22,10 +22,11 @@ Dates, year ranges and version numbers are kept. A body that starts with a
 UTF-16 byte order mark is read as UTF-16. A body whose charset is UTF-16 as
 Response.text reads it (its Content-Type, else a <meta charset>) is masked both
 as UTF-16 and as UTF-8, and the reading that masks more values is kept; a tie
-keeps UTF-8. A UTF-16 reading keeps a lone surrogate and an odd last byte as
-they came. Any other body is read as UTF-8, else latin-1. Names written in free
-text ("Directora: María Gómez") cannot be told apart from any other words and
-stay.
+keeps UTF-8. Pages, robots.txt, the feed and the sitemaps pass their
+Content-Type; a gunzipped sitemap passes none, because the tool reads it as
+UTF-8. A UTF-16 reading keeps a lone surrogate and an odd last byte as they
+came. Any other body is read as UTF-8, else latin-1. Names written in free text
+("Directora: María Gómez") cannot be told apart from any other words and stay.
 The original is never lost for integrity: requests.log keeps the SHA-256
 prefix of every body as received, and ``tapado.json`` lists, per masked
 file, the full SHA-256 of the original and how many values were masked.
