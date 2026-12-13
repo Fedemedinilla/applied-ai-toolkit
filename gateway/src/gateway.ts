@@ -565,11 +565,10 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
 
   /**
    * The reservation's worst case for the span: the estimated input and maxTokens of output at the
-   * highest price among the registry's models, each at its price in force or, with none, at its
-   * list price. The stores value an open reservation the same way, but over every model in their
-   * price table, so a priced model outside the registry with higher rates makes this lower than
-   * what the caps hold. Null when nothing was reserved, when no registered model has a price in
-   * force, or when the prices cannot be read. Never throws.
+   * highest price among the registry's models, each at its price in force or else its list price.
+   * The stores also take every model in their price table, so a priced model outside the registry
+   * with higher rates makes this lower than what the caps hold. Null when nothing was reserved, no
+   * registered model has a price in force, or the prices cannot be read. Never throws.
    */
   async function reservedUsd(trace: Trace, maxTokens: number): Promise<number | null> {
     if (trace.estimatedInput === null) return null;
@@ -578,12 +577,8 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
       if (!rows.success) return null;
       const inForce = pricesInForce(rows.data, trace.startTime);
       if (inForce.size === 0) return null;
-      const prices = models.ids.flatMap((id) => {
-        const price = inForce.get(id) ?? models.get(id)?.price;
-        return price === undefined ? [] : [price];
-      });
-      const input = Math.max(...prices.map((price) => price.input));
-      const output = Math.max(...prices.map((price) => price.output));
+      const prices = models.ids.flatMap((id) => inForce.get(id) ?? models.get(id)?.price ?? []);
+      const [input, output] = [Math.max(...prices.map((price) => price.input)), Math.max(...prices.map((price) => price.output))];
       return Math.round(trace.estimatedInput * input + maxTokens * output) / 1_000_000;
     } catch {
       return null;
