@@ -472,13 +472,15 @@ A rule can hold alternatives whose source is weaker than its own, reported at a 
 
 ## What the tests cover
 
-On 2026-11-18, `npx vitest run slop-lint` ran 618 tests in 19 files, all offline and without an API key:
+On 2026-12-13, at commit ca3aa70, `npx vitest run slop-lint` ran 733 tests in 31 files, all offline and without an API key:
 
 - `rules.test.ts`: catalog integrity (unique ids, every regex compiles with `giu` and with its flags, no `i` on FMT-03 and FMT-04, a pattern per declared language, level 1 only for high or disqualifying rules, a source and section on every rule, its own source and a lower severity for a rule's weaker alternatives, one structural check per structural rule, every id listed in this README), and the positive and near-miss example of every rule.
 - `lint.test.ts`: the shared Tier 2 budget and the no-repeat rule, Tier 3 words with and without anchors, caller anchors, overlap resolution, quote exemption and stray quote marks, closers by position, language filtering, the Unicode boundary, offsets, line and column, score weights, disqualification, purity, empty input, and the structural checks (register mixing, em dash and raya budgets, opening signs per sentence, openers at every sentence start).
 - `esp-02-dates.test.ts`: a lowercase Spanish month or weekday counted as an anchor, a word that only holds one left alone, and the human follow-up ESP-02 used to report for its dates.
 - `ofi-01-prose.test.ts`: OFI-01 counting only the prose, in cover-letter, email and follow-up. It leaves out the subject line of the follow-up it once reported, a signature naming a department, an English subject line, and list items with no final period. It still reports the same nouns in the prose, needs 24 words of prose in either language, and spans the prose.
 - `est-11-email.test.ts`: EST-11 off in email and still on in a cover letter, and the two human mails of the labelled set it used to report.
+- `negative-parallelism.test.ts`: EST-01 in Spanish with "solo", "solamente" or "simplemente" before "de" ("No se trata solo de diseño, se trata de resultados") as well as "solo" after it, and a "no se trata solo de" with no second clause left alone.
+- `transitions.test.ts`: a transition that says what comes next ("Te cuento lo que hice, a ver si te sirve") left alone and a filler opener ("En el dinámico mundo actual") reported, in cover-letter, email, follow-up and whatsapp; no human sentence of the labelled set that opens with a transition reported; every filler opener the set marks as slop reported.
 - `text.test.ts`: sentence splitting with abbreviations, initials, dotted abbreviations, decimals, line breaks and closing quotes; prose detection; anchor counting; offsets to line and column.
 - `cover-letters.test.ts`: the six letters of section 15 (below).
 - `widenings.test.ts`: the REG-02 and LEX-04 phrases added in 0.2.0, in every genre, with the Tier 2 budget they spend and the severity they are reported at, the hits inside X they never swallow, the noun "matters" they leave alone, line breaks between their words and "encantaría" without its accent or in NFD.
