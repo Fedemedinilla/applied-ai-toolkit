@@ -160,7 +160,7 @@ def _store_response(services: "Services", resp: Response, body_name: str | None,
         if services.artifacts.put_text(headers_name, text):
             headers_written = headers_name
     if body_name and resp.body_read:
-        if services.artifacts.put_bytes(body_name, resp.body):
+        if services.artifacts.put_bytes(body_name, resp.body, content_type=resp.header("Content-Type")):
             body_written = body_name
     return body_written, headers_written
 

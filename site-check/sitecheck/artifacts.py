@@ -13,11 +13,14 @@ subdirectories, no path separators.
 Personal data: the
 evidence keeps what was measured, not the people on the page. Before writing,
 every HTML, XML and text file, and every string of a JSON file, is masked with
-mask_personal_data: e-mail addresses (also mailto:, %40 and &#64;) become
+mask_personal_data: e-mail addresses (also mailto:, %40, and HTML character
+references such as &#64;, &commat; or a fully encoded address) become
 "[correo]", phone-like numbers of 8 or more digits (also tel:, wa.me/ and
 phone=) become "[numero]", user names in /author/<name> and ?author= become
 "[usuario]", and the content of <dc:creator> and <author> becomes "[autor]".
-Dates, year ranges and version numbers are kept. Names written in free text
+Dates, year ranges and version numbers are kept. A body in UTF-16 (by its byte
+order mark, or by the charset its Content-Type declares) is read as UTF-16, any
+other as UTF-8, else latin-1. Names written in free text
 ("Directora: María Gómez") cannot be told apart from any other words and stay.
 The original is never lost for integrity: requests.log keeps the SHA-256
 prefix of every body as received, and ``tapado.json`` lists, per masked
@@ -26,11 +29,16 @@ file, the full SHA-256 of the original and how many values were masked.
 
 from __future__ import annotations
 
+import bisect
 import hashlib
+import html.entities
 import json
 import re
+import string
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+
+from .httpclient import charset_of
 
 if TYPE_CHECKING:
     from .credentials import Redactor
@@ -76,11 +84,20 @@ _MASK_EXTENSIONS: tuple[str, ...] = (".html", ".xml", ".txt")
 # starts: the leftmost match always starts there anyway, so the matches are the
 # same, and a long run without "@" (a percent-encoded SVG in a data: URI) is
 # scanned once instead of once per character (audit: 50 KiB took
-# minutes).
+# minutes). It runs over _email_view(text), where &#64; is already "@".
 _EMAIL_RE = re.compile(
-    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+(?:@|%40|&#0*64;|&#x0*40;)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+",
+    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+(?:@|%40)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+",
     re.IGNORECASE,
 )
+# An HTML character reference as a browser reads it: numeric (the ";" may be
+# missing) or named. WordPress antispambot() writes an address as a random mix of
+# &#N; and plain characters, with "@" always as &#64;.
+_CHARREF_RE = re.compile(r"&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));?|&([A-Za-z][A-Za-z0-9]{1,31});")
+_EMAIL_CHARS = frozenset(string.ascii_letters + string.digits + "._%+-@")
+# &commat;, &period;, &lowbar;... : the named references that stand for one of them.
+_NAMED_EMAIL_CHARS: dict[str, str] = {
+    name[:-1]: ch for name, ch in html.entities.html5.items() if name.endswith(";") and ch in _EMAIL_CHARS
+}
 # Numbers inside a link: tel:, wa.me/, api.whatsapp.com/send?phone=, phone=.
 _LINK_PHONE_RE = re.compile(r"((?:tel:|wa\.me/|[?&](?:amp;)?phone=)\s*)(\+?[\d\s().%20-]{8,40}\d)", re.IGNORECASE)
 # A phone written as text: digits with spaces, dots, dashes or parentheses.
@@ -140,6 +157,70 @@ def _mask_tag_contents(text: str, tag: str, counts: dict[str, int]) -> str:
     return "".join(out)
 
 
+def _email_char(m: re.Match[str]) -> str | None:
+    """The character a reference stands for, when it is one of _EMAIL_CHARS; else None."""
+    hex_digits, dec_digits, name = m.groups()
+    if name is not None:
+        return _NAMED_EMAIL_CHARS.get(name)
+    digits = (hex_digits if hex_digits is not None else dec_digits).lstrip("0")
+    if len(digits) > 3:  # every e-mail character is below 128
+        return None
+    ch = chr(int(digits or "0", 16 if hex_digits is not None else 10))
+    return ch if ch in _EMAIL_CHARS else None
+
+
+def _email_view(text: str) -> tuple[str, list[int], list[int]]:
+    """``text`` with every reference to an e-mail character decoded, and the offsets that map the view back.
+
+    ``view_at[i]`` in the view is ``raw_at[i]`` in ``text``; between two anchors
+    both advance together. A reference to any other character (&amp;, &lt;, &#58;)
+    stays as written, so the view differs from ``text`` only where an address
+    could be hidden.
+    """
+    view_at, raw_at = [0], [0]
+    if "&" not in text:
+        return text, view_at, raw_at
+    parts: list[str] = []
+    pos = size = 0
+    for m in _CHARREF_RE.finditer(text):
+        ch = _email_char(m)
+        if ch is None:
+            continue
+        parts.append(text[pos : m.start()])
+        size += m.start() - pos
+        view_at.append(size)
+        raw_at.append(m.start())
+        parts.append(ch)
+        size += 1
+        view_at.append(size)
+        raw_at.append(m.end())
+        pos = m.end()
+    parts.append(text[pos:])
+    return "".join(parts), view_at, raw_at
+
+
+def _mask_emails(text: str, counts: dict[str, int]) -> str:
+    """Replace every address of ``text`` by "[correo]", found in _email_view(text), so encoded ones count too."""
+    view, view_at, raw_at = _email_view(text)
+
+    def raw(offset: int) -> int:
+        i = bisect.bisect_right(view_at, offset) - 1
+        return raw_at[i] + (offset - view_at[i])
+
+    out: list[str] = []
+    pos = 0
+    for m in _EMAIL_RE.finditer(view):
+        start, end = raw(m.start()), raw(m.end())
+        out.append(text[pos:start])
+        out.append("[correo]")
+        counts["correo"] = counts.get("correo", 0) + 1
+        pos = end
+    if not out:
+        return text
+    out.append(text[pos:])
+    return "".join(out)
+
+
 def mask_personal_data(text: str, counts: dict[str, int] | None = None) -> str:
     """``text`` with e-mails, phone numbers, user names and authors masked (module docstring)."""
     counts = counts if counts is not None else {}
@@ -151,7 +232,7 @@ def mask_personal_data(text: str, counts: dict[str, int] | None = None) -> str:
 
         return rx.sub(fn, value)
 
-    t = sub(_EMAIL_RE, "[correo]", text, "correo")
+    t = _mask_emails(text, counts)
     t = sub(_LINK_PHONE_RE, lambda m: m.group(1) + "[numero]", t, "numero")
     t = _TEXT_PHONE_RE.sub(lambda m: _mask_text_phone(m, counts), t)
     t = sub(_AUTHOR_PATH_RE, lambda m: m.group(1) + "[usuario]", t, "usuario")
@@ -196,11 +277,13 @@ class ArtifactStore:
         elif directory is not None:
             directory.mkdir(parents=True, exist_ok=True)
 
-    def put_bytes(self, name: str, data: bytes) -> bool:
+    def put_bytes(self, name: str, data: bytes, *, content_type: str | None = None) -> bool:
         """Write ``data`` (redacted) under ``name``. True on success; False on any OSError.
 
         Never overwrites an existing file of this run: a second put with the same
         name is a programming error (ValueError). Validates ``name`` with NAME_RE.
+        ``content_type`` is the Content-Type of the response the body came from:
+        its charset tells _mask_bytes how to read the body.
         """
         if self._read_only:
             raise ValueError("read-only artifact store: no writes in --rerender")
@@ -210,7 +293,7 @@ class ArtifactStore:
             raise ValueError(f"artifact written twice in one run: {name}")
         data = bytes(data)
         if name.endswith(_MASK_EXTENSIONS):
-            data = self._mask_bytes(name, data)
+            data = self._mask_bytes(name, data, content_type)
         clean = self._redactor.scrub_bytes(data)
         if self._dir is None:
             self._mem[name] = clean
@@ -246,12 +329,9 @@ class ArtifactStore:
         text = json.dumps(self._redactor.scrub_json(masked), sort_keys=True, ensure_ascii=False, indent=2, default=str)
         return self.put_text(name, text + chr(10))
 
-    def _mask_bytes(self, name: str, data: bytes) -> bytes:
-        """mask_personal_data over an HTML/XML/text body (decoded as UTF-8, else latin-1, so bytes round-trip)."""
-        try:
-            text, encoding = data.decode("utf-8"), "utf-8"
-        except UnicodeDecodeError:
-            text, encoding = data.decode("latin-1"), "latin-1"
+    def _mask_bytes(self, name: str, data: bytes, content_type: str | None = None) -> bytes:
+        """mask_personal_data over an HTML/XML/text body, decoded by _masking_decode so the bytes round-trip."""
+        text, encoding = _masking_decode(data, content_type)
         counts: dict[str, int] = {}
         masked = mask_personal_data(text, counts)
         if not counts:
@@ -281,6 +361,47 @@ class ArtifactStore:
             return (self._dir / name).read_bytes()
         except OSError:
             return None
+
+
+_UTF16_BOMS: tuple[tuple[bytes, str], ...] = ((b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be"))
+
+
+def _utf16_codec(data: bytes, content_type: str | None) -> str | None:
+    """The UTF-16 codec of a body in UTF-16, else None.
+
+    A byte order mark decides first, as in a browser. Without one, the charset
+    Response.text reads (charset_of) decides, and the label "utf-16" means
+    little-endian. A body without a zero byte is never UTF-16, whatever it
+    declares: in UTF-16 every ASCII character of the markup has one.
+    """
+    for bom, codec in _UTF16_BOMS:
+        if data.startswith(bom):
+            return codec
+    charset = charset_of(data, content_type)
+    if charset in ("utf-16", "utf-16-le", "utf-16-be") and b"\x00" in data:
+        return "utf-16-le" if charset == "utf-16" else charset
+    return None
+
+
+def _masking_decode(data: bytes, content_type: str | None) -> tuple[str, str]:
+    """``data`` as text, and the codec that encodes that text back to ``data`` exactly.
+
+    UTF-16 when _utf16_codec says so, else UTF-8, else latin-1 (every byte
+    round-trips; the addresses and numbers masked are ASCII in every
+    ASCII-compatible charset).
+    """
+    codec = _utf16_codec(data, content_type)
+    if codec is not None:
+        try:
+            text = data.decode(codec)
+            if text.encode(codec) == data:
+                return text, codec
+        except UnicodeError:
+            pass
+    try:
+        return data.decode("utf-8"), "utf-8"
+    except UnicodeDecodeError:
+        return data.decode("latin-1"), "latin-1"
 
 
 def headers_as_text(status: int | None, reason: str, headers: list[tuple[str, str]], url: str) -> str:
