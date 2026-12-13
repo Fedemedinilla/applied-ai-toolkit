@@ -94,9 +94,10 @@ select pg_temp.check_eq(
 delete from public.llm_usage;
 
 -- 2. An open reservation counts in the bound at the highest price, not as an unpriced call.
---    Fable fixture: 1000 x 10 + 2000 x 50 = 110,000 per million.
+--    Fable fixture, the estimated input at the dearest input rate (the 1-hour cache write):
+--    1000 x 20 + 2000 x 50 = 120,000 per million.
 select pg_temp.add_reservation(:user_a);
-select pg_temp.check_eq((select user_day_bound_usd from t), 0.11::numeric, 'open reservation bound');
+select pg_temp.check_eq((select user_day_bound_usd from t), 0.12::numeric, 'open reservation bound');
 select pg_temp.check_eq((select user_day_unpriced from t), 0, 'open reservation is not an unpriced call');
 
 -- 3. A closed reservation does not count.
@@ -113,8 +114,8 @@ create temp table own as select pg_temp.add_reservation(:user_a) as id;
 select pg_temp.add_reservation(:user_a);
 select pg_temp.check_eq(
   (select user_day_bound_usd from public.usage_for_caps(now() - interval '1 hour', now() - interval '1 day', :user_a, :job, (select id from own))),
-  0.11::numeric, 'excluded reservation');
-select pg_temp.check_eq((select user_day_bound_usd from t), 0.22::numeric, 'both reservations without the exclusion');
+  0.12::numeric, 'excluded reservation');
+select pg_temp.check_eq((select user_day_bound_usd from t), 0.24::numeric, 'both reservations without the exclusion');
 delete from public.llm_usage;
 
 -- 3c. Rows before the day window do not count for the day; job rows count whatever their date.

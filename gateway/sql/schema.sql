@@ -201,10 +201,13 @@ create index llm_usage_unpriced_created_at_idx on public.llm_usage (created_at)
 -- after reserving: it needs everything else in flight, not itself.
 --
 -- The bound of a row without a cost is its measured tokens and, if incomplete, the estimated input
--- at the input price plus max_tokens at the output price. The price is that of the model that was
--- answering when the row is incomplete and that model has a price in force; otherwise the highest
--- price for each token type among the prices in force and the list prices (p_list_prices, below)
--- of registered models with none (an open reservation does not know which model will answer).
+-- at the dearest input rate plus max_tokens at the output price. The dearest input rate is the
+-- highest of input, cache_write_5m and cache_write_1h: the gateway marks every system block for
+-- the 5-minute cache, and a caller's breakpoint can ask for 1 hour. The price is that of the model
+-- that was answering when the row is incomplete and that model has a price in force; otherwise the
+-- highest price for each token type among the prices in force and the list prices (p_list_prices,
+-- below) of registered models with none (an open reservation does not know which model will
+-- answer).
 -- Cache reads use at least 0.1x the highest input price, which covers a fallback model whose price
 -- is not loaded but reads cache at 0.1x its input. The bound uses standard prices: a complete row
 -- left without a cost because its usage reported another tariff (priority tier, fast speed, a
@@ -300,7 +303,9 @@ begin
         + l.cache_write_1h_tokens * coalesce(f.cache_write_1h, h.cache_write_1h)
         + case
             when l.incomplete
-              then coalesce(l.estimated_input_tokens, 0) * coalesce(f.input, h.input) + l.max_tokens * coalesce(f.output, h.output)
+              then coalesce(l.estimated_input_tokens, 0)
+                  * greatest(coalesce(f.input, h.input), coalesce(f.cache_write_5m, h.cache_write_5m), coalesce(f.cache_write_1h, h.cache_write_1h))
+                + l.max_tokens * coalesce(f.output, h.output)
             else 0
           end
       ) / 1000000 as bound
