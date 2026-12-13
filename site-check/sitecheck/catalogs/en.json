@@ -92,6 +92,7 @@
   "annex.counts": "Checks passed over applicable: {passed} of {applicable} ({n_pass} pass, {n_note} pass_with_note). fail: {n_fail}. not_verified: {n_grey}. not_applicable: {n_na}. Total: {total}.",
   "annex.columns": "| ID | State | Colour | Evidence (cut) |",
   "annex.hidden": "not shown",
+  "annex.left_out": "left out of the report: {reason}",
   "annex.adjusted": " (colour adjusted: {reason})",
   "broken.heading": "## Links on the home page that lead to pages that do not exist",
   "manual.heading": "## Checks to make by hand",

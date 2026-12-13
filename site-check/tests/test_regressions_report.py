@@ -276,6 +276,19 @@ class SpeedWordingTest(unittest.TestCase):
         self.assertNotIn("ese día", text)
         self.assertNotIn("ese día", common.REASON_PSI_QUOTA)
 
+    def test_rows_of_a_check_left_out(self) -> None:
+        g = ev(speed.evaluate_ext08, make_obs(html_page(), psi=psi_series(field=field(lcp=2000, inp=150, cls=0.05))))
+        both = tables.build_velocity_table({"EXT-08": g}, run_date=RUN_DATE, hidden={"EXT-20", "EXT-21"})
+        self.assertEqual(len(both.rows), 3)
+        self.assertEqual(
+            both.intro,
+            "Las filas son de quienes visitaron la página principal desde un celular en los últimos 28 días, según Google.",
+        )
+        no08 = tables.build_velocity_table({"EXT-08": g}, run_date=RUN_DATE, hidden={"EXT-08"})
+        self.assertEqual([r.what for r in no08.rows], ["Cuánto tarda el servidor en empezar a responder", "Cuánto pesa la página principal"])
+        self.assertEqual(no08.intro, "Medida el 9/10/2026.")
+        self.assertIsNone(no08.attribution, "no Google attribution without Google's rows")
+
 
 # ---------------------------------------------------------------------------
 # VIS-07 in plain words, an action per case

@@ -139,6 +139,7 @@ Once the package is installed, `site-check` and `python3 -m sitecheck` take the 
 | `--sarif FILE` | also writes the rules that did not pass as SARIF 2.1.0; see Machine output |
 | `--overrides FILE` | colour overrides, each with its reason: `{"EXT-09": {"colour": "blue", "reason": "..."}}` |
 | `--rerender RUN_JSON` | rebuilds the report from a stored run. It keeps the earlier file as `run-N.json` and writes the new `run.json`, `report.md` and `technical-annex.md` |
+| `--omit ID=REASON` | with `--rerender` only, leaves one check out of the report. Repeat it for more than one. The reason is mandatory and goes into `meta.left_out` of `run.json` and into the technical annex, and later rerenders keep the check out. A red check or a sign of compromise cannot be left out (exit 2). Leaving out EXT-20 also drops its row from the speed table and the server-time part of the conditions |
 | `--compare BEFORE AFTER` | compares two stored runs; see Before and after |
 | `--out DIR` | output root (default `$SITE_CHECK_OUT`, else `./site-check-runs`) |
 | `--exclude FILE` | the exclusion list, which must exist (also `SITE_CHECK_EXCLUDE`); `<out>/exclude.txt` is read too when present |

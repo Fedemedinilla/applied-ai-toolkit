@@ -285,6 +285,16 @@ def _tools_used(obs: "Observations") -> list[str]:
     return tools
 
 
+SERVER_TIME_CONDITION = "tiempo del servidor medido "
+
+
+def _conditions_without(conditions: str, omitted: dict[str, str]) -> str:
+    """The stored conditions line without the server-time part when EXT-20 is left out (--omit)."""
+    if "EXT-20" not in omitted:
+        return conditions
+    return "; ".join(p for p in conditions.split("; ") if not p.startswith(SERVER_TIME_CONDITION))
+
+
 def _conditions(obs: "Observations") -> str:
     from .render_report import number_word
 
@@ -305,7 +315,7 @@ def _conditions(obs: "Observations") -> str:
     control = [s for s in obs.ttfb.control if s.ttfb_ms is not None]
     if site:
         times = "una vez" if len(site) == 1 else f"{number_word(len(site))} veces"
-        text = f"tiempo del servidor medido {times}"
+        text = f"{SERVER_TIME_CONDITION}{times}"
         if control:
             text += ", con un sitio de control en el mismo momento"
         parts.append(text)
@@ -1246,6 +1256,7 @@ def _local_moment(meta: dict[str, Any], key: str, fallback: dt.datetime) -> dt.d
 
 def _rerender(config: "RunConfig", con: _Console) -> RunOutcome:
     from . import evaluate, kinds
+    from .checks import tables
     from .config import DEFAULT_KIND, DEFAULT_PARA
     from .model import Finding
     from .render_report import ReportContext, render_annex, render_report
@@ -1286,6 +1297,13 @@ def _rerender(config: "RunConfig", con: _Console) -> RunOutcome:
             return _usage(con, f"--overrides could not be used: {exc}")
 
     findings = evaluate.recolour(stored, overrides)
+    # --omit: the checks left out by an earlier rerender stay out; a new --omit adds to them.
+    stored_omit = meta.get("fuera_del_informe")
+    omitted = {str(k): str(v) for k, v in stored_omit.items()} if isinstance(stored_omit, dict) else {}
+    omitted.update(config.omit)
+    refused = evaluate.leave_out(findings, omitted)
+    if refused:
+        return _usage(con, f"--omit: {refused}")
     home_unreachable = bool(meta.get("portada_no_respondio"))
     hack_reasons = [] if home_unreachable else list(evaluate.hack_gate_of(findings).reasons)
 
@@ -1304,6 +1322,9 @@ def _rerender(config: "RunConfig", con: _Console) -> RunOutcome:
     # The language the run was written in, unless --lang asks for another; a run stored before --lang is Spanish.
     lang = normalize_lang(config.lang or meta.get("idioma_informe"))
     velocity, mail_auth = _tables_from_datos(old.get("tablas"))
+    if set(omitted) & tables.VELOCITY_IDS:
+        # Its rows come from the stored measurements; the rows of a check left out go.
+        velocity = tables.build_velocity_table({f.id: f for f in findings}, run_date=run_date, hidden=set(omitted))
     now = _now_utc()
     report_ctx = ReportContext(
         institution=str(institution),
@@ -1321,7 +1342,7 @@ def _rerender(config: "RunConfig", con: _Console) -> RunOutcome:
         site_minutes=int(meta.get("minutos_sitio") or 0),
         tools_used=[str(t) for t in meta.get("herramientas") or []],
         kind=str(kind),
-        conditions=str(meta.get("condiciones") or ""),
+        conditions=_conditions_without(str(meta.get("condiciones") or ""), omitted),
         psi_skipped=bool(meta.get("sin_pagespeed")),
         lang=lang,
     )
@@ -1338,6 +1359,8 @@ def _rerender(config: "RunConfig", con: _Console) -> RunOutcome:
         new_meta["tipo"], new_meta["tipo_explicito"] = str(kind), True
     if config.lang or "idioma_informe" in meta:
         new_meta["idioma_informe"] = lang
+    if omitted:
+        new_meta["fuera_del_informe"] = omitted
     new["meta"] = new_meta
     new["checks"] = _findings_to_datos(findings, errors)
     new["resumen"] = _resumen(findings)

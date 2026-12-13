@@ -33,6 +33,7 @@ boundary, in both directions, and lists every rename. The internal layout:
         corridas_previas, excluido, modo_prueba, errores, portada_no_respondio,
         sin_pagespeed, pausa_segundos, max_pedidos, pedidos_sitio, minutos_sitio,
         herramientas, condiciones, omitidos [{proposito, url, motivo}],
+        fuera_del_informe {ID: motivo} (only after --rerender --omit),
         aviso_pagespeed, aviso_lighthouse (a Lighthouse major other than
         psi.VERIFIED_LIGHTHOUSE_MAJOR), aviso_wordpress (the newest WordPress
         branch missing from wpversions.BRANCH_RELEASES), each a note or null;

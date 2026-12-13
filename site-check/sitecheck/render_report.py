@@ -717,7 +717,8 @@ def _annex(findings: list["Finding"], cat: Catalog) -> list[str]:
     for f in sorted(findings, key=lambda x: x.id):
         colour = _colour_of(f)
         if colour == Colour.OCULTO:
-            shown = cat["annex.hidden"]
+            # A check left out with --omit carries its reason; a NO_APLICA has none.
+            shown = cat.t("annex.left_out", reason=strip_end(f.colour_reason)) if f.colour_reason else cat["annex.hidden"]
         else:
             style = COLOUR_STYLES[colour]
             shown = f"{style.shape} {_label(colour, cat)}"
