@@ -17,7 +17,7 @@ I extracted it from the assistant demo on [federicomedinilla.com](https://federi
 From the repository root, offline:
 
 ```sh
-npx vitest run grounded-assistant   # 224 tests, under a second, no key
+npx vitest run grounded-assistant   # 227 tests on 2026-12-13, no key
 npm run check                       # tsc --noEmit, strict
 ```
 
@@ -85,12 +85,12 @@ The model over the real gateway and a fake Anthropic HTTP API is tested in [`app
 ## Mutation testing
 
 ```sh
-npm run mutation:grounded-assistant   # StrykerJS over src/decide.ts and src/money-guard.ts; about 3.5 minutes on 4 cores
+npm run mutation:grounded-assistant   # StrykerJS over src/decide.ts and src/money-guard.ts; about 3.5 minutes on 4 cores on 2026-11-14
 ```
 
 Stryker changes the code one small edit at a time and runs this folder's tests against each mutant; a mutant that survives is a line a bug could change with no test failing. The report goes to `reports/mutation/grounded-assistant/`.
 
-Measured on 2026-11-15 with StrykerJS 10.1.1, on 4 cores of a shared cloud container, after the fixes of the 2026-11-15 audit:
+Measured on 2026-11-15 with StrykerJS 10.1.1, on 4 cores of a shared cloud container, after the fixes of the 2026-11-15 audit ([commit d3ff164](https://github.com/Fedemedinilla/applied-ai-toolkit/commit/d3ff164), in [pull request #3](https://github.com/Fedemedinilla/applied-ai-toolkit/pull/3)):
 
 | File | Mutants | Killed | Timeout | Survived | Not covered | Score |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -98,7 +98,7 @@ Measured on 2026-11-15 with StrykerJS 10.1.1, on 4 cores of a shared cloud conta
 | `src/money-guard.ts` | 676 | 488 | 2 | 167 | 19 | 72.49% |
 | Both | 952 | 751 | 2 | 176 | 23 | 79.10% |
 
-The first run scored 70.69% (`decide.ts` 86.51%, `money-guard.ts` 64.64%). The gaps it showed, each now a test:
+The first run, on 2026-11-14, scored 70.69% (`decide.ts` 86.51%, `money-guard.ts` 64.64%) and took about 3.5 minutes ([commit 3b00773](https://github.com/Fedemedinilla/applied-ai-toolkit/commit/3b00773)). The gaps it showed, each now a test:
 
 - No test read an English figure with decimals or with "k" through the guard. The suite passed with the English amount reader swapped for the Spanish one.
 - A minus after the sign and a space ("$- 5.000") was not tested as a negative figure.
