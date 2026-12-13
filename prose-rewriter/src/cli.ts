@@ -183,10 +183,12 @@ const quote = (s: string): string => JSON.stringify(s);
  * the tab, DEL, the C1 controls and the bidi controls. The report prints each as its \u escape, so
  * a model's reason or edit cannot write the clipboard (ESC ] 52), hide the lines after it
  * (ESC [ 8 m), reset the terminal (ESC c) or show a figure reversed. Why: the audit of 13/12 put
- * the first three in a reason and an edit, and the report printed them. --json goes through
- * JSON.stringify, which escapes the C0 controls.
+ * the first three in a reason and an edit, and the report printed them. A carriage return before a
+ * line feed is the CRLF line break of a draft saved on Windows, and stays; a lone one, which can
+ * overwrite the line on screen, is escaped. --json goes through JSON.stringify, which escapes the
+ * C0 controls.
  */
-const UNPRINTABLE = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+const UNPRINTABLE = /\r(?!\n)|[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
 const printable = (s: string): string => s.replace(UNPRINTABLE, (c) => `\\u${(c.codePointAt(0) ?? 0).toString(16).padStart(4, '0')}`);
 
 /**
