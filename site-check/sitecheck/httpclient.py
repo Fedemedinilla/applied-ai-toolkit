@@ -38,7 +38,7 @@ Hardening:
   that drips one byte at a time ends with error "timeout".
 * Address pinning: every SITE, CONTROL and EXTERNAL request
   resolves the host first and connects only to a PUBLIC address (never
-  loopback, RFC 1918, 100.64/10, link-local, ULA, multicast or reserved), and
+  loopback, RFC 1918, 100.64/10, link-local, site-local, ULA, multicast or reserved), and
   then talks to THAT address (SNI and Host keep the name), so a DNS answer that
   changes between the check and the connection cannot reach the operator's network.
   A name without a public address ends with error "blocked-address".
@@ -412,12 +412,16 @@ _IPV4_TRANSLATED = ipaddress.IPv6Network("::ffff:0:0:0/96")
 
 
 def public_address(ip: str) -> bool:
-    """True for a global unicast address: never loopback, private, CGNAT, link-local, ULA or reserved."""
+    """True for a global unicast address: never loopback, private, CGNAT, link-local, site-local, ULA or reserved."""
     try:
         addr = ipaddress.ip_address(ip.split("%", 1)[0])
     except ValueError:
         return False
     if isinstance(addr, ipaddress.IPv6Address):
+        # fec0::/10, site-local: the private range before ULA (RFC 3879 deprecated it,
+        # old networks still route it). ipaddress counts it as global.
+        if addr.is_site_local:
+            return False
         # An IPv6 address that carries an IPv4 one reaches that IPv4 address:
         # ::ffff:a.b.c.d directly, 64:ff9b::/96 through a DNS64/NAT64 gateway
         # (RFC 6052), 2002::/16 through a 6to4 relay, and ::a.b.c.d and
