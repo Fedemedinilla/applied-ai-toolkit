@@ -24,7 +24,7 @@ const CONCURRENT = 50;
 const Triage = z.object({ category: z.enum(['billing', 'bug', 'question']), priority: z.int().min(1).max(5) });
 const TRIAGE = { category: 'bug', priority: 2 } as const;
 
-/** maxTokens is small so that 50 reservations at once (about US$0.016 each) stay far below the daily cap. */
+/** maxTokens is small so that 50 reservations at once (about US$0.023 each) stay far below the daily cap. */
 const REQUEST = {
   task: 'triage',
   userId: USER,
