@@ -200,7 +200,7 @@ export function formatResult(result: RewriteResult): string {
 const STATUS_EXIT: Readonly<Record<RewriteResult['status'], number>> = { ok: EXIT.ok, 'needs-review': EXIT.needsReview, blocked: EXIT.blocked };
 
 function failure(error: unknown): string {
-  // Never error.cause: an ApiError keeps the SDK's error, with the API's own message, as its cause.
+  // Never error.cause: a call cut before sending keeps the store's error, unredacted, as its cause.
   if (error instanceof GatewayError) return `${error.name} (${error.code}): ${error.message}`;
   return error instanceof Error ? error.name : 'unknown error';
 }

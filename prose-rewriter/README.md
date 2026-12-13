@@ -284,6 +284,6 @@ Every model call of the rewriter goes through the gateway, and the CV travels in
 What the rewriter has to do on its side, from its first model call:
 
 - **Fixed task names and prompt versions.** `task` and `promptVersion` are free strings that reach the ledger, the logs and the spans (`gateway/src/ports.ts:69` and `:72`; `gateway/sql/schema.sql:122` and `:125` only check that they are not blank). The rewriter uses the four constants `rewrite.plan`, `rewrite.edit`, `rewrite.style` and `rewrite.judge`, and never builds either from the input.
-- **Never log `error.cause`.** An `ApiError` keeps the SDK's error as its cause (`gateway/src/gateway.ts:327` and `:836`), and that error holds the API's own message.
+- **Never log `error.cause` whole.** When the API or the network fails, an `ApiError` keeps a copy of the SDK's error with no message (`gateway/src/gateway.ts:871`). A call cut before it was sent keeps the abort reason or the store's error as its cause (`gateway/src/gateway.ts:328-329`), and the gateway does not redact those.
 - **Output schemas with fixed keys.** A problem's path is built from the output's keys (`gateway/src/schema.ts:261`). With fixed keys and arrays, a path holds field names and indices, never text from the CV.
 - **The result is the caller's.** The gateway returns the parsed output to the caller, and what the caller logs or stores is outside this review.
