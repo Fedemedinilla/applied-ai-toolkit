@@ -94,7 +94,7 @@ The harness in `evals/` runs the eval cases through the pipeline and its variant
 **The budget.** Every real-model eval run spends from one monthly budget, decision D14 of the design. The default is US$20 (`MONTHLY_BUDGET_USD`, `evals/spend.ts:59`).
 
 - November 2026: 50 USD (decision of the maintainer, 16/11/2026, to use expiring promotional credit); default 20 USD.
-- A month's budget goes above the default only with an explicit `--monthly-cap`. The November runs pass `--monthly-cap 50`, from 17 November `--monthly-cap 80` and from 25 November `--monthly-cap 100`, and the runs from December on pass nothing. The flag can also lower the cap for a run, and cannot raise it past US$100 (`MONTHLY_CAP_CEILING_USD`, `evals/spend.ts:65`), so a typo such as 500 is refused.
+- A month's budget goes above the default only with an explicit `--monthly-cap`. The November runs pass `--monthly-cap 50`, from 17 November `--monthly-cap 80` and from 25 November `--monthly-cap 100`. The runs of 2026-12-10 pass `--monthly-cap 100` too (#86, #87). The flag can also lower the cap for a run, and cannot raise it past US$100 (`MONTHLY_CAP_CEILING_USD`, `evals/spend.ts:65`), so a typo such as 500 is refused.
 - The dry run and the run report print the cap in force and who set it, the default or `--monthly-cap`.
 
 The gateway's own caps reset on every run, so the budget lives in a ledger file outside the repository, `~/.applied-ai-toolkit/eval-spend.json` (`evals/spend.ts:73`). It has one entry per calendar month in Buenos Aires (`evals/spend.ts:68`). The ledger keeps what was spent, not the cap, so a run at the default after a raised one sees the same spend against US$20. `openLedger()` (`evals/spend.ts:227`) writes it through a temp file and a rename under a lock file, and stops on a file it cannot parse instead of overwriting it.
@@ -157,7 +157,7 @@ Cost per rewrite in US$, measured on the gateway, with the fact judge where it r
 | follow-up | pulido | 0.1012 | 0.1412 | 0.0130 | 0.0603 |
 | whatsapp | minimo | 0.0424 | 0.1009 | 0.0259 | 0.0570 |
 
-From this run, the maintainer made `single` the default of `rewrite()` and the CLI on 2026-11-16. `staged` stays available with `--strategy staged`. The per-job cap went from a placeholder of US$0.50 to US$0.25, above the highest p90 (US$0.1412) with room for a retry. The daily and monthly caps stayed at US$2 and US$10 (`src/tasks.ts:52`). The live eval runs seed their gateway with these caps (`evals/cli.ts:30`), so a run after this one has a per-job cap of US$0.25, half the US$0.50 the fourth run was measured under. Both CLIs and the tests import them as `REWRITE_CAPS`.
+From this run, the maintainer made `single` the default of `rewrite()` and the CLI on 2026-11-16. `staged` stays available with `--strategy staged`. The per-job cap went from a placeholder of US$0.50 to US$0.25, above the highest p90 (US$0.1412) with room for a retry. The daily and monthly caps stayed at US$2 and US$10 (`src/tasks.ts:58-59`). The live eval runs seed their gateway with these caps (`evals/cli.ts:30`). So the runs from 2026-11-16 to 2026-11-25 had a per-job cap of US$0.25, half the US$0.50 the fourth run was measured under. Since 2026-11-25 it is US$0.50 again (`src/tasks.ts:57`). Both CLIs and the tests import them as `REWRITE_CAPS`.
 
 ### On 147 cases (D3)
 
