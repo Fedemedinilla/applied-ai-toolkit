@@ -14,7 +14,7 @@ import { createClaudeClient, createGateway, createMemoryStores } from '@fedemedi
 
 The package entry is built from `src/index.ts`. Inside this repository nothing changes. Node runs the `.ts` files directly, and apps import `gateway/src/index.ts` as before.
 
-The package has one entry, and everything is imported from it. Besides the gateway, the client and the error classes, it exports `createModelRegistry` with the `ModelSpec` schema, `createPostgresStores`, and `otelObserver` with the `CallObserver` and `CallSpan` types. The SQL schema is not in the tarball; copy [`sql/schema.sql`](sql/schema.sql) from the repository into your migrations. A database created from an older `schema.sql` gets the current checks from [`sql/upgrade.sql`](sql/upgrade.sql), and its application role loses every write `schema.sql` does not suggest. The run fails if a write survives, and it is safe to run more than once. It does not create `usage_for_caps` and `reserve_usage` again, which a database from before `p_list_prices` also needs; see [Store the ledger in Postgres](#store-the-ledger-in-postgres).
+The package has one entry, and everything is imported from it. Besides the gateway, the client and the error classes, it exports `createModelRegistry` with the `ModelSpec` schema, `createPostgresStores`, and `otelObserver` with the `CallObserver` and `CallSpan` types. The SQL schema is not in the tarball; copy [`sql/schema.sql`](sql/schema.sql) from the repository into your migrations. A database created from an older `schema.sql` gets the current checks, `usage_for_caps()` and `reserve_usage()` from [`sql/upgrade.sql`](sql/upgrade.sql), and its application role loses every write `schema.sql` does not suggest. The run fails if a write survives, and it is safe to run more than once. Until it runs, a database from before `p_list_prices` fails every call; see [Store the ledger in Postgres](#store-the-ledger-in-postgres).
 
 - **The package ships JavaScript.** Node does not strip types for files inside `node_modules`, so `npm pack` compiles `src/` to `dist/` with [`tsconfig.build.json`](tsconfig.build.json), with declarations and source maps. The `.ts` sources are not shipped, so each source map carries their text (`inlineSources`), and there are no declaration maps, which could only point at those missing files. Its `rewriteRelativeImportExtensions` turns each `./x.ts` import into `./x.js`. The `.d.ts` files keep the `.ts` specifiers, which TypeScript resolves to the `.d.ts` next to them; `npm run pack:check` typechecks a strict consumer against them with TypeScript 6.0.3.
 - **zod is a peer dependency** (`^4.6.7`). The caller builds the schemas it passes to `structured()`, and the gateway turns them into a JSON schema with `z.toJSONSchema` and validates the reply with them. Two copies of zod in one application would mean schemas from one copy handled by the other. As a peer, the application's own zod is the one the gateway uses. 4.6.7 is the version the tests run.
@@ -44,8 +44,9 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f gateway/sql/test.sql
 # database it creates and drops. Needs a role that can create databases. Checked on PostgreSQL 16.
 PGHOST=localhost PGUSER=postgres bash gateway/sql/race.sh
 
-# Builds a database the old way (no *_positive checks, an application role that can write every
-# table), runs upgrade.sql on it twice, and checks the eight cases listed at the top of the script.
+# Builds a database the old way (no *_positive checks, usage_for_caps and reserve_usage from
+# before p_list_prices, an application role that can write every table), runs upgrade.sql on it
+# twice, and checks the nine cases listed at the top of the script.
 # Needs a role that can create databases and roles.
 PGHOST=localhost PGUSER=postgres bash gateway/sql/upgrade-test.sh
 
@@ -131,7 +132,7 @@ The stores need no registry of their own. The gateway sends its list prices with
 
 `createPostgresStores` takes any client with `query(text, params)` that resolves to `{ rows }`. It adds no dependency. Apply [`sql/schema.sql`](sql/schema.sql) first.
 
-`usage_for_caps` and `reserve_usage` take the registry's list prices as a last parameter, `p_list_prices`. A database created from an older `schema.sql` has the old functions, and the adapter's totals query fails there with error 42883 before any request goes out. Drop the two functions first. Then create them again from `schema.sql`, and grant them to the application role again. `upgrade.sql` does not do this step. Created next to the old ones, the new functions would be overloads, and a call with the old arguments fails with error 42725 (`is not unique`).
+`usage_for_caps` and `reserve_usage` take the registry's list prices as a last parameter, `p_list_prices`. A database created from an older `schema.sql` has the old functions, and the adapter's totals query fails there with error 42883 before any request goes out. [`sql/upgrade.sql`](sql/upgrade.sql) creates the two functions as `schema.sql` defines them, gives each role that could run an old one the same grant on the new one, and drops the old ones, in one transaction. Run it as the role that ran `schema.sql`, which owns them. Left next to the new functions, the old ones would be overloads, and a call with the old arguments would fail with error 42725 (`is not unique`).
 
 ```ts
 import { Pool } from 'pg';
@@ -190,7 +191,7 @@ The rest go under the `claude_gateway.` prefix, namely `operation`, `task`, `pro
 
 **Reserve before calling.** In the source app, an earlier version checked the caps, called, and wrote the ledger row with the response. When that insert failed (twice, with the retry), the call had been billed and the caps never saw it. With a failure that repeats, such as a deploy that writes a column the database does not have yet, every call passed the caps with the same totals and went out. The only remaining limit was the spend limit on the provider account. Now a reservation is written first, valued at the worst case. If it cannot be written, there is no call. If the closing row fails, the reservation stays open and keeps counting at its worst case. With the fixtures' US$10 daily cap, a test fails every closing row and checks that the loop stops after `ceil(10 / reservation cost)` calls.
 
-**In-flight calls count.** Because the reservation exists while the call runs, parallel calls see each other's worst case. The price is headroom. In the tests a reservation is worth just over US$0.80 while the call costs US$0.0064. A cap therefore limits how many calls can be in flight at once, not only how much was spent. Lowering `max_tokens` for the task is the lever.
+**In-flight calls count.** Because the reservation exists while the call runs, parallel calls see each other's worst case. The price is headroom. In the tests a reservation is worth about US$0.82 while the call costs US$0.0064. A cap therefore limits how many calls can be in flight at once, not only how much was spent. Lowering `max_tokens` for the task is the lever.
 
 **Check, reserve, check again.** A single check before the reservation leaves a gap. Two calls that start together both read the totals before either reservation exists, both pass, and the cap is overrun by as many calls as arrive together. A store without an atomic `reserve` cannot close that in one step, so the gateway checks again after its reservation is written, asking the store for the totals without its own row (`excludeId`, `p_exclude_id` in SQL). Every call that passes has seen the reservation of every call that reserved before its second read. In Postgres that needs each reservation committed on its own before the second read, which is what an autocommit insert does. Of the calls that pass, the last one to read has seen all the others, so concurrent calls overrun a cap by at most one worst-case reservation, the same bound as sequential calls. The cost is one more totals query per call. If that read fails, the call is refused with `invalid_usage_totals` and its reservation closed. Two calls that reserve at the same moment near a cap can both be refused; the error goes toward refusing, and the refused call's reservation is closed with a zero-usage row. The first check stays, so a loop that is already over a cap fails without writing rows. A test injects a reservation between the two checks, and another fires six calls at once with headroom for three.
 
@@ -360,7 +361,7 @@ sql/
   schema.sql       tables, constraints, indexes, usage_for_caps(), reserve_usage()
   test.sql         assertions, run in a rolled-back transaction
   race.sh          parallel reserve_usage calls over separate connections
-  upgrade.sql      checks and grants for a database created from an older schema.sql
+  upgrade.sql      checks, grants and the cap functions for a database created from an older schema.sql
   upgrade-test.sh  upgrade.sql against a database built the old way
 examples/
   live-call.ts     one real call, opt-in
