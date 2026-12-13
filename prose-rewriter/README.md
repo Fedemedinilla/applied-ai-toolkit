@@ -161,7 +161,7 @@ From this run, the maintainer made `single` the default of `rewrite()` and the C
 
 ### On 147 cases (D3)
 
-D3 grew the set to 147 fictional cases (#23). Each genre and language has four light, four heavy and four good texts, and each language has three cases of every trap. The threshold the gate needs is still open. Two live runs of `single-guarded` went over all 147, one on 2026-11-17 before the robustness pass of #25 and one after it.
+D3 grew the set to 147 fictional cases (#23). Each genre and language has four light, four heavy and four good texts. Each language has three cases of every trap that applies to it, 27 in Spanish and 24 in English, since `whatsapp-voice` is Spanish only. The threshold the gate needs is still open. Two live runs of `single-guarded` went over all 147, one on 2026-11-17 before the robustness pass of #25 and one after it.
 
 | | before #25 | after #25 |
 |---|---:|---:|
