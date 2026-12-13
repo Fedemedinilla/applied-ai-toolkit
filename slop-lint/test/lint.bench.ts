@@ -1,5 +1,5 @@
 // lint() over a long document, in English and in Spanish. The document is the "before" cover
-// letter of the fixtures repeated 40 times (about 29,000 and 33,000 characters), so every
+// letter of the fixtures repeated 40 times (about 29,000 and 32,000 characters), so every
 // repetition has findings and the cost of reporting them is part of the number.
 //
 //   npm run bench
