@@ -143,6 +143,10 @@ describe('the style output (S4)', () => {
   });
 
   it('every schema converts to a format the gateway accepts', () => {
-    for (const schema of [PlanOutput, EditOutput, styleOutput(ids), styleOutput([]), DraftOutput]) expect(() => structuredFormat(schema)).not.toThrow();
+    for (const schema of [PlanOutput, EditOutput, styleOutput(ids), styleOutput([])]) expect(() => structuredFormat(schema)).not.toThrow();
+  });
+
+  it('the draft schema, with its bidi check, converts to a format the gateway accepts', () => {
+    expect(() => structuredFormat(DraftOutput)).not.toThrow();
   });
 });
