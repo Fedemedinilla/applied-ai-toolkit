@@ -49,6 +49,7 @@ import {
   GatewayError,
   isConnectFailure,
   RecordError,
+  redactCause,
   RequestError,
   ReservationError,
   ResponseError,
@@ -866,7 +867,9 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
         recordError = caught;
       }
       if (received.listenerError || failure === null) throw original;
-      const cause = recordError === null ? error : new AggregateError([error, recordError], 'The call and its ledger row both failed');
+      // Never the SDK's error itself: it holds the API's own message, which can echo the request.
+      const redacted = redactCause(error);
+      const cause = recordError === null ? redacted : new AggregateError([redacted, recordError], 'The call and its ledger row both failed');
       throw new ApiError(failure, usageId, { cause });
     }
   }
