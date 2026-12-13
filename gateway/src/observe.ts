@@ -38,8 +38,9 @@ export interface CallSpan {
   readonly incomplete?: true;
   /**
    * The reservation's worst case in US$: the estimated input and maxTokens of output at the
-   * highest price in force among the registry's models. Null when nothing was reserved, or when
-   * the prices could not be read: never a zero that was not computed.
+   * highest price among the registry's models, each at its price in force or, with none, at its
+   * list price. Null when nothing was reserved, when no registered model has a price in force, or
+   * when the prices could not be read: never a zero that was not computed.
    */
   readonly reservedUsd: number | null;
   /**
