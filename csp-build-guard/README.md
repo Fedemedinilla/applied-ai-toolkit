@@ -44,15 +44,17 @@ npm run build:apps
 node csp-build-guard/cli.ts --dir dist/apps/caja --config apps/caja/csp-guard.config.json   # part of npm run guard:apps
 ```
 
+On 2026-12-13, with the placeholder value CI sets for `ANTHROPIC_API_KEY`, it printed:
+
 ```
 csp-build-guard: dist/apps/caja (1 HTML page)
 PASS inline-hashes  0 inline scripts and styles on 1 page, 0 distinct, all allowed by hash; no stale hash
 PASS policy         1 page sends exactly the expected policy (9 directives)
 SKIP headers        no headers in the config
-PASS secrets        11 files searched, no value of ANTHROPIC_API_KEY
+PASS secrets        14 files searched, no value of ANTHROPIC_API_KEY
 PASS lookbehind     2 browser files and 0 inline scripts, no regex lookbehind
-PASS js-budget      1 page within budget, heaviest index.html at 18.6 kB gzip, 16.9 kB brotli
-         18.6 kB gzip   16.9 kB brotli  index.html  (gzip <= 20, brotli <= 18 kB)
+PASS js-budget      1 page within budget, heaviest index.html at 19.5 kB gzip, 17.8 kB brotli
+         19.5 kB gzip   17.8 kB brotli  index.html  (gzip <= 20, brotli <= 18 kB)
 OK: 5 checks passed, 1 skipped
 ```
 
