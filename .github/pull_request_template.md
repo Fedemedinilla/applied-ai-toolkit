@@ -10,7 +10,7 @@
 
 <!-- The commands you ran and the result line of each, for example:
 npm run check: no errors
-npx vitest run gateway: 202 passed
+npx vitest run gateway: <N> passed
 -->
 
 ## Checklist
