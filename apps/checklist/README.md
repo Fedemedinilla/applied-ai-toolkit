@@ -10,7 +10,7 @@ From the repository root:
 
 ```sh
 npm ci
-npx vitest run apps/checklist                                   # offline, no key, about six seconds
+npx vitest run apps/checklist                                   # offline, no key
 node apps/checklist/data/build-catalogue.ts                     # rebuilds public/catalogue.json from data/source/
 node apps/checklist/data/build-catalogue.ts --check             # exits 1 when the committed catalogue is stale
 npm run build:checklist                                         # writes dist/apps/checklist (npm run build:apps builds every app)

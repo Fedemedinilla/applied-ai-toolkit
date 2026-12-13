@@ -8,7 +8,7 @@ From the repository root:
 
 ```sh
 npm ci
-npx vitest run apps/chat-widget                          # offline, no API key, about 5 seconds
+npx vitest run apps/chat-widget                          # offline, no API key
 npx vite build --config apps/chat-widget/vite.config.ts  # writes dist/apps/chat-widget
 node apps/chat-widget/server/serve.ts                    # http://localhost:4331/, after the build
 ```

@@ -23,7 +23,7 @@ From the repository root:
 
 ```sh
 npm ci
-npx vitest run apps/caja                 # offline, no API key, about two seconds
+npx vitest run apps/caja                 # offline, no API key
 npm run build:caja                       # writes dist/apps/caja (npm run build:apps builds every app)
 node csp-build-guard/cli.ts --dir dist/apps/caja --config apps/caja/csp-guard.config.json   # csp-build-guard over dist/apps/caja; npm run guard:apps checks every app and needs npm run build:apps first
 npx vite preview apps/caja               # serves dist/apps/caja at http://localhost:4173

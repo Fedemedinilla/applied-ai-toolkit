@@ -21,7 +21,7 @@ From the repository root:
 
 ```sh
 npm ci
-npx vitest run apps/push-lab                              # offline, no keys, about 3 seconds
+npx vitest run apps/push-lab                              # offline, no keys
 npx vite build --config apps/push-lab/vite.config.ts      # writes dist/apps/push-lab
 node apps/push-lab/scripts/vapid.ts --subject mailto:you@example.test > apps/push-lab/.env
 node --env-file=apps/push-lab/.env apps/push-lab/server/serve.ts   # http://127.0.0.1:4330/

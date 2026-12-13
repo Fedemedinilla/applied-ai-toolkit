@@ -18,7 +18,7 @@ From the repository root:
 
 ```sh
 npm ci
-npx vitest run apps/replay-lab                              # offline, about 3 seconds, includes a production build
+npx vitest run apps/replay-lab                              # offline, includes a production build
 npx vite build --config apps/replay-lab/vite.config.ts      # writes dist/apps/replay-lab
 npx vite preview --config apps/replay-lab/vite.config.ts    # serves the build at http://localhost:4173
 npx vite --config apps/replay-lab/vite.config.ts            # dev server with reload; no service worker in dev
