@@ -40,4 +40,4 @@ npm's documentation describes the trusted publisher form on the Settings page of
 
 - A pull request opened with the workflow's own token does not start other workflows, so CI does not run on "Version Packages" by itself. It changes only versions, changelogs and the lockfile. Closing and reopening it from the GitHub page starts CI.
 - `npm run version-packages` also runs `npm install --package-lock-only`. The lockfile records each workspace's version, and `changeset version` does not touch it. Without the refresh, the next `npm install` on any machine would rewrite those lines in an unrelated change.
-- Changesets 3 needs Node 22.11 or newer; the workflow uses the version in `.node-version`. Trusted publishing needs npm 11.5.1 or newer, and Node 24.22.1 ships npm 11.19.1.
+- Changesets 3 needs Node 22.13 or a later 22, Node 24, or Node 26 and later; the workflow uses the version in `.node-version`. Trusted publishing needs npm 11.5.1 or newer, and Node 24.22.1 ships npm 11.19.1.
