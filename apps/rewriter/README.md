@@ -74,7 +74,7 @@ Vite 8.4.0 builds 19.95 kB of JavaScript (7.91 kB gzipped) and 7.93 kB of CSS. c
 | `test/revert-reason.test.ts` | Each of prose-rewriter's revert reasons in plain English; an unknown one passed through |
 | `test/build.test.ts` | The production build: one script and one stylesheet with relative URLs; the recordings next to the page and not in the script; no inline script, handler, eval or lookbehind; no prompt rule, zod or slop-lint rule |
 
-150 tests, all offline; the dev-server test listens on a loopback port only.
+150 tests, all offline (`npx vitest run apps/rewriter`, 2026-12-13); the dev-server test listens on a loopback port only.
 
 ## Layout
 

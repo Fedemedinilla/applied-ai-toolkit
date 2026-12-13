@@ -86,8 +86,9 @@ The keys are yours: generate a pair once per deployment and keep both halves tog
 | `test/node-server.test.ts` | Static files with the CSP and cache headers, also for a build that lives under a folder named `assets`, path traversal refused (encoded and raw), 404 for folders, the API through node:http with the default endpoint allowlist, a chunked body over the cap answered 413, the redirect not followed, a request target the URL parser refuses answered 400 with the server still up, `PORT` read with its default and bad values refused |
 | `test/app.dom.test.ts` | jsdom against the real `index.html` and the real handler: install steps on an iPhone tab with the button disabled, the Android install prompt used once; enabling with the server's key, re-registration on load, a subscription made with a replaced key dropped on both sides and Activar offered, one with no reported key kept, `InvalidStateError` retried, browser errors explained, a blocked permission, the browser unsubscribed when the server cannot store; disabling; a test with kind and badge, a store failure that leaves the subscription, a lost device registered again and one that cannot be stored again told so, a 410 that offers Activar; the badge counter, no badge API, a worker message setting the badge; the diagnosis count and "could not count"; arrival notes; labels, live regions, the log not live, the badge number named by a label, and no live region computing to `display: none` with the real stylesheet |
 | `test/build.test.ts` | Runs the production build into a temporary folder: the manifest and its icons, relative URLs only, no inline script, `sw.js` with its version set and no `import` or `export` |
+| `test/csp-config.test.ts` | The policy in `csp-guard.config.json` equals the `CSP` that `server/node-server.ts` sends, so the guard and the header cannot drift apart |
 
-182 tests, all offline.
+183 tests, all offline (`npx vitest run apps/push-lab`, 2026-12-13).
 
 ## Limits
 

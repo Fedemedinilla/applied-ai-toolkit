@@ -143,8 +143,9 @@ curl -u ops:"$CHAT_WIDGET_ADMIN_PASSWORD" -H 'content-type: application/json' \
 | `test/node-http.test.ts` | The Node server over a socket on 127.0.0.1: a request-target the URL parser rejects answers 400 and the server keeps serving |
 | `test/env.test.ts` | The default public URL uses the validated port |
 | `test/build.test.ts` | The production build: the loader adds no globals, has no HTML-parsing call, and uses relative URLs |
+| `test/csp-config.test.ts` | The policy in `csp-guard.config.json` equals the `CSP` that `server/node-http.ts` sends, so the guard and the header cannot drift apart |
 
-140 tests, all offline. [`test/fake-anthropic.ts`](test/fake-anthropic.ts) answers the gateway's real client with server-sent events in the API's format or with an error, and records each request.
+143 tests, all offline (`npx vitest run apps/chat-widget`, 2026-12-13). [`test/fake-anthropic.ts`](test/fake-anthropic.ts) answers the gateway's real client with server-sent events in the API's format or with an error, and records each request.
 
 ## Layout
 

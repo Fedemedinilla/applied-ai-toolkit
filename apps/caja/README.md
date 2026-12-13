@@ -135,7 +135,7 @@ The pattern is ported from a bookkeeping app I built: the model fills in a form,
 | `test/main.dom.test.ts` | The browser entry itself: importing `src/main.ts` with a stubbed `fetch` asks `./api/health` and shows the switch, so an entry point that forgets to pass `api` fails |
 | `test/build.test.ts` | Runs the production build into a temp folder: the manifest and its icons, relative URLs only, `sw.js` with its placeholders replaced and no `import` or `export`, a precache equal to every file in the output, the corpus shipped unchanged |
 
-233 tests, all offline. The storage, ledger and service worker files also cover the model-mode fields of a row and the `/api/` passthrough.
+233 tests, all offline (`npx vitest run apps/caja`, 2026-12-13). The storage, ledger and service worker files also cover the model-mode fields of a row and the `/api/` passthrough.
 
 ## Limits
 
