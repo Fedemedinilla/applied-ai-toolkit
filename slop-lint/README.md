@@ -234,7 +234,7 @@ A cover letter, an email, a follow-up, a WhatsApp message and an internal docume
 
 ## Config file
 
-A team adapts slop-lint to its own writing with a `slop-lint.config.json`, without editing the source. The CLI looks for it in the working directory and then in each folder above it. The search ends after the folder that holds `.git`, or at the file system root, so the config of another project further up is never read. `--config <file>` names one, and `--no-config` ignores any. Without a config file the output is byte for byte what it was before config files existed, which three golden files pin.
+A team adapts slop-lint to its own writing with a `slop-lint.config.json`, without editing the source. The CLI looks for it in the working directory and then in each folder above it. The search ends after the folder that holds `.git`, or at the file system root, so the config of another project further up is never read. `--config <file>` names one, and `--no-config` ignores any. Without a config file the output is byte for byte what it was before config files existed, which five golden files pin.
 
 ```json
 {
