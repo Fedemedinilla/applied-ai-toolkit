@@ -23,7 +23,7 @@ npm run lint:docs      # slop-lint in Markdown mode over every README and doc a 
 npm run build:docs     # the docs site, generated from the READMEs; a broken relative link fails it
 ```
 
-One folder at a time: `npx vitest run <folder>`. CI runs the same commands on every pull request, with `build:packages` inside `pack:check`. The Pages workflow builds the docs again on `main` and publishes them.
+One folder at a time: `npx vitest run <folder>`. CI runs the same commands on every pull request, with `build:packages` inside `pack:check`, except that the PHP tests run only when `wp-hardening/` or the CI files change. The Pages workflow builds the docs again on `main` and publishes them.
 
 The slower checks run weekly in `.github/workflows/quality.yml` and by hand when a change touches their targets:
 
