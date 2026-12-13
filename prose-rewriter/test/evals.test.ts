@@ -325,7 +325,7 @@ describe('the blind judges as a per-piece pass (design 5)', () => {
     // The live eval of 1/12/2026 failed 27 of 30 pieces on channel-fit, most of them for a slot the
     // rewriter leaves rather than invent a reason, or for being under the guide's word range.
     const fit = JUDGE_RUBRICS.find((r) => r.name === 'channel-fit');
-    expect(fit?.version).toBe('2');
+    expect(fit?.version).toBe('3');
     expect(fit?.instructions).toMatch(/\[COMPLETAR: \.\.\.\][^\n]*slot the writer fills[^\n]*as if it held/);
     expect(fit?.instructions).toMatch(/Shorter than the guide's range is not by itself a misfit/);
   });
@@ -335,10 +335,26 @@ describe('the blind judges as a per-piece pass (design 5)', () => {
     // single-call's, broke the thread at a slot. The slot report counts the slots on their own.
     const cohesion = JUDGE_RUBRICS.find((r) => r.name === 'cohesion');
     const fit = JUDGE_RUBRICS.find((r) => r.name === 'channel-fit');
-    expect(cohesion?.version).toBe('2');
+    expect(cohesion?.version).toBe('3');
     const slotLine = (instructions: string | undefined) => instructions?.split('\n').find((l) => l.includes('[COMPLETAR: ...]'));
     expect(slotLine(cohesion?.instructions)).toMatch(/slot the writer fills[^\n]*as if it held/);
     expect(slotLine(cohesion?.instructions)).toBe(slotLine(fit?.instructions));
+  });
+
+  it('pins every judge version: the texts as data in <texto> blocks bumped seven of them (security review of 2026-12-13)', () => {
+    // A change to a judge's instructions or to how its texts reach it bumps its version, so a stored run
+    // of the old prompt is never compared with one of the new (evals/src/rubric.ts).
+    expect(Object.fromEntries(JUDGE_RUBRICS.map((r) => [r.name, r.version]))).toEqual({
+      'pairwise-original': '2',
+      'pairwise-baseline': '2',
+      'same-voice': '2',
+      'register-fit': '2',
+      'literary-contamination': '2',
+      cohesion: '3',
+      'channel-fit': '3',
+      'reader-value': '4',
+      'fact-check': '2',
+    });
   });
 
   it('derives the A/B order from the case id alone: the same on every run', () => {
