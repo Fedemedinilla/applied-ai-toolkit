@@ -221,6 +221,44 @@ export class ApiError extends GatewayError {
   }
 }
 
+/** Node, undici and OpenSSL codes look like this: ECONNREFUSED, UND_ERR_SOCKET, CERT_HAS_EXPIRED. */
+const CODE_SHAPE = /^[A-Z][A-Z0-9_]{0,63}$/;
+const NAME_SHAPE = /^[A-Za-z_$][\w$]{0,63}$/;
+
+/**
+ * What an ApiError keeps of the error the SDK threw. The SDK's APIError holds the API's own
+ * message in `message`, `apiMessage` and `error`, and that message can echo the request.
+ * console.error, util.inspect and error trackers print the whole cause chain, so the gateway does
+ * not pass the SDK's error on. It passes this copy instead: the class name and code of each error
+ * down the cause chain, and no message. Status, error type and request id are fields of the
+ * ApiError itself. Built by redactCause.
+ */
+export class RedactedCause extends Error {
+  /** The class name of the error this stands for, such as BadRequestError or TypeError. */
+  readonly originalName: string;
+  /** Its code, such as ECONNREFUSED, when it has one in the shape of a Node or undici code. */
+  readonly code: string | null;
+
+  constructor(original: unknown, cause?: RedactedCause) {
+    const name = original instanceof Error ? original.name : typeof original;
+    const code: unknown = typeof original === 'object' && original !== null && 'code' in original ? original.code : null;
+    const originalName = NAME_SHAPE.test(name) ? name : 'Error';
+    const kept = typeof code === 'string' && CODE_SHAPE.test(code) ? code : null;
+    super(`${originalName}${kept === null ? '' : ` ${kept}`} (message withheld)`, cause === undefined ? undefined : { cause });
+    this.name = 'RedactedCause';
+    this.originalName = originalName;
+    this.code = kept;
+    // The copy's own frames show where it was made, and the original's stack starts with its message.
+    this.stack = `${this.name}: ${this.message}`;
+  }
+}
+
+/** The cause chain of `error` as RedactedCause copies, five levels deep at most, as isConnectFailure walks it. */
+export function redactCause(error: unknown, depth = 0): RedactedCause {
+  const cause: unknown = typeof error === 'object' && error !== null && 'cause' in error ? error.cause : undefined;
+  return new RedactedCause(error, cause === undefined || depth >= 4 ? undefined : redactCause(cause, depth + 1));
+}
+
 /** By error.type, for errors that arrive as a stream event (no HTTP status). */
 const BY_API_TYPE: Readonly<Record<string, ApiErrorCode>> = {
   overloaded_error: 'overloaded',
