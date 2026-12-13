@@ -198,7 +198,7 @@ A live run on 2026-12-01 went over the 111 `redaccion` cases of the set (35 emai
 | Preferred to `single-call` | | 30/73 | 38/87 |
 | Preferred to the original | 90/96 | 84/91 | 76/101 |
 | Keeps the writer's voice | 71/96 | 65/91 | 59/101 |
-| Pieces with a slot | 8 | 9 | 26 |
+| Slots left | 8 | 9 | 26 |
 | Pieces with two or more slots | 0 | 1 | 5 |
 | Median US$ per email, follow-up and WhatsApp message | 0.063, 0.046, 0.030 | 0.048, 0.040, 0.034 | 0.165, 0.123, 0.102 |
 
