@@ -30,7 +30,7 @@ node apps/push-lab/scripts/icons.ts                       # redraws the icons in
 
 `server/serve.ts` serves the build and the API on one origin. Without keys it still starts, and `GET /api/diagnose` lists what is missing. On the same machine, `http://localhost` is a secure context, so a desktop browser can subscribe and receive pushes there. The push itself still travels through the browser vendor's push service, so receiving one needs a network connection. `.env` is ignored by git.
 
-The build (Vite 8.3.4) writes 16.00 kB of JavaScript for the page, 6.18 kB gzipped, and a 4.05 kB service worker. After the build, [`csp-guard.config.json`](csp-guard.config.json) runs [`csp-build-guard`](../../csp-build-guard/) over `dist/apps/push-lab`. It checks the strict policy that `serve.ts` sends (`'self'` only, no inline script), a JavaScript budget, and, when `PUSH_LAB_VAPID_PRIVATE_KEY` is set during the build, that the private key appears in no built file.
+The build (Vite 8.4.0, measured on 2026-12-13) writes 17.04 kB of JavaScript for the page, 6.44 kB gzipped, and a 4.05 kB service worker. After the build, [`csp-guard.config.json`](csp-guard.config.json) runs [`csp-build-guard`](../../csp-build-guard/) over `dist/apps/push-lab`. It checks the strict policy that `serve.ts` sends (`'self'` only, no inline script), a JavaScript budget, and, when `PUSH_LAB_VAPID_PRIVATE_KEY` is set during the build, that the private key appears in no built file.
 
 ## Try it on your own phone
 

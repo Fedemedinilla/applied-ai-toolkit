@@ -21,7 +21,7 @@ One opt-in script sends three questions to the demo tenant through the real hand
 ANTHROPIC_API_KEY=sk-ant-... node apps/chat-widget/server/live-check.ts
 ```
 
-The build writes the loader as `embed/chat.js`, 10.11 kB and 4.15 kB gzipped, with no hash in its name. The panel's script is 5.48 kB. [`csp-build-guard`](../../csp-build-guard/) checks the build against the policy `serve.ts` sends ([`csp-guard.config.json`](csp-guard.config.json)), with no inline script or style and a JavaScript budget per page:
+The build (Vite 8.4.0, measured on 2026-12-13) writes the loader as `embed/chat.js`, 10.11 kB and 4.16 kB gzipped, with no hash in its name. The panel's script is 5.45 kB. [`csp-build-guard`](../../csp-build-guard/) checks the build against the policy `serve.ts` sends ([`csp-guard.config.json`](csp-guard.config.json)), with no inline script or style and a JavaScript budget per page:
 
 ```sh
 node csp-build-guard/cli.ts --dir dist/apps/chat-widget --config apps/chat-widget/csp-guard.config.json

@@ -21,7 +21,7 @@ npx vite --config apps/rewriter/vite.config.ts        # the page, with /api prox
 
 Without the key the server still starts. `/api/health` answers 503, and the page says the server cannot rewrite and shows the recorded examples instead.
 
-Vite 8.3.4 builds 19.90 kB of JavaScript (7.90 kB gzipped) and 7.93 kB of CSS. csp-build-guard passes it under a `'self'`-only policy, with no inline script and no regex lookbehind. It measures the page's script at 7.8 kB gzip and 7.0 kB brotli, against a budget of 10 kB gzip and 9 kB brotli. The recordings, 88 kB of JSON, are fetched only in demo mode and are not part of that budget.
+Vite 8.4.0 builds 19.95 kB of JavaScript (7.91 kB gzipped) and 7.93 kB of CSS. csp-build-guard passes it under a `'self'`-only policy, with no inline script and no regex lookbehind. It measures the page's script at 7.9 kB gzip and 7.0 kB brotli, against a budget of 10 kB gzip and 9 kB brotli. The recordings, 88 kB of JSON, are fetched only in demo mode and are not part of that budget.
 
 ## The flow
 
@@ -56,7 +56,7 @@ Vite 8.3.4 builds 19.90 kB of JavaScript (7.90 kB gzipped) and 7.93 kB of CSS. c
 
 ## What is measured
 
-- **Build.** The sizes and the csp-build-guard result above, measured on this folder with Vite 8.3.4.
+- **Build.** The sizes and the csp-build-guard result above, measured on this folder with Vite 8.4.0 on 2026-12-13.
 - **The recordings.** The eight results came from the model in a live run. Each one cost between US$0.0098 and US$0.1535, in 1 or 2 calls, as the gateway priced them. These are eight fictional cases, so they are not a cost estimate for your text; prose-rewriter's README has the medians by genre.
 - **No real rewrite through this server has been measured.** The tests drive `rewrite()`, the real gateway and the real SDK client against a fake API that answers with scripted replies. That checks the plumbing and says nothing about the model.
 

@@ -19,7 +19,7 @@ npx vite --config apps/writer/vite.config.ts     # the page, with /api proxied t
 
 Without `ANTHROPIC_API_KEY` the endpoint still starts, `/api/health` answers 503, and the page says the writer is unavailable while the roles and categories can still be browsed. With the key, each turn is one call through [`gateway`](../../gateway/).
 
-Vite 8.3.4 builds 14.70 kB of JavaScript (5.81 kB gzipped) and 4.12 kB of CSS. csp-build-guard passes it under a `'self'`-only policy, with no inline script and no regex lookbehind. It measures the page at 5.8 kB gzip and 5.2 kB brotli, against a 10 kB budget.
+Vite 8.4.0 builds 14.70 kB of JavaScript (5.81 kB gzipped) and 4.12 kB of CSS, measured on 2026-12-13. [`csp-build-guard`](../../csp-build-guard/) passes it under a `'self'`-only policy, with no inline script and no regex lookbehind. It measures the page at 5.8 kB gzip and 5.2 kB brotli, against a 10 kB budget.
 
 The eval case for the `[COMPLETAR]` rule has one opt-in live script and one offline report; see [What is measured](#what-is-measured).
 
