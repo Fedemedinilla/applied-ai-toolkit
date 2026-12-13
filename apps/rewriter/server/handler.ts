@@ -141,7 +141,7 @@ export function createHandler(deps: HandlerDeps): Handler {
     try {
       result = await rewrite(input.data, { gateway, refs: deps.refs, jobId: newJobId() });
     } catch (e) {
-      // Never e.message or e.cause: an API error's cause holds the API's own message.
+      // Never e.message or e.cause: a call cut before sending keeps the store's error as its cause.
       if (e instanceof CapError) {
         log('rewrite_failed', { code: e.code });
         return error(503, 'cap_reached');
