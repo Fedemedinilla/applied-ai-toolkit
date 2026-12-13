@@ -151,11 +151,31 @@ delete from public.llm_usage;
 insert into public.llm_usage (id, user_id, task, prompt_version, model_requested, model_responded, cache_read_tokens, max_tokens)
   values (gen_random_uuid(), :user_a, 'triage', 'triage@1', 'claude-sonnet-5-5', 'claude-sonnet-5', 1000000, 1000);
 select pg_temp.check_eq((select user_day_bound_usd from t), 1::numeric, 'cache read floor');
+delete from public.llm_usage;
 
--- 6. With unpriced rows and no price in force, the bound is null, not zero.
+-- 5b. A registered model with no price in force counts at no less than its list price, which the
+--     adapter passes in p_list_prices. Only Sonnet's price (2/10) stays in force, and fable-5-1's
+--     list price is 10/50: 1000 x 10 + 1000 x 50 = 60,000 per million, against 12,000 at Sonnet's.
+delete from public.model_prices where model <> 'claude-sonnet-5-5';
+\set list_prices '''[{"model": "claude-fable-5-1", "input": 10, "output": 50, "cache_read": 0.25, "cache_write_5m": 12.5, "cache_write_1h": 20}]'''
+\set low_list_prices '''[{"model": "claude-sonnet-5-5", "input": 0.0001, "output": 0.0001, "cache_read": 0.0001, "cache_write_5m": 0.0001, "cache_write_1h": 0.0001}, {"model": "claude-fable-5-1", "input": 0.0001, "output": 0.0001, "cache_read": 0.0001, "cache_write_5m": 0.0001, "cache_write_1h": 0.0001}]'''
+insert into public.llm_usage (id, user_id, task, prompt_version, model_requested, model_responded, input_tokens, output_tokens, max_tokens)
+  values (gen_random_uuid(), :user_a, 'eval-run', 'eval@1', 'claude-fable-5-1', 'claude-fable-5-1', 1000, 1000, 1000);
+select pg_temp.check_eq((select user_day_bound_usd from t), 0.012::numeric, 'without list prices, the highest price in force');
+select pg_temp.check_eq(
+  (select user_day_bound_usd from public.usage_for_caps(now() - interval '1 hour', now() - interval '1 day', :user_a, :job, null, :list_prices)),
+  0.06::numeric, 'a registered model with no price in force at its list price');
+select pg_temp.check_eq(
+  (select user_day_bound_usd from public.usage_for_caps(now() - interval '1 hour', now() - interval '1 day', :user_a, :job, null, :low_list_prices)),
+  0.012::numeric, 'a low list price does not lower the bound');
+
+-- 6. With unpriced rows and no price in force, the bound is null, not zero, list prices or not.
 delete from public.model_prices;
 select pg_temp.check_eq((select user_day_bound_usd from t), null::numeric, 'null bound without prices');
 select pg_temp.check_eq((select month_bound_usd from t), null::numeric, 'null month bound without prices');
+select pg_temp.check_eq(
+  (select user_day_bound_usd from public.usage_for_caps(now() - interval '1 hour', now() - interval '1 day', :user_a, :job, null, :list_prices)),
+  null::numeric, 'list prices alone make no bound');
 delete from public.llm_usage;
 
 -- 7. Constraints, with the names src/memory-store.ts uses.

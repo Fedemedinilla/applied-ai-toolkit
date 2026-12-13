@@ -64,6 +64,6 @@ export {
   type SupportedModel,
 } from './models.ts';
 export { otelAttributes, otelObserver, type CallObserver, type CallOperation, type CallSpan, type OtelSpan, type OtelTracer } from './observe.ts';
-export { createPostgresStores, type PgQueryable, type PostgresStores } from './postgres-store.ts';
+export { createPostgresStores, type PgQueryable, type PostgresStoreOptions, type PostgresStores } from './postgres-store.ts';
 export { jsonLinesLog, systemClock, type Clock, type ConfigStore, type EventLog, type LogData, type LogValue, type PriceStore, type UsageRow, type UsageStore, type UsageWindows } from './ports.ts';
 export { structuredFormat, toApiJsonSchema, type StructuredFormat, type Validation } from './schema.ts';

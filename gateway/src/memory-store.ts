@@ -9,7 +9,7 @@
  *   estimated input at the input price and max_tokens at the output price. An incomplete row whose
  *   responding model has a price in force uses that price; anything else uses the highest price
  *   for each token type among the prices in force and the list prices of registered models with
- *   none in force, with cache reads floored at 0.1x the highest input price.
+ *   none in force (p_list_prices in SQL), with cache reads floored at 0.1x the highest input price.
  *   List prices only raise that maximum: with no price in force at all the bound is null.
  * - with `excludeId`, that row is left out (the gateway's second cap check leaves out its own
  *   reservation; p_exclude_id in SQL).

@@ -19,9 +19,9 @@ export interface ContractStores {
   readonly prices: PriceStore;
 }
 
-/** The fixtures of fake-stores.ts: its tasks, caps and accounts, with or without its prices. */
+/** The fixtures of fake-stores.ts: its tasks, caps and accounts, with all, some or none of its prices. */
 export interface ContractSeed {
-  readonly prices: typeof PRICES | readonly [];
+  readonly prices: readonly (typeof PRICES)[number][];
   readonly tasks: typeof TASKS | readonly [];
   readonly globalCaps: typeof GLOBAL_CAPS;
   readonly accounts: Readonly<Record<string, typeof NO_OWN_CAPS>>;
@@ -138,6 +138,15 @@ export function describeStoreContract(name: string, open: (seed: ContractSeed) =
         await usage.record(reservation());
         expect(await totals(usage, windows({ excludeId: mine.id }))).toMatchObject({ userDayBoundUsd: 0.81 });
         expect(await totals(usage, windows())).toMatchObject({ userDayBoundUsd: 1.62 });
+      });
+
+      it('a registered model with no price in force counts at no less than its list price', async () => {
+        // Only Sonnet's fixture price (2/10) is in force, and no task uses another model.
+        const { usage } = await open({ ...SEED, prices: PRICES.filter((p) => p.model === 'claude-sonnet-5-5'), tasks: [] });
+        await usage.record(row({ costUsd: null, modelRequested: 'claude-fable-5-1', modelResponded: 'claude-fable-5-1', inputTokens: 1000, outputTokens: 1000 }));
+        // fable-5-1's built-in list price is 10/50: 1000 x 10 + 1000 x 50 = 60,000 per million.
+        // At the highest price in force alone it would be 1000 x 2 + 1000 x 10 = 12,000.
+        expect(await totals(usage, windows())).toMatchObject({ userDayUnpriced: 1, userDayBoundUsd: 0.06, monthBoundUsd: 0.06 });
       });
 
       it('with unpriced rows and no price in force, the bound is null and never zero', async () => {
