@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Opt-in check that reserve_usage orders concurrent reservations across connections, which the
-# PGlite suites (one connection) cannot show. It creates a scratch database, applies schema.sql,
+# Check that reserve_usage orders concurrent reservations across connections, which the
+# PGlite suites (one connection) cannot show. CI's postgres job runs it when gateway/sql/ or the
+# CI files change. It creates a scratch database, applies schema.sql,
 # fires CALLS reserve_usage statements at once from separate psql processes, and drops the
 # database. With the advisory lock each call sees every reservation committed before it, so the
 # open bounds returned are 0, 1 x, 2 x ... (CALLS - 1) x one reservation, all distinct. Without
