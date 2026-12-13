@@ -54,7 +54,7 @@ npm run check                # tsc --noEmit, strict
 - A source under an open licence (the OGL v3.0 of GOV.UK, the CC BY 4.0 of argentina.gob.ar) carries its `attribution` before it gives principles. The principles adapt the guidance in our own words and never copy it.
 - No source that gives principles or excerpts lives on cervantesvirtual.com, whatever its `kind`, because the Biblioteca Virtual Miguel de Cervantes claims rights over its database.
 - A principle never cites a `link-only` or `excluded` source. Baroja, Azorín, Orwell's essay and the Strunk and White edition of 1959 are recorded as excluded.
-- Every legal status is REPORTADO. It comes from the public-domain research of 2026-11-15 and was not checked against each law.
+- Every legal status is REPORTADO and was not checked against each law. For 22 sources it comes from the public-domain research of 2026-11-15, and for the nine sources of [Writing for the reader](#writing-for-the-reader) from the checks of 2026-11-21.
 
 ## Decreto-ley 1224/58 (D12)
 
