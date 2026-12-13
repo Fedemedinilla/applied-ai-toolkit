@@ -67,6 +67,7 @@ describe('known gaps, pinned', () => {
   });
   it('a quantity the reply writes about something else still allows a multiple of a row', () => {
     expect(moneyIsOurs('Tenés tres opciones de horario. Balayage: $234.000.')).toBe(true);
+    expect(moneyVerdict('Tenés tres opciones de horario. Balayage: $234.000.', null)).toBe('ok');
   });
 });
 
