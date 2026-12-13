@@ -65,6 +65,9 @@ describe('known gaps, pinned', () => {
   it('a discount that lands on another real row, outside a price phrase, passes moneyIsOurs', () => {
     expect(moneyIsOurs('El corte de hombre sale $16.000, pero hoy te lo dejo en $12.000.')).toBe(true);
   });
+  it('a quantity the reply writes about something else still allows a multiple of a row', () => {
+    expect(moneyIsOurs('Tenés tres opciones de horario. Balayage: $234.000.')).toBe(true);
+  });
 });
 
 describe('quantityMentioned', () => {
