@@ -6,7 +6,7 @@
  * row from a database is an external boundary.
  */
 import type { AttemptUsage } from './cost.ts';
-import type { Effort } from './models.ts';
+import type { Effort, RegistryPriceRow } from './models.ts';
 
 export interface Clock {
   /** Wall-clock time: cap windows and price validity. It can jump backwards when the system clock is adjusted. */
@@ -52,6 +52,13 @@ export interface UsageWindows {
   readonly jobId: string | null;
   /** A reservation to leave out of the totals: the calling one, in the gateway's second cap check. */
   readonly excludeId?: string;
+  /**
+   * The gateway's registry as price rows (ModelRegistry.priceRows()), on every totals and reserve
+   * call of a gateway given `models`. Each model here with no price in force joins the bound's
+   * highest price at its list price; none ever prices a call. A call without them gets the store's
+   * own, by default the built-in entries, which is the registry of a gateway given no `models`.
+   */
+  readonly listPrices?: readonly RegistryPriceRow[];
 }
 
 /**
