@@ -287,17 +287,21 @@ const HOUR_H = new RegExp(String.raw`(?<=${B}las\s{1,3})(\d{1,2})\s?h${E}`, 'giu
 
 /**
  * A domain written without "http" or "www" (URL_LIKE needs one): "calder-systems.example",
- * "valeria-sosa.com.ar". Lower case and a known top-level domain only, so "Node.js", "config.ts"
- * and "ASP.NET" stay what they are. Why: the probe of 17/11 dropped "calder-systems.example" from
- * en-email-good-3 and the invariant held.
+ * "valeria-sosa.com.ar", "bit.ly/vs-pf". Lower case only, and a known top-level domain or a path
+ * after it, so "Node.js", "config.ts" and "ASP.NET" stay what they are. Why: the probe of 17/11
+ * dropped "calder-systems.example" from en-email-good-3 and the invariant held; the audit of 13/12
+ * found that an edit could add "bit.ly/...", "linktr.ee/..." or "wa.link/..." and stay, since
+ * those top-level domains were not on the list.
  */
 const DOMAIN = new RegExp(
-  String.raw`(?<![\p{L}\p{N}@./:-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:${[
+  String.raw`(?<![\p{L}\p{N}@./:-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:(?:${[
     'com', 'net', 'org', 'io', 'dev', 'app', 'ai', 'co', 'me', 'info', 'tech', 'site', 'online', 'store', 'shop', 'edu', 'gov', 'example',
     'ar', 'es', 'mx', 'cl', 'uy', 'pe', 'br', 'uk', 'us',
-  ].join('|')})(?![\p{L}\p{N}-])(?:\/[^\s]*)?`,
+  ].join('|')})(?![\p{L}\p{N}-])(?:\/[^\s]*)?|[a-z]{2,63}\/[^\s]*)`,
   'gu',
 );
+/** A link behind a scheme other than http and https, which URL_LIKE reads: "hxxps://", "ftp://". */
+const OTHER_SCHEME = /(?<![\p{L}\p{N}+.-])[a-z][a-z0-9+.-]*:\/\/\S+/giu;
 const SCHEME = /^[a-z]+:\/\//u;
 
 /** Units kept with their number, one key per unit in both languages ("9 hours" and "9 horas" are "9 h"). */
@@ -641,6 +645,7 @@ export function extract(text: string, options: ExtractOptions): Fact[] {
   const trimmed = (s: string): string => s.replace(/[.,;:)]+$/u, '');
 
   pass(URL_LIKE, (m) => ({ kind: 'url', text: trimmed(m[0]), key: trimmed(m[0]).toLowerCase().replace(/\/$/u, '') }));
+  pass(OTHER_SCHEME, (m) => ({ kind: 'url', text: trimmed(m[0]), key: trimmed(m[0]).toLowerCase().replace(/\/$/u, '') }));
   pass(EMAIL, (m) => ({ kind: 'email', text: m[0], key: m[0].toLowerCase() }));
   pass(DOMAIN, (m) => ({ kind: 'url', text: trimmed(m[0]), key: trimmed(m[0]).toLowerCase().replace(/\/$/u, '') }));
   pass(AMOUNT_BEFORE, (m) => ({ kind: 'amount', text: m[0], key: `${CURRENCY[(m[1] ?? '').toLowerCase()] ?? '$'} ${scaled(m[2] ?? '', m[3], lang)}` }));
