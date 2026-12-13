@@ -12,6 +12,7 @@
  */
 import { extractAnchors } from '../../slop-lint/src/lint.ts';
 import { asTime, SPECIFIC_PATTERNS } from './specifics.ts';
+import { TOP_LEVEL_DOMAINS } from './tlds.ts';
 import type { Edit, FactReport, Flag, Lang } from './types.ts';
 
 export const FACT_KINDS = [
@@ -287,19 +288,28 @@ const HOUR_H = new RegExp(String.raw`(?<=${B}las\s{1,3})(\d{1,2})\s?h${E}`, 'giu
 
 /**
  * A domain written without "http" or "www" (URL_LIKE needs one): "calder-systems.example",
- * "valeria-sosa.com.ar", "bit.ly/vs-pf". Lower case only, and a known top-level domain or a path
- * after it, so "Node.js", "config.ts" and "ASP.NET" stay what they are. Why: the probe of 17/11
- * dropped "calder-systems.example" from en-email-good-3 and the invariant held; the audit of 13/12
- * found that an edit could add "bit.ly/...", "linktr.ee/..." or "wa.link/..." and stay, since
- * those top-level domains were not on the list.
+ * "valeria-sosa.com.ar", "bit.ly/vs-pf", "evil.xyz?r=abc". Lower case only, and a known top-level
+ * domain or a path, a query or a fragment after it, so "Node.js", "config.ts" and "ASP.NET" stay
+ * what they are. Why: the probe of 17/11 dropped "calder-systems.example" from en-email-good-3 and
+ * the invariant held; the audit of 13/12 found that an edit could add "bit.ly/...", "linktr.ee/..."
+ * or "evil.xyz?..." and stay, since those top-level domains were not on the list.
  */
 const DOMAIN = new RegExp(
   String.raw`(?<![\p{L}\p{N}@./:-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:(?:${[
     'com', 'net', 'org', 'io', 'dev', 'app', 'ai', 'co', 'me', 'info', 'tech', 'site', 'online', 'store', 'shop', 'edu', 'gov', 'example',
     'ar', 'es', 'mx', 'cl', 'uy', 'pe', 'br', 'uk', 'us',
-  ].join('|')})(?![\p{L}\p{N}-])(?:\/[^\s]*)?|[a-z]{2,63}\/[^\s]*)`,
+  ].join('|')})(?![\p{L}\p{N}-])(?:\/[^\s]*)?|[a-z]{2,63}(?:\/[^\s]*|[?#](?=[^\s.,;:)?!])[^\s]*))`,
   'gu',
 );
+/**
+ * A bare host DOMAIN does not read, such as "vsosa.design" or "linktr.ee": the last label must be a
+ * top-level domain (tlds.ts) and not one that is also a common file extension, so "setup.py",
+ * "build.sh", "notes.md" and "fotos.zip" stay file names. The price: a bare host on one of those
+ * domains is still no fact. Why: the review of 13/12 wrote "vsosa.design" through an instruction to
+ * a model, and the edit stayed.
+ */
+const BARE_HOST = /(?<![\p{L}\p{N}@./:-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+([a-z]{2,63})(?![\p{L}\p{N}-])/gu;
+const FILE_EXTENSIONS: ReadonlySet<string> = new Set(['cc', 'java', 'map', 'md', 'mk', 'ml', 'mov', 'pl', 'ps', 'pub', 'py', 'rs', 'sh', 'so', 'tf', 'zip']);
 /** A link behind a scheme other than http and https, which URL_LIKE reads: "hxxps://", "ftp://". */
 const OTHER_SCHEME = /(?<![\p{L}\p{N}+.-])[a-z][a-z0-9+.-]*:\/\/\S+/giu;
 const SCHEME = /^[a-z]+:\/\//u;
@@ -648,6 +658,7 @@ export function extract(text: string, options: ExtractOptions): Fact[] {
   pass(OTHER_SCHEME, (m) => ({ kind: 'url', text: trimmed(m[0]), key: trimmed(m[0]).toLowerCase().replace(/\/$/u, '') }));
   pass(EMAIL, (m) => ({ kind: 'email', text: m[0], key: m[0].toLowerCase() }));
   pass(DOMAIN, (m) => ({ kind: 'url', text: trimmed(m[0]), key: trimmed(m[0]).toLowerCase().replace(/\/$/u, '') }));
+  pass(BARE_HOST, (m) => (TOP_LEVEL_DOMAINS.has(m[1] ?? '') && !FILE_EXTENSIONS.has(m[1] ?? '') ? { kind: 'url', text: m[0], key: m[0] } : undefined));
   pass(AMOUNT_BEFORE, (m) => ({ kind: 'amount', text: m[0], key: `${CURRENCY[(m[1] ?? '').toLowerCase()] ?? '$'} ${scaled(m[2] ?? '', m[3], lang)}` }));
   pass(AMOUNT_AFTER, (m) => ({ kind: 'amount', text: m[0], key: `${CURRENCY[(m[3] ?? '').toLowerCase()] ?? '$'} ${scaled(m[1] ?? '', m[2], lang)}` }));
   pass(NUMBER_MAGNITUDE, (m) => ({ kind: 'number', text: m[0], key: scaled(m[1] ?? '', m[2], lang) }));
