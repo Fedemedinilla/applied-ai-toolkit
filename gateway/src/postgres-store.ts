@@ -15,8 +15,11 @@
  *
  * created_at is the database's now(), not the gateway's clock. The cap windows come from the
  * gateway's clock, so the two hosts have to agree on the time to within the usual NTP error.
+ *
+ * The totals and the reservation carry the registry's list prices (p_list_prices). The database
+ * only knows the prices that were loaded, and a registered model without one can still answer.
  */
-import type { RegistryPriceRow } from './models.ts';
+import { BUILT_IN_REGISTRY, type ModelRegistry, type RegistryPriceRow } from './models.ts';
 import type { ConfigStore, PriceStore, UsageRow, UsageStore, UsageWindows } from './ports.ts';
 
 /** The one method the adapter needs from a database client. */
@@ -46,11 +49,11 @@ const TOTALS_COLUMNS = `
   job_usd::float8 as "jobUsd", job_unpriced as "jobUnpriced", job_bound_usd::float8 as "jobBoundUsd"`;
 
 const TOTALS = `select ${TOTALS_COLUMNS}
-  from public.usage_for_caps($1::text::timestamptz, $2::text::timestamptz, $3::text::uuid, $4::text::uuid, $5::text::uuid)`;
+  from public.usage_for_caps($1::text::timestamptz, $2::text::timestamptz, $3::text::uuid, $4::text::uuid, $5::text::uuid, $6::text::jsonb)`;
 
 const RESERVE = `select ${TOTALS_COLUMNS}
   from public.reserve_usage($1::text::uuid, $2::text::uuid, $3::text, $4::text::uuid, $5::text::public.llm_effort, $6::text, $7::text,
-    $8::text::integer, $9::text::integer, $10::text::timestamptz, $11::text::timestamptz)`;
+    $8::text::integer, $9::text::integer, $10::text::timestamptz, $11::text::timestamptz, $12::text::jsonb)`;
 
 // on conflict (id) do nothing: the gateway retries a failed insert once with the same id, and an
 // insert whose response was lost must not fail the retry. A second closing row for the same
@@ -118,7 +121,28 @@ function recordParams(row: UsageRow): Param[] {
   ];
 }
 
-export function createPostgresStores(db: PgQueryable): PostgresStores {
+export interface PostgresStoreOptions {
+  /** The gateway's registry: its list prices raise the bound of a registered model with no price in force. Default: the built-in entries. */
+  readonly models?: Pick<ModelRegistry<string>, 'priceRows'>;
+}
+
+/** The registry's list prices as usage_for_caps reads them (p_list_prices in sql/schema.sql). */
+function listPricesParam(models: Pick<ModelRegistry<string>, 'priceRows'>): string {
+  return JSON.stringify(
+    models.priceRows().map((row) => ({
+      model: row.model,
+      input: row.input,
+      output: row.output,
+      cache_read: row.cacheRead,
+      cache_write_5m: row.cacheWrite5m,
+      cache_write_1h: row.cacheWrite1h,
+    })),
+  );
+}
+
+export function createPostgresStores(db: PgQueryable, options: PostgresStoreOptions = {}): PostgresStores {
+  const listPrices = listPricesParam(options.models ?? BUILT_IN_REGISTRY);
+
   /**
    * A read under the call's signal. The minimal client has no way to cancel a query, so a cut
    * rejects here and the query finishes on its own; these are reads, and nothing is lost.
@@ -149,7 +173,7 @@ export function createPostgresStores(db: PgQueryable): PostgresStores {
     },
     usage: {
       totalsForCaps: async (windows: UsageWindows, signal) =>
-        first(await read(TOTALS, [windows.dayStart.toISOString(), windows.monthStart.toISOString(), windows.userId, windows.jobId, windows.excludeId ?? null], signal)),
+        first(await read(TOTALS, [windows.dayStart.toISOString(), windows.monthStart.toISOString(), windows.userId, windows.jobId, windows.excludeId ?? null, listPrices], signal)),
       record: async (row) => {
         await db.query(RECORD, recordParams(row));
       },
@@ -166,6 +190,7 @@ export function createPostgresStores(db: PgQueryable): PostgresStores {
           text(row.estimatedInputTokens),
           windows.dayStart.toISOString(),
           windows.monthStart.toISOString(),
+          listPrices,
         ];
         return first((await db.query(RESERVE, params)).rows);
       },
