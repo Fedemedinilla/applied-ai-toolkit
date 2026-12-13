@@ -60,7 +60,7 @@ import {
 } from './errors.ts';
 import { BUILT_IN_REGISTRY, FALLBACK_DEFAULT_BETA, type Effort, type ModelRegistry, type ModelSpec, type SupportedModel } from './models.ts';
 import type { CallObserver, CallOperation, CallSpan } from './observe.ts';
-import type { Clock, ConfigStore, EventLog, PriceStore, UsageRow, UsageStore } from './ports.ts';
+import type { Clock, ConfigStore, EventLog, PriceStore, UsageRow, UsageStore, UsageWindows } from './ports.ts';
 import { structuredFormat, type StructuredFormat } from './schema.ts';
 import { MAX_TIMEOUT_MS, requireTimeoutMs, requireTimeZone } from './setup.ts';
 
@@ -266,7 +266,7 @@ interface Prepared<M extends string> {
   readonly attachmentBound: number;
   readonly row: RowBase;
   /** What the second cap check needs, read once in prepare. */
-  readonly caps: Omit<CapCheck, 'totals'> & { readonly windows: CapWindows };
+  readonly caps: Omit<CapCheck, 'totals'> & { readonly windows: CapWindows & Pick<UsageWindows, 'listPrices'> };
 }
 
 interface Reservation {
@@ -422,7 +422,7 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
   async function prepare(request: GatewayRequest<string>, fixed: RegisteredCallConfig | null, format: StructuredFormat<unknown> | null, signal: AbortSignal): Promise<Prepared<M>> {
     const userId = request.userId;
     const jobId = request.jobId ?? null;
-    const windows = capWindows(deps.clock.now(), deps.timeZone);
+    const windows = { ...capWindows(deps.clock.now(), deps.timeZone), ...(deps.models ? { listPrices: deps.models.priceRows() } : {}) };
     const [taskRow, globalRow, accountRow, totalsRaw] = await Promise.all([
       fixed === null ? deps.config.taskConfig(request.task, signal) : null,
       deps.config.globalCaps(signal),
