@@ -54,8 +54,9 @@ describe('one span per call', () => {
       maxTokens: 16_000,
       streaming: false,
       tokens: { input: 1200, output: 300, cacheRead: 5000, cacheWrite5m: 400, cacheWrite1h: 0 },
-      // The estimated input at 10 and 16,000 output tokens at 50, the highest fixture prices.
-      reservedUsd: ((reservation?.estimatedInputTokens ?? 0) * 10 + 16_000 * 50) / 1_000_000,
+      // The estimated input at 20 (the dearest input rate, a 1-hour cache write) and 16,000 output
+      // tokens at 50, the highest fixture prices: what the stores hold for the reservation.
+      reservedUsd: ((reservation?.estimatedInputTokens ?? 0) * 20 + 16_000 * 50) / 1_000_000,
       settledUsd: 0.0074,
       outcome: 'ok',
       errorCode: null,
@@ -73,11 +74,12 @@ describe('one span per call', () => {
 
   it('the reserved cost counts a registered model with no price in force at its list price, as the caps do', async () => {
     const { gateway, spans, harness } = setup([() => jsonResponse(answer())]);
-    // Only Sonnet's fixture price (2/10) is in force; fable-5-1's built-in list price is 10/50.
+    // Only Sonnet's fixture price (2/10) is in force; fable-5-1's built-in list price is 10/50, and
+    // its 1-hour cache write, the dearest input rate, is 20.
     harness.stores.prices.rows = harness.stores.prices.rows.filter((row) => (row as { model: string }).model === 'claude-sonnet-5-5');
     await gateway.structured(Verdict, REQUEST);
     const reservation = harness.ledger.find((row) => row.reservation);
-    expect(spans[0]?.reservedUsd).toBe(((reservation?.estimatedInputTokens ?? 0) * 10 + 16_000 * 50) / 1_000_000);
+    expect(spans[0]?.reservedUsd).toBe(((reservation?.estimatedInputTokens ?? 0) * 20 + 16_000 * 50) / 1_000_000);
   });
 
   it('never carries prompt, system or completion text, in the span or in the OpenTelemetry attributes', async () => {
