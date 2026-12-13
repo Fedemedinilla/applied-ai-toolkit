@@ -178,7 +178,21 @@ function buildInput(args: Args, deps: CliDeps): RewriteInput {
 
 const quote = (s: string): string => JSON.stringify(s);
 
-/** The human-readable report: the text first, then the changes, the facts, the flags and the status. */
+/**
+ * What a terminal reads as a command or a reader cannot see: the C0 controls but the line break and
+ * the tab, DEL, the C1 controls and the bidi controls. The report prints each as its \u escape, so
+ * a model's reason or edit cannot write the clipboard (ESC ] 52), hide the lines after it
+ * (ESC [ 8 m), reset the terminal (ESC c) or show a figure reversed. Why: the audit of 13/12 put
+ * the first three in a reason and an edit, and the report printed them. --json goes through
+ * JSON.stringify, which escapes the C0 controls.
+ */
+const UNPRINTABLE = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+const printable = (s: string): string => s.replace(UNPRINTABLE, (c) => `\\u${(c.codePointAt(0) ?? 0).toString(16).padStart(4, '0')}`);
+
+/**
+ * The human-readable report: the text first, then the changes, the facts, the flags and the status.
+ * Every line goes through printable(), since most of them quote the model or the writer.
+ */
 export function formatResult(result: RewriteResult): string {
   const lines: string[] = [result.rewritten, ''];
   if (result.message !== undefined) lines.push(result.message, '');
@@ -194,7 +208,7 @@ export function formatResult(result: RewriteResult): string {
   for (const f of result.flags) lines.push(`  [${f.kind}] ${f.message}`);
   const cost = result.usage.costUsd === null ? 'cost unknown' : `US$${result.usage.costUsd.toFixed(4)}`;
   lines.push(`Status: ${result.status} (${result.usage.calls} model calls, ${cost})`);
-  return `${lines.join('\n')}\n`;
+  return printable(`${lines.join('\n')}\n`);
 }
 
 const STATUS_EXIT: Readonly<Record<RewriteResult['status'], number>> = { ok: EXIT.ok, 'needs-review': EXIT.needsReview, blocked: EXIT.blocked };
