@@ -18,10 +18,13 @@ references such as &#64;, &commat; or a fully encoded address) become
 "[correo]", phone-like numbers of 8 or more digits (also tel:, wa.me/ and
 phone=) become "[numero]", user names in /author/<name> and ?author= become
 "[usuario]", and the content of <dc:creator> and <author> becomes "[autor]".
-Dates, year ranges and version numbers are kept. A body in UTF-16 (by its byte
-order mark, or by the charset its Content-Type declares) is read as UTF-16, any
-other as UTF-8, else latin-1. Names written in free text
-("Directora: María Gómez") cannot be told apart from any other words and stay.
+Dates, year ranges and version numbers are kept. A body that starts with a
+UTF-16 byte order mark is read as UTF-16. A body whose charset is UTF-16 as
+Response.text reads it (its Content-Type, else a <meta charset>) is masked both
+as UTF-16 and as UTF-8, and the reading that masks more values is kept; a tie
+keeps UTF-8. Any other body is read as UTF-8, else latin-1. Names written in
+free text ("Directora: María Gómez") cannot be told apart from any other words
+and stay.
 The original is never lost for integrity: requests.log keeps the SHA-256
 prefix of every body as received, and ``tapado.json`` lists, per masked
 file, the full SHA-256 of the original and how many values were masked.
@@ -36,7 +39,7 @@ import json
 import re
 import string
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from .httpclient import charset_of
 
@@ -330,14 +333,22 @@ class ArtifactStore:
         return self.put_text(name, text + chr(10))
 
     def _mask_bytes(self, name: str, data: bytes, content_type: str | None = None) -> bytes:
-        """mask_personal_data over an HTML/XML/text body, decoded by _masking_decode so the bytes round-trip."""
-        text, encoding = _masking_decode(data, content_type)
-        counts: dict[str, int] = {}
-        masked = mask_personal_data(text, counts)
+        """mask_personal_data over an HTML/XML/text body, in the reading of _masking_readings that masks the most values.
+
+        A tie keeps the first reading, so a body that only declares UTF-16 stays
+        UTF-8 unless the UTF-16 reading finds more.
+        """
+
+        def mask(reading: _Reading) -> tuple[str, dict[str, int], _Reading]:
+            counts: dict[str, int] = {}
+            return mask_personal_data(reading.text, counts), counts, reading
+
+        # max() keeps the first of equal values.
+        masked, counts, reading = max(map(mask, _masking_readings(data, content_type)), key=lambda m: sum(m[1].values()))
         if not counts:
             return data
         self._masked[name] = {"sha256_original": hashlib.sha256(data).hexdigest(), "tapados": dict(sorted(counts.items()))}
-        return masked.encode(encoding, errors="replace")
+        return reading.encode(masked)
 
     def masking_report(self) -> dict[str, dict[str, Any]]:
         """Per masked file: the SHA-256 of the original and how many values of each kind were masked."""
@@ -364,44 +375,59 @@ class ArtifactStore:
 
 
 _UTF16_BOMS: tuple[tuple[bytes, str], ...] = ((b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be"))
+_UTF16_CHARSETS: frozenset[str] = frozenset({"utf-16", "utf-16-le", "utf-16-be"})
 
 
-def _utf16_codec(data: bytes, content_type: str | None) -> str | None:
-    """The UTF-16 codec of a body in UTF-16, else None.
+class _Reading(NamedTuple):
+    """A body as text, and the codec that encodes that text back to the body's bytes."""
 
-    A byte order mark decides first, as in a browser. Without one, the charset
-    Response.text reads (charset_of) decides, and the label "utf-16" means
-    little-endian. A body without a zero byte is never UTF-16, whatever it
-    declares: in UTF-16 every ASCII character of the markup has one.
-    """
-    for bom, codec in _UTF16_BOMS:
-        if data.startswith(bom):
-            return codec
-    charset = charset_of(data, content_type)
-    if charset in ("utf-16", "utf-16-le", "utf-16-be") and b"\x00" in data:
-        return "utf-16-le" if charset == "utf-16" else charset
+    text: str
+    codec: str
+
+    def encode(self, text: str) -> bytes:
+        return text.encode(self.codec, errors="replace")
+
+
+def _utf16_reading(data: bytes, codec: str) -> _Reading | None:
+    """``data`` read as ``codec`` (a UTF-16), or None when it does not decode and round-trip."""
+    try:
+        text = data.decode(codec)
+        if text.encode(codec) == data:
+            return _Reading(text, codec)
+    except UnicodeError:
+        pass
     return None
 
 
-def _masking_decode(data: bytes, content_type: str | None) -> tuple[str, str]:
-    """``data`` as text, and the codec that encodes that text back to ``data`` exactly.
-
-    UTF-16 when _utf16_codec says so, else UTF-8, else latin-1 (every byte
-    round-trips; the addresses and numbers masked are ASCII in every
-    ASCII-compatible charset).
-    """
-    codec = _utf16_codec(data, content_type)
-    if codec is not None:
-        try:
-            text = data.decode(codec)
-            if text.encode(codec) == data:
-                return text, codec
-        except UnicodeError:
-            pass
+def _ascii_reading(data: bytes) -> _Reading:
+    """UTF-8, else latin-1: every byte round-trips, and the masked values are ASCII in every ASCII-compatible charset."""
     try:
-        return data.decode("utf-8"), "utf-8"
+        return _Reading(data.decode("utf-8"), "utf-8")
     except UnicodeDecodeError:
-        return data.decode("latin-1"), "latin-1"
+        return _Reading(data.decode("latin-1"), "latin-1")
+
+
+def _masking_readings(data: bytes, content_type: str | None) -> list[_Reading]:
+    """The readings of ``data`` that _mask_bytes masks, the one a tie keeps first.
+
+    A UTF-16 byte order mark decides, as in a browser: UTF-16 only. Without one,
+    a body whose charset is UTF-16 as Response.text reads it (charset_of; the
+    label "utf-16" means little-endian) has two readings, UTF-8 (else latin-1)
+    and UTF-16. Masking both and keeping the one that masks more means a UTF-8
+    page that only declares UTF-16 is still masked as UTF-8, and a UTF-16 one as
+    UTF-16. Any other body is read as UTF-8, else latin-1.
+    """
+    for bom, codec in _UTF16_BOMS:
+        if data.startswith(bom):
+            reading = _utf16_reading(data, codec)
+            return [reading if reading is not None else _ascii_reading(data)]
+    readings = [_ascii_reading(data)]
+    charset = charset_of(data, content_type)
+    if charset in _UTF16_CHARSETS:
+        reading = _utf16_reading(data, "utf-16-le" if charset == "utf-16" else charset)
+        if reading is not None:
+            readings.append(reading)
+    return readings
 
 
 def headers_as_text(status: int | None, reason: str, headers: list[tuple[str, str]], url: str) -> str:
