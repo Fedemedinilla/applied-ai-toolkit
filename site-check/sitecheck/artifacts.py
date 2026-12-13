@@ -22,9 +22,10 @@ Dates, year ranges and version numbers are kept. A body that starts with a
 UTF-16 byte order mark is read as UTF-16. A body whose charset is UTF-16 as
 Response.text reads it (its Content-Type, else a <meta charset>) is masked both
 as UTF-16 and as UTF-8, and the reading that masks more values is kept; a tie
-keeps UTF-8. Any other body is read as UTF-8, else latin-1. Names written in
-free text ("Directora: María Gómez") cannot be told apart from any other words
-and stay.
+keeps UTF-8. A UTF-16 reading keeps a lone surrogate and an odd last byte as
+they came. Any other body is read as UTF-8, else latin-1. Names written in free
+text ("Directora: María Gómez") cannot be told apart from any other words and
+stay.
 The original is never lost for integrity: requests.log keeps the SHA-256
 prefix of every body as received, and ``tapado.json`` lists, per masked
 file, the full SHA-256 of the original and how many values were masked.
@@ -379,21 +380,30 @@ _UTF16_CHARSETS: frozenset[str] = frozenset({"utf-16", "utf-16-le", "utf-16-be"}
 
 
 class _Reading(NamedTuple):
-    """A body as text, and the codec that encodes that text back to the body's bytes."""
+    """A body as text, and how to encode that text back to the body's bytes."""
 
     text: str
     codec: str
+    errors: str = "replace"
+    tail: bytes = b""  # the odd last byte of a UTF-16 body, kept as it came
 
     def encode(self, text: str) -> bytes:
-        return text.encode(self.codec, errors="replace")
+        return text.encode(self.codec, errors=self.errors) + self.tail
 
 
 def _utf16_reading(data: bytes, codec: str) -> _Reading | None:
-    """``data`` read as ``codec`` (a UTF-16), or None when it does not decode and round-trip."""
+    """``data`` read as ``codec`` (a UTF-16), or None when it does not round-trip.
+
+    As tolerant as Response.text, which reads with errors="replace": a lone
+    surrogate stays as it is (errors="surrogatepass") and an odd last byte is
+    kept apart as ``tail``. So one malformed code unit, a short body or a
+    surrogate pair cut at the end no longer leaves the whole body unmasked.
+    """
+    cut = len(data) - len(data) % 2
     try:
-        text = data.decode(codec)
-        if text.encode(codec) == data:
-            return _Reading(text, codec)
+        text = data[:cut].decode(codec, errors="surrogatepass")
+        if text.encode(codec, errors="surrogatepass") == data[:cut]:
+            return _Reading(text, codec, "surrogatepass", data[cut:])
     except UnicodeError:
         pass
     return None
