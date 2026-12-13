@@ -104,7 +104,7 @@ const bytes = await buildReceiptPdf(
 
 108 tests, all offline. The assertions on what reached the paper intercept `PDFPage.prototype.drawText`, the way the source's regression script did ([`test/helpers/record.ts`](test/helpers/record.ts)). Each call records the text, position, size, font and measured width, and pages are numbered in the order they first receive text. The expected strings are written out in full.
 
-On 2026-12-13 I timed the test fixture's order with n one-line rows (`order({ items: items(n) })` in [`test/helpers/fixtures.ts`](test/helpers/fixtures.ts)). A 3-line order built in 4 to 7 ms (1 page, 2,106 bytes) and a 500-line order in 92 to 121 ms (20 pages, 70,991 bytes). Each time is the median of five builds after a warm-up, in three Node 24.22.3 processes on 4 shared cores. The sizes were the same on every build. That script is not in the repository.
+On 2026-12-13 I timed the test fixture's order with n one-line rows (`order({ items: items(n) })` in [`test/helpers/fixtures.ts`](test/helpers/fixtures.ts)). A 3-line order built in 4 to 10 ms (1 page, 2,106 bytes) and a 500-line order in 78 to 158 ms (20 pages, 70,991 bytes). Each time is the median of five builds after a warm-up, in twelve Node 24.22.3 processes on 4 shared cores, at load averages from 0.3 to about 2. The sizes were the same on every build. That script is not in the repository.
 
 ## Layout
 
