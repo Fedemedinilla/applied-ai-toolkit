@@ -189,7 +189,15 @@ describe('error classes', () => {
     const fromApi = Anthropic.APIError.generate(400, { type: 'error', error: { type: 'invalid_request_error', message: 'echo of the request text' } }, undefined, new Headers());
     const failure = classifyApiError(fromApi, NO_CUT, NOW);
     if (failure === null) throw new Error('expected a classification');
-    // As the gateway builds it: the SDK's error goes in as a redacted copy.
+    const error = new ApiError(failure, null, { cause: fromApi });
+    expect(error.message).toBe('Claude API call failed (bad_request, 400 invalid_request_error)');
+    expect(`${error.message} ${JSON.stringify(error)}`).not.toContain('echo of the request text');
+  });
+
+  it('with the cause as the gateway builds it, a redacted copy, the API message is not in what console.error prints either', () => {
+    const fromApi = Anthropic.APIError.generate(400, { type: 'error', error: { type: 'invalid_request_error', message: 'echo of the request text' } }, undefined, new Headers());
+    const failure = classifyApiError(fromApi, NO_CUT, NOW);
+    if (failure === null) throw new Error('expected a classification');
     const error = new ApiError(failure, null, { cause: redactCause(fromApi) });
     expect(error.message).toBe('Claude API call failed (bad_request, 400 invalid_request_error)');
     // inspect is what console.error writes, cause chain included.
