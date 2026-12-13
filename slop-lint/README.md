@@ -468,7 +468,7 @@ A rule can hold alternatives whose source is weaker than its own, reported at a 
 
 **Dashes follow each language's norm.** The raya is a normative sign in Spanish (RAE, Diccionario panhispánico de dudas). The linter accepts one aside between rayas per letter. It flags a raya glued between two words, which is the English em dash copied over, and an aside that never closes. In English the em dash is correct punctuation and the problem is density, so the budget is one per letter. Wikipedia's list, read on 7 December 2026, files em dash overuse under its historical indicators (2022 to September 2026), because newer models are often made to avoid the dash. The same section cites a July 2026 study in which, of contemporary models, only Claude used more em dashes than professional writers. ORT-05 keeps its budget and severity.
 
-**Quoted text is exempt from the lexical bans.** A letter that writes `the posting asks for a "proven track record"` is quoting the phrase, not using it. The Tier 1 phrase rules, the summary closer and the self-assessment rule skip matches inside straight, curly or angle quotes. A quotation stays inside one sentence and under 80 characters, so one stray quote mark cannot pair with a later one and exempt everything in between.
+**Quoted text is exempt from the lexical bans.** A letter that writes `the posting asks for a "proven track record"` is quoting the phrase, not using it. The Tier 1 phrase rules, the summary closer and the self-assessment rule skip matches inside straight, curly or angle quotes. A quotation stays inside one sentence and at most 80 characters long, quote marks included, so one stray quote mark cannot pair with a later one and exempt everything in between.
 
 ## What the tests cover
 
