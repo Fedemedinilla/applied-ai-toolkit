@@ -373,7 +373,7 @@ test/              Vitest suites and the fake API
 ## Limits
 
 - The in-memory stores are only correct within one process.
-- The Postgres adapter was tested on PGlite, with one connection. The advisory lock is exercised across connections only by `sql/race.sh`, an opt-in script that CI does not run, and `sql/test.sql` does not cover `reserve_usage`.
+- The Postgres adapter was tested on PGlite, with one connection. The advisory lock is exercised across connections only by `sql/race.sh`. CI runs it in the `postgres` job on PostgreSQL 16.16 when a change touches `gateway/sql/`, `.github/workflows/ci.yml` or `.github/scripts/changed.sh`. `sql/test.sql` does not cover `reserve_usage`.
 - Concurrent calls can overrun a cap by one worst-case reservation. With a store that has no atomic `reserve`, a burst of calls near a cap can all be refused, as described above.
 - The bound for unpriced rows uses standard prices. A complete row left without a cost because its usage reported another tariff (priority tier, fast speed, a pinned region) is billed at a premium the bound does not include.
 - The built-in entries, the fallback header and the request rules are pinned to SDK 1.14.0 and API version 2026-10-21. Two points are still open in the source app. One is whether `fallbacks: "default"` together with `output_config.format` is valid for every fallback target. The other is the prices of fallback models, which are not loaded, so those calls are counted at the upper bound.
