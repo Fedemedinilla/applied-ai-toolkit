@@ -1206,10 +1206,10 @@ def evaluate_vis08(obs: "Observations", ctx: "EvalContext") -> "Finding":
         "x_default": has_default,
         "self_reference": has_self,
         "off_site": len(off_site),
-        "bad_status": bad_status,
-        "noindex": noindex,
-        "not_reciprocal": not_reciprocal,
-        "unreachable": unreachable,
+        "bad_status": [fmt.sanitize_site_text(c, 20) for c in bad_status],
+        "noindex": [fmt.sanitize_site_text(c, 20) for c in noindex],
+        "not_reciprocal": [fmt.sanitize_site_text(c, 20) for c in not_reciprocal],
+        "unreachable": [fmt.sanitize_site_text(c, 20) for c in unreachable],
     }
     evidence = [_home_evidence(obs)] + common.optional_evidence(ctx, artifacts.HREFLANG)
     consequence = "Google puede mostrar a cada visitante la versión equivocada"
