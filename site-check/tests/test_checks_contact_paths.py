@@ -544,6 +544,15 @@ class RoleAddressTest(unittest.TestCase):
         self.assertEqual(links.role_local("INFO"), "info")
         self.assertEqual(links.role_local("Admisión"), "admisión")
 
+    def test_the_role_words_of_a_company(self) -> None:
+        # A shop or a distributor publishes its sales and orders desks, not a person.
+        for word in ("ventas", "pedidos", "compras", "comercial", "facturacion", "facturación", "cobranzas"):
+            self.assertEqual(links.role_local(word), word, word)
+        self.assertEqual(links.role_local("Ventas"), "ventas")
+        # Controls: a person, and a role glued to something else.
+        for local in ("ventas2", "ventas.juan", "jperez.ventas"):
+            self.assertIsNone(links.role_local(local), local)
+
     def test_control_anything_else_is_a_person_or_unknown(self) -> None:
         for local in ("mlopez", "info.juan", "secretaria2", "admisiones2027", "info-colegio", "juan.info", "rector", "", " "):
             self.assertIsNone(links.role_local(local), local)

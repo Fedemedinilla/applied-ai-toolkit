@@ -102,6 +102,13 @@ ROLE_LOCAL_PARTS: tuple[str, ...] = (
     "instituto",
     "institucional",
     "consultas",
+    # The desks of a company (kind company): sales, orders, purchasing, billing.
+    "ventas",
+    "pedidos",
+    "compras",
+    "comercial",
+    "facturacion",
+    "cobranzas",
 )
 _SPACE_RE = re.compile(r"\s+")
 
