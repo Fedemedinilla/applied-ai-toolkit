@@ -515,8 +515,8 @@ npm run bench:compare    # compares the run with test/bench/baseline.json; exit 
 
 | Bench | One iteration | Median |
 | --- | --- | --- |
-| `slop-lint/lint-long-en` | `lint` of an English document of 29,000 characters | 17.92 ms |
-| `slop-lint/lint-long-es` | `lint` of a Spanish document of 33,000 characters | 13.67 ms |
+| `slop-lint/lint-long-en` | `lint` of an English document of about 29,000 characters | 17.92 ms |
+| `slop-lint/lint-long-es` | `lint` of a Spanish document of about 32,000 characters | 13.67 ms |
 
 Measured on 2026-11-14 with Node 24.22.1 on 4 cores of a shared cloud container (Intel Xeon at 2.30 GHz). The milliseconds are that machine's on that day; [`test/bench/README.md`](../test/bench/README.md) explains how a run is compared with the baseline on another machine, and the limits of that comparison.
 
