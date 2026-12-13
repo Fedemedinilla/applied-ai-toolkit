@@ -242,7 +242,7 @@ When `--dir` holds a `config.json` with a numeric `version` and a `static/` fold
 
 ## What the tests cover
 
-172 tests in 9 files, all offline.
+On 2026-12-13, `npx vitest run csp-build-guard` ran 175 tests in 9 files, all offline.
 
 | File | Covers |
 |---|---|
