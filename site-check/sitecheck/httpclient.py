@@ -282,7 +282,7 @@ class Response:
         Charset from Content-Type, else from a <meta charset> in the first 2 KiB,
         else UTF-8; errors="replace". The count feeds the evidence gate.
         """
-        charset = _charset_of(self.body, self.header("Content-Type"))
+        charset = charset_of(self.body, self.header("Content-Type"))
         try:
             text = self.body.decode(charset, errors="replace")
         except (LookupError, UnicodeError):
@@ -292,7 +292,8 @@ class Response:
         return text, text.count(_REPLACEMENT_CHAR)
 
 
-def _charset_of(body: bytes, content_type: str | None) -> str:
+def charset_of(body: bytes, content_type: str | None) -> str:
+    """The Python codec name ``Response.text`` decodes ``body`` with (its docstring says the order)."""
     if body.startswith(_UTF8_BOM):
         return "utf-8-sig"
     label = None
