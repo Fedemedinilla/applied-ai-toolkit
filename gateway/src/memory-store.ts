@@ -7,8 +7,10 @@
  * - an open reservation counts in the bound but not in the unpriced call counts;
  * - every row without a cost gets an upper bound: its measured tokens and, if incomplete, the
  *   estimated input at the input price and max_tokens at the output price. An incomplete row whose
- *   responding model has a price in force uses that price; anything else uses the highest price in
- *   force for each token type, with cache reads floored at 0.1x the highest input price.
+ *   responding model has a price in force uses that price; anything else uses the highest price
+ *   for each token type among the prices in force and the list prices of registered models with
+ *   none in force, with cache reads floored at 0.1x the highest input price.
+ *   List prices only raise that maximum: with no price in force at all the bound is null.
  * - with `excludeId`, that row is left out (the gateway's second cap check leaves out its own
  *   reservation; p_exclude_id in SQL).
  * MemoryUsageStore.record enforces every check constraint of llm_usage, the foreign key and the
@@ -18,6 +20,7 @@
  */
 import { z } from 'zod';
 import { PriceRow, pricesInForce, type Price } from './cost.ts';
+import { BUILT_IN_REGISTRY, type ModelRegistry } from './models.ts';
 import { systemClock, type Clock, type ConfigStore, type PriceStore, type UsageRow, type UsageStore, type UsageWindows } from './ports.ts';
 import type { UsageTotals } from './config.ts';
 
@@ -54,9 +57,22 @@ export class MemoryConfigStore implements ConfigStore {
   }
 }
 
+/** A registry's list prices by model, as the bound reads them. */
+function listPricesOf(models: Pick<ModelRegistry<string>, 'priceRows'>): ReadonlyMap<string, Price> {
+  return new Map(
+    models.priceRows().map((row) => [row.model, { input: row.input, output: row.output, cacheRead: row.cacheRead, cacheWrite5m: row.cacheWrite5m, cacheWrite1h: row.cacheWrite1h }]),
+  );
+}
+
 export class MemoryPriceStore implements PriceStore {
   /** Unvalidated on purpose: tests put malformed rows here to exercise the gateway's validation. */
   rows: unknown[] = [];
+  /**
+   * The registry's list prices, by model; the built-in entries' unless createMemoryStores is given
+   * a registry. They never price a call: pricesFor does not return them. They only raise the bound,
+   * for a registered model that has no price in force.
+   */
+  listPrices: ReadonlyMap<string, Price> = listPricesOf(BUILT_IN_REGISTRY);
 
   async pricesFor(models: readonly string[], at: Date): Promise<unknown> {
     const wanted = new Set(models);
@@ -78,10 +94,15 @@ export class MemoryPriceStore implements PriceStore {
   }
 }
 
-/** Highest price of each token type among those in force, or null if none is (as in SQL). */
-function highestPrice(prices: ReadonlyMap<string, Price>): Price | null {
-  const all = [...prices.values()];
-  if (all.length === 0) return null;
+/**
+ * Highest price of each token type among those in force and the list prices of registered models
+ * with none in force, or null if no price is in force at all (as in SQL). A registered model whose
+ * price was not loaded can answer, as the requested model or as a fallback, and the highest price
+ * in force alone would count it at a cheaper model's rates.
+ */
+function highestPrice(inForce: ReadonlyMap<string, Price>, listPrices: ReadonlyMap<string, Price>): Price | null {
+  if (inForce.size === 0) return null;
+  const all = [...inForce.values(), ...[...listPrices].filter(([model]) => !inForce.has(model)).map(([, price]) => price)];
   const max = (field: keyof Price) => Math.max(...all.map((p) => p[field]));
   return {
     input: max('input'),
@@ -127,7 +148,7 @@ export class MemoryUsageStore implements UsageStore {
    */
   async reserve(row: UsageRow, windows: UsageWindows): Promise<unknown> {
     this.#insert(row);
-    return computeTotals(this.rows, { ...windows, excludeId: row.id }, this.#prices.inForce(this.#clock.now()));
+    return computeTotals(this.rows, { ...windows, excludeId: row.id }, this.#prices.inForce(this.#clock.now()), this.#prices.listPrices);
   }
 
   #insert(row: UsageRow): void {
@@ -173,15 +194,15 @@ export class MemoryUsageStore implements UsageStore {
 
   async totalsForCaps(windows: UsageWindows, signal?: AbortSignal): Promise<unknown> {
     signal?.throwIfAborted();
-    return computeTotals(this.rows, windows, this.#prices.inForce(this.#clock.now()));
+    return computeTotals(this.rows, windows, this.#prices.inForce(this.#clock.now()), this.#prices.listPrices);
   }
 }
 
 /** usage_for_caps over an array of rows: a pure function, so the cap arithmetic can be read apart from the store. */
-function computeTotals(all: readonly StoredUsageRow[], w: UsageWindows, inForce: ReadonlyMap<string, Price>): UsageTotals {
+function computeTotals(all: readonly StoredUsageRow[], w: UsageWindows, inForce: ReadonlyMap<string, Price>, listPrices: ReadonlyMap<string, Price>): UsageTotals {
   const closed = new Set(all.map((row) => row.replaces).filter((id) => id !== null));
   const rows = all.filter((row) => !closed.has(row.id) && row.id !== w.excludeId);
-  const highest = highestPrice(inForce);
+  const highest = highestPrice(inForce, listPrices);
   const cost = (subset: readonly StoredUsageRow[]) => roundUsd(subset.reduce((total, row) => total + (row.costUsd ?? 0), 0));
   // Calls that ended without a cost. An open reservation counts in the bound, not here.
   const unpriced = (subset: readonly StoredUsageRow[]) => subset.filter((row) => row.costUsd === null && !row.reservation).length;
@@ -231,6 +252,8 @@ export interface MemorySeed {
   readonly globalCaps?: unknown;
   readonly accounts?: Readonly<Record<string, unknown>>;
   readonly prices?: readonly unknown[];
+  /** The gateway's registry: its list prices raise the bound of a registered model with no price in force. Default: the built-in entries. */
+  readonly models?: Pick<ModelRegistry<string>, 'priceRows'>;
   readonly clock?: Clock;
 }
 
@@ -246,5 +269,6 @@ export function createMemoryStores(seed: MemorySeed = {}): MemoryStores {
   for (const [userId, caps] of Object.entries(seed.accounts ?? {})) config.accounts.set(userId, caps);
   const prices = new MemoryPriceStore();
   prices.rows = [...(seed.prices ?? [])];
+  if (seed.models) prices.listPrices = listPricesOf(seed.models);
   return { config, prices, usage: new MemoryUsageStore(prices, seed.clock) };
 }
