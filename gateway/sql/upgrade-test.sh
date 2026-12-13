@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Checks sql/upgrade.sql, the migration for a database created from an older schema.sql. It builds
-# that database in a scratch database: schema.sql with the eleven *_positive checks dropped, and an
-# application role that can write every table, TRIGGER and REFERENCES included. Then:
+# that database in a scratch database: schema.sql with the eleven *_positive checks dropped,
+# usage_for_caps and reserve_usage as they were before 0.2.0 (no p_list_prices, and the estimated
+# input at the input price), and an application role that can write every table, TRIGGER and
+# REFERENCES included, and run both functions. Then:
 #   1. upgrade.sql adds every check back, on the same table and with the definition a fresh
 #      schema.sql gives it;
 #   2. the role keeps SELECT and, on llm_usage, INSERT, and loses every write;
@@ -11,7 +13,10 @@
 #   6. a write the role still holds through another grantor, or through a role it belongs to,
 #      stops the run;
 #   7. a run that fails after the checks were added leaves none of them (one transaction);
-#   8. without -v app_role, the run fails and says so.
+#   8. without -v app_role, the run fails and says so;
+#   9. upgrade.sql leaves usage_for_caps and reserve_usage as a fresh schema.sql defines them:
+#      the old signatures are gone, the role can still run both, the comments are schema.sql's,
+#      a second run changes nothing, not even their oids, and a failed run leaves the old ones.
 # Connection through the libpq variables, with a role that can create databases and roles. From
 # the repository root:
 #
@@ -55,6 +60,54 @@ privs() { # every privilege the role holds on the five tables, inherited ones in
     where has_table_privilege('$role', 'public.' || t, p)"
 }
 all_tables() { echo "$tables" | sed 's/[a-z_]*/public.&/g; s/ /, /g'; }
+caps="public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid, jsonb)"
+reserve="public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz, jsonb)"
+old_caps="public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid)"
+old_reserve="public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz)"
+fns() { # every usage_for_caps and reserve_usage: signature, oid, ACL and comment, then its definition
+  q -d "$1" -c "select string_agg(oid::regprocedure || ' ' || oid || ' ' || coalesce(proacl::text, '-') || ' '
+      || coalesce(obj_description(oid, 'pg_proc'), '-') || chr(10) || pg_get_functiondef(oid), chr(10) order by oid::regprocedure::text)
+    from pg_proc where pronamespace = 'public'::regnamespace and proname in ('usage_for_caps', 'reserve_usage')"
+}
+noids() { sed -E 's/^([a-z_.]+\([^)]*\)) [0-9]+ /\1 /' <<<"$1"; } # fns without the oids
+old_functions() { # usage_for_caps and reserve_usage as before 0.2.0: no list prices, input at the input price
+  q -d "$old" <<'SQL'
+do $$
+declare
+  caps regprocedure := 'public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid, jsonb)';
+  reserve regprocedure := 'public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz, jsonb)';
+  caps_comment text := pg_catalog.obj_description(caps, 'pg_proc');
+  reserve_comment text := pg_catalog.obj_description(reserve, 'pg_proc');
+  defs text[] := array[pg_catalog.pg_get_functiondef(caps), pg_catalog.pg_get_functiondef(reserve)];
+  edit record;
+begin
+  -- Each edit undoes one change of 0.2.0 in one of the two definitions (1 usage_for_caps, 2 reserve_usage).
+  for edit in select * from (values
+    (1, ', p_list_prices jsonb DEFAULT NULL::jsonb)', ')'),
+    (1, 'coalesce(p_list_prices, ''[]''::jsonb)', '''[]''::jsonb'),
+    (1, 'greatest(coalesce(f.input, h.input), coalesce(f.cache_write_5m, h.cache_write_5m), coalesce(f.cache_write_1h, h.cache_write_1h))',
+      'coalesce(f.input, h.input)'),
+    (2, ', p_list_prices jsonb DEFAULT NULL::jsonb)', ')'),
+    (2, 'p_id, p_list_prices);', 'p_id);')
+  ) as v(fn, find, put)
+  loop
+    if pg_catalog.strpos(defs[edit.fn], edit.find) = 0 then
+      raise exception 'upgrade-test.sh: schema.sql has no "%" to undo; update old_functions()', edit.find;
+    end if;
+    defs[edit.fn] := pg_catalog.replace(defs[edit.fn], edit.find, edit.put);
+  end loop;
+  execute pg_catalog.format('drop function %s', reserve);
+  execute pg_catalog.format('drop function %s', caps);
+  execute defs[1];
+  execute defs[2];
+  execute pg_catalog.format('comment on function public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid) is %L', caps_comment);
+  execute pg_catalog.format('comment on function public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz) is %L', reserve_comment);
+  revoke execute on function public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid) from public;
+  revoke execute on function public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz) from public;
+end;
+$$;
+SQL
+}
 build_old() {
   q -d postgres -c "drop database if exists $old" -c "create database $old"
   q -d "$old" -f "$here/schema.sql" >/dev/null
@@ -62,7 +115,8 @@ build_old() {
     table="$(q -d "$old" -c "select conrelid::regclass from pg_constraint where conname = '$c'")"
     q -d "$old" -c "alter table $table drop constraint $c"
   done
-  q -d "$old" -c "grant all on $(all_tables) to $role"
+  old_functions
+  q -d "$old" -c "grant all on $(all_tables) to $role" -c "grant execute on function $old_caps, $old_reserve to $role"
 }
 upgrade() { psql -X -q -v ON_ERROR_STOP=1 -v app_role="${1:-$role}" -d "$old" -f "$here/upgrade.sql" >/dev/null; }
 no_checks() { local out; out="$(defs "$old")"; [ -z "$out" ] || fail "$1: checks were left behind: $out"; }
@@ -72,6 +126,9 @@ q -d postgres -c "create database $fresh"
 q -d "$fresh" -f "$here/schema.sql" >/dev/null
 want="$(shape "$(defs "$fresh")")"
 [ "$(wc -l <<<"$want")" -eq 11 ] || fail "schema.sql has $(wc -l <<<"$want") *_positive checks, expected 11"
+# The two functions as schema.sql defines them, with the EXECUTE grant it suggests for the role.
+q -d "$fresh" -c "grant execute on function $caps, $reserve to $role"
+want_fns="$(noids "$(fns "$fresh")")"
 
 # 1 and 2
 build_old
@@ -137,3 +194,21 @@ fi
 grep -q "app_role is not set" <<<"$err" || fail "the run without app_role failed for another reason: $err"
 no_checks "without app_role"
 echo "upgrade-test.sh: without -v app_role the run fails and says so"
+
+# 9
+build_old
+before="$(fns "$old")"
+[ "$(q -d "$old" -c "select to_regprocedure('$old_caps') is not null and to_regprocedure('$old_reserve') is not null
+  and to_regprocedure('$caps') is null and to_regprocedure('$reserve') is null")" = t ] ||
+  fail "the old database does not have the functions of before 0.2.0, and only those"
+if upgrade "gateway_upgrade_missing_$$" >/dev/null 2>&1; then fail "upgrade.sql passed with a role that does not exist"; fi
+[ "$(fns "$old")" = "$before" ] || fail "a failed run changed usage_for_caps or reserve_usage"
+upgrade || fail "upgrade.sql failed on the old database"
+after="$(fns "$old")"
+[ "$(noids "$after")" = "$want_fns" ] || fail "usage_for_caps and reserve_usage after upgrade.sql differ from schema.sql:
+$(diff <(echo "$want_fns") <(noids "$after"))"
+q -d "$old" -c "set role $role" -c "select month_bound_usd from public.usage_for_caps(now(), now(), null, null, null, null)" >/dev/null ||
+  fail "the role cannot run usage_for_caps after upgrade.sql"
+upgrade || fail "a second run of upgrade.sql failed"
+[ "$(fns "$old")" = "$after" ] || fail "a second run changed usage_for_caps or reserve_usage (oids included)"
+echo "upgrade-test.sh: usage_for_caps and reserve_usage become the ones in schema.sql, the role keeps EXECUTE, and a failed run leaves the old ones"
