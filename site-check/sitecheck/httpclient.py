@@ -130,6 +130,9 @@ MIB = 1024 * 1024
 MAX_HTML_BYTES = 5 * MIB
 MAX_IMAGE_BYTES = 256 * 1024
 MAX_API_BYTES = 20 * MIB
+# Longest Content-Encoding chain decode_body undoes ("identity" not counted). Each layer
+# is capped at max_bytes, but the work grows with the layers: a longer chain stays raw.
+MAX_CODINGS = 2
 
 REDIRECT_STATUSES: frozenset[int] = frozenset({301, 302, 303, 307, 308})
 PINNED_KINDS: frozenset[RequestKind] = frozenset({RequestKind.SITE, RequestKind.CONTROL, RequestKind.EXTERNAL})
@@ -369,10 +372,14 @@ def decode_body(raw: bytes, content_encoding: str | None, max_bytes: int) -> tup
 
     Returns (decoded, undecodable_encoding, truncated). Supports identity, gzip,
     x-gzip, deflate (zlib-wrapped and raw), zstd (compression.zstd) and chains
-    like "gzip, zstd". Unknown encodings (br) are returned raw with their name.
+    of up to MAX_CODINGS like "gzip, zstd". Unknown encodings (br) are returned
+    raw with their name, and so is a longer chain ("chain of N codings").
     Decompression output is capped at ``max_bytes`` (decompression bomb guard).
     """
     codings = [c.strip().lower() for c in (content_encoding or "").split(",") if c.strip()]
+    applied = sum(1 for c in codings if c != "identity")
+    if applied > MAX_CODINGS:
+        return raw, f"chain of {applied} codings", False
     data = raw
     truncated = False
     # Codings are listed in the order they were applied: undo them in reverse.
