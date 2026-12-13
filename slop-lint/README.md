@@ -669,7 +669,7 @@ The report gives the human reviewer two questions for this part. The first is "C
 - Lexical diversity (MTLD) is not implemented; the report records it without scoring it.
 - ESP-03 (copying 9 or more words of the posting) needs the posting text, and is not implemented.
 - "Thank you for your time and consideration" is Tier 1 only as the sole closing line, which needs a model of the letter's structure; it is not implemented.
-- Word lists age. The report tracks the marker vocabulary changing with each model generation (GPT-4, GPT-4o, GPT-5 eras), so these lists carry a version, 2026-10. Structural rules age more slowly.
+- Word lists age. The report tracks the marker vocabulary changing with each model generation (GPT-4, GPT-4o, GPT-5 eras). These lists come from that report, of October 2026 ([research/PROMPT.md](research/PROMPT.md)), with the widenings [CHANGELOG.md](CHANGELOG.md) lists since, and carry no version of their own. Structural rules age more slowly.
 - MED-01 counts Spanish adverbs in -mente only. The report lists -ly as the English suffix but gives no threshold for it, and "only", "early", "family" and "daily" end in -ly too.
 - Markdown mode covers the syntax these docs use: ATX and setext headings, lists, quotes, fenced code, GFM tables, links, images, emphasis and inline HTML. It does not recognize indented code blocks, footnotes, or the text inside a multi-line HTML block.
 - This is not an AI detector and should not be used as one. The report cites an average false-positive rate of 61.22% for seven detectors on human-written TOEFL essays (Liang et al. 2023). People who learned to write from templates, or in a second language, produce these same patterns. The messages talk about the quality of the text, never about who wrote it.
