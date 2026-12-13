@@ -71,14 +71,17 @@ def day_text(run_date: dt.date | None) -> str:
     return f"el {run_date.day}/{run_date.month}/{run_date.year}" if run_date is not None else "en esta medición"
 
 
-def _intro(ext08: "Finding | None", run_date: dt.date | None = None) -> str:
+def _intro(ext08: "Finding | None", run_date: dt.date | None = None, measured_rows: int = 2) -> str:
     # Real-user values are Google's 28-day figures, not the median of the three
     # runs: the intro says where the numbers come from.
     scope = ext08.measured.get("scope") if _usable(ext08) else None
-    if scope == "pagina":
-        return INTRO_FIELD_PAGE.format(dia=day_text(run_date))
-    if scope == "origen":
-        return INTRO_FIELD_ORIGIN.format(dia=day_text(run_date))
+    if scope in ("pagina", "origen"):
+        text = (INTRO_FIELD_PAGE if scope == "pagina" else INTRO_FIELD_ORIGIN).format(dia=day_text(run_date))
+        if measured_rows == 1:
+            text = text.replace("las otras dos se midieron", "la otra se midió")
+        elif measured_rows == 0:
+            text = text.replace("Las tres primeras filas son", "Las filas son").split("; las otras dos")[0] + "."
+        return text
     valid = (ext08.measured.get("valid_runs") if ext08 is not None else None) or 0
     if valid == 3:
         return "Medida en un celular, tres veces, con el valor del medio."
@@ -91,69 +94,84 @@ def _intro(ext08: "Finding | None", run_date: dt.date | None = None) -> str:
     return f"La medición de velocidad de Google no se pudo completar {day_text(run_date)}."
 
 
-def build_velocity_table(findings: dict[str, "Finding"], run_date: dt.date | None = None) -> VelocityTable:
+# The checks whose measurements fill the velocity table.
+VELOCITY_IDS: frozenset[str] = frozenset({"EXT-08", "EXT-20", "EXT-21"})
+
+
+def build_velocity_table(
+    findings: dict[str, "Finding"], run_date: dt.date | None = None, hidden: set[str] | frozenset[str] = frozenset()
+) -> VelocityTable:
     """Build the velocity table from EXT-08, EXT-20 and EXT-21 measured values (keys in their docstrings).
 
     ``run_date`` puts the date in the intro instead of "ese día". Times
     use common.seconds_phrase: one decimal, two near a threshold, and
-    "menos de una décima de segundo" instead of "0,0 segundos".
+    "menos de una décima de segundo" instead of "0,0 segundos". The rows of a
+    check in ``hidden`` (--omit) are left out, and the intro counts what stays.
     """
     from .common import cls_vs_threshold, seconds_phrase, weight_vs_threshold
 
     ext08, ext20, ext21 = findings.get("EXT-08"), findings.get("EXT-20"), findings.get("EXT-21")
-    table = VelocityTable(intro=_intro(ext08, run_date))
+    measured_rows = 2 - len(hidden & {"EXT-20", "EXT-21"})
+    if "EXT-08" in hidden:
+        intro = f"Medida {day_text(run_date)}." if measured_rows else ""
+    else:
+        intro = _intro(ext08, run_date, measured_rows=measured_rows)
+    table = VelocityTable(intro=intro)
     m08 = ext08.measured if ext08 is not None else {}
     ok08 = _usable(ext08)
-    scope = m08.get("scope") if ok08 else None
+    scope = m08.get("scope") if ok08 and "EXT-08" not in hidden else None
 
-    lcp = m08.get("lcp_ms") if ok08 else None
-    table.rows.append(
-        TableRow(
-            "Cuánto tarda en aparecer lo principal de la página",
-            seconds_phrase(lcp, 2500) if lcp is not None else _missing(ext08),
-            "Google considera bien hasta 2,5 segundos",
+    if "EXT-08" not in hidden:
+        lcp = m08.get("lcp_ms") if ok08 else None
+        table.rows.append(
+            TableRow(
+                "Cuánto tarda en aparecer lo principal de la página",
+                seconds_phrase(lcp, 2500) if lcp is not None else _missing(ext08),
+                "Google considera bien hasta 2,5 segundos",
+            )
         )
-    )
-    inp = m08.get("inp_ms") if ok08 else None
-    if inp is not None:
-        inp_value = seconds_phrase(inp, 200)
-    elif ok08 and scope == "laboratorio":
-        inp_value = "No se midió: la prueba de laboratorio no mide la respuesta al tocar"
-    elif ok08:
-        inp_value = "No se midió: Google no tiene datos de interacción de este sitio"
-    else:
-        inp_value = _missing(ext08)
-    table.rows.append(TableRow("Cuánto tarda en responder cuando se toca algo", inp_value, "Bien hasta 0,2 segundos"))
-    cls = m08.get("cls") if ok08 else None
-    table.rows.append(
-        TableRow(
-            "Cuánto se mueve la página mientras carga",
-            cls_vs_threshold(cls) if cls is not None else _missing(ext08),
-            "Bien hasta 0,1",
+        inp = m08.get("inp_ms") if ok08 else None
+        if inp is not None:
+            inp_value = seconds_phrase(inp, 200)
+        elif ok08 and scope == "laboratorio":
+            inp_value = "No se midió: la prueba de laboratorio no mide la respuesta al tocar"
+        elif ok08:
+            inp_value = "No se midió: Google no tiene datos de interacción de este sitio"
+        else:
+            inp_value = _missing(ext08)
+        table.rows.append(TableRow("Cuánto tarda en responder cuando se toca algo", inp_value, "Bien hasta 0,2 segundos"))
+        cls = m08.get("cls") if ok08 else None
+        table.rows.append(
+            TableRow(
+                "Cuánto se mueve la página mientras carga",
+                cls_vs_threshold(cls) if cls is not None else _missing(ext08),
+                "Bien hasta 0,1",
+            )
         )
-    )
 
-    m20 = ext20.measured if ext20 is not None else {}
-    ttfb = m20.get("ttfb_ms_median") if _usable(ext20) else None
-    control = m20.get("control_ms_median")
-    if ttfb is not None and control is not None:
-        meaning = f"Bien hasta 0,8 segundos; un sitio de control medido en el mismo momento dio {seconds_phrase(control, 800)}"
-    else:
-        meaning = "Bien hasta 0,8 segundos"
-    table.rows.append(
-        TableRow(
-            "Cuánto tarda el servidor en empezar a responder",
-            seconds_phrase(ttfb, 800) if ttfb is not None else _missing(ext20),
-            meaning,
+    if "EXT-20" not in hidden:
+        m20 = ext20.measured if ext20 is not None else {}
+        ttfb = m20.get("ttfb_ms_median") if _usable(ext20) else None
+        control = m20.get("control_ms_median")
+        if ttfb is not None and control is not None:
+            meaning = f"Bien hasta 0,8 segundos; un sitio de control medido en el mismo momento dio {seconds_phrase(control, 800)}"
+        else:
+            meaning = "Bien hasta 0,8 segundos"
+        table.rows.append(
+            TableRow(
+                "Cuánto tarda el servidor en empezar a responder",
+                seconds_phrase(ttfb, 800) if ttfb is not None else _missing(ext20),
+                meaning,
+            )
         )
-    )
-    m21 = ext21.measured if ext21 is not None else {}
-    total = m21.get("total_bytes") if _usable(ext21) else None
-    if total is not None:
-        weight, limit, _ = weight_vs_threshold(int(total), PAGE_WEIGHT_LIMIT_BYTES)
-        table.rows.append(TableRow("Cuánto pesa la página principal", weight, f"Google aconseja no pasar de {limit}"))
-    else:
-        table.rows.append(TableRow("Cuánto pesa la página principal", _missing(ext21), "Google aconseja no pasar de 1,6 MB"))
+    if "EXT-21" not in hidden:
+        m21 = ext21.measured if ext21 is not None else {}
+        total = m21.get("total_bytes") if _usable(ext21) else None
+        if total is not None:
+            weight, limit, _ = weight_vs_threshold(int(total), PAGE_WEIGHT_LIMIT_BYTES)
+            table.rows.append(TableRow("Cuánto pesa la página principal", weight, f"Google aconseja no pasar de {limit}"))
+        else:
+            table.rows.append(TableRow("Cuánto pesa la página principal", _missing(ext21), "Google aconseja no pasar de 1,6 MB"))
     if scope == "laboratorio":
         table.lab_note = LAB_NOTE
     elif scope in ("pagina", "origen"):

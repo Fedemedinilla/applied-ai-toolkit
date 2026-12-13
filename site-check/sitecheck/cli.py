@@ -26,6 +26,9 @@ Options:
   --sarif FILE            also write the rules that did not pass as SARIF 2.1.0 (sarif.py)
   --overrides FILE        colour overrides {ID: {"colour", "reason"}}, each with its reason
   --rerender RUN_JSON   rebuild the report of an earlier run from its run.json, no requests
+  --omit ID=REASON        with --rerender: leave one check out of the report (repeatable);
+                          the reason is mandatory and stays in run.json and the annex.
+                          A red check, or a sign of compromise, cannot be left out
   --compare BEFORE AFTER  compare two stored runs (folders or run.json files), no requests;
                           writes comparison.md and comparison.json into the AFTER folder
   --out DIR               output root (default $SITE_CHECK_OUT, else ./site-check-runs)
@@ -150,6 +153,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sarif", metavar="FILE", help="also write the rules that did not pass as SARIF 2.1.0 (red: error, yellow: warning, blue: note)")
     p.add_argument("--overrides", metavar="FILE", help='colour overrides with a reason: {ID: {"colour", "reason"}}')
     p.add_argument("--rerender", metavar="RUN_JSON", help="rebuild the report from a stored run (run.json, or a datos.json of an earlier version), without requests")
+    p.add_argument(
+        "--omit", action="append", default=[], metavar="ID=REASON",
+        help="with --rerender: leave a check out of the report, with its reason (repeatable; never a red check)",
+    )
     p.add_argument(
         "--compare", nargs=2, metavar=("BEFORE", "AFTER"),
         help="compare two stored runs (folders or run.json files) without requests; writes comparison.md and "
@@ -331,7 +338,7 @@ def parse_args(argv: Sequence[str]) -> RunConfig:
         given = [
             option
             for option, value in (
-                ("a URL", args.url), ("--rerender", args.rerender), ("--overrides", args.overrides),
+                ("a URL", args.url), ("--rerender", args.rerender), ("--overrides", args.overrides), ("--omit", args.omit),
                 ("--name", args.name), ("--kind", args.kind), ("--to", args.to), ("--lang", args.lang), ("--json", args.json_out), ("--sarif", args.sarif), ("--out", args.out),
                 ("--exclude", args.exclude),
             )
@@ -353,6 +360,10 @@ def parse_args(argv: Sequence[str]) -> RunConfig:
                 parser.error(f"the --compare {label} run does not exist: {path}")
         return RunConfig(url="", compare=(before, after), out_root=out_root)
 
+    omit = _parse_omit(parser, args.omit)
+    if omit and not args.rerender:
+        parser.error("--omit goes with --rerender: measure first, then rebuild the report without the check")
+
     if args.rerender:
         if args.url:
             parser.error("--rerender takes no URL: it is read from run.json")
@@ -372,6 +383,7 @@ def parse_args(argv: Sequence[str]) -> RunConfig:
             sarif=sarif,
             overrides=overrides,
             rerender_from=rerender_from,
+            omit=omit,
             out_root=out_root,
             exclude=exclude,
         )
@@ -415,6 +427,23 @@ def parse_args(argv: Sequence[str]) -> RunConfig:
         pace_seconds=float(args.pause),
         site_budget=int(args.max_requests),
     )
+
+
+def _parse_omit(parser: argparse.ArgumentParser, values: list[str]) -> dict[str, str]:
+    """--omit ID=REASON, repeated: {ID: reason}. An unknown ID or an empty reason is a usage error."""
+    from . import registry
+
+    known = registry.by_id()
+    out: dict[str, str] = {}
+    for value in values:
+        check_id, sep, reason = value.partition("=")
+        check_id, reason = check_id.strip().upper(), " ".join(reason.split())
+        if not sep or not reason:
+            parser.error(f"--omit needs ID=REASON, with the reason written: {value!r}")
+        if check_id not in known:
+            parser.error(f"--omit: unknown check ID {check_id!r}")
+        out[check_id] = reason
+    return out
 
 
 def _load_package() -> None:

@@ -92,6 +92,7 @@
   "annex.counts": "Chequeos aprobados sobre aplicables: {passed} de {applicable} ({n_pass} APROBADO, {n_note} APROBADO_CON_OBSERVACION). FALLA: {n_fail}. NO_VERIFICADO: {n_grey}. NO_APLICA: {n_na}. Total: {total}.",
   "annex.columns": "| ID | Estado | Color | Evidencia (recortada) |",
   "annex.hidden": "no se muestra",
+  "annex.left_out": "fuera del informe: {reason}",
   "annex.adjusted": " (color ajustado: {reason})",
   "broken.heading": "## Enlaces de la página principal que llevan a páginas que no existen",
   "manual.heading": "## Comprobaciones a mano",

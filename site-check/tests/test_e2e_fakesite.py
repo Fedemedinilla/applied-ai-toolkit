@@ -263,5 +263,53 @@ class EndToEndTest(unittest.TestCase):
             self.assertEqual(check(datos(rd), "EXT-09")["motivo_ajuste"], "el hosting ya lo tiene en su plan")
 
 
+class LeaveOutTest(unittest.TestCase):
+    """--rerender --omit ID=REASON leaves one check out of the report, and run.json keeps why."""
+
+    def test_a_check_left_out_leaves_the_report_and_its_reason_stays(self) -> None:
+        with FakeSite(school_scenario()) as site, FakeApis(default_apis()) as apis, temp_dir() as salidas:
+            cli(site, apis, salidas)
+            rd = run_dir(salidas)
+            before = (rd / "report.md").read_text(encoding="utf-8")
+            self.assertIn("Cuánto tarda el servidor en empezar a responder", before)
+            n_site, n_api = len(site.requests), len(apis.requests)
+            reason = "el sitio de control no respondió en esta corrida"
+            code, _, err = run_cli(["--rerender", str(rd / "run.json"), "--omit", f"EXT-20={reason}"])
+            self.assertEqual(code, 0, err)
+            self.assertEqual((len(site.requests), len(apis.requests)), (n_site, n_api), "no request")
+            report = (rd / "report.md").read_text(encoding="utf-8")
+            self.assertNotIn("Cuánto tarda el servidor en empezar a responder", report)
+            for phrase in ("El servidor empieza a responder", "El servidor tarda", "tiempo del servidor"):
+                self.assertNotIn(phrase, report, phrase)
+            annex = (rd / "technical-annex.md").read_text(encoding="utf-8")
+            self.assertIn(f"fuera del informe: {reason}", annex)
+            d = datos(rd)
+            self.assertEqual(d["meta"]["fuera_del_informe"], {"EXT-20": reason})
+            self.assertEqual(check(d, "EXT-20")["color_final"], "oculto")
+            self.assertEqual(check(d, "EXT-20")["motivo_ajuste"], reason)
+            on_disk = json.loads((rd / "run.json").read_text(encoding="utf-8"))
+            self.assertEqual(on_disk["meta"]["left_out"], {"EXT-20": reason})
+            # A later rerender without --omit keeps it out: run.json remembers.
+            code, _, err = run_cli(["--rerender", str(rd / "run.json")])
+            self.assertEqual(code, 0, err)
+            self.assertNotIn("Cuánto tarda el servidor en empezar a responder", (rd / "report.md").read_text(encoding="utf-8"))
+
+    def test_a_red_check_or_a_bad_option_cannot_be_left_out(self) -> None:
+        with FakeSite(school_scenario()) as site, FakeApis(default_apis()) as apis, temp_dir() as salidas:
+            cli(site, apis, salidas)
+            rd = run_dir(salidas)
+            red = [c["id"] for c in datos(rd)["checks"] if c["color_final"] == "rojo"]
+            self.assertTrue(red, "the school scenario has a red check")
+            code, _, err = run_cli(["--rerender", str(rd / "run.json"), "--omit", f"{red[0]}=no me gusta"])
+            self.assertEqual(code, 2, err)
+            self.assertIn("a red check stays in the report", err)
+            for bad in ("EXT-20", "EXT-20=", "EXT-99=x"):
+                code, _, err = run_cli(["--rerender", str(rd / "run.json"), "--omit", bad])
+                self.assertEqual(code, 2, bad)
+            # --omit only rebuilds a stored run: it never goes with a measurement.
+            code, _, err = run_cli(["https://www.colegio.test/", "--omit", "EXT-20=x"])
+            self.assertEqual(code, 2, err)
+
+
 if __name__ == "__main__":
     unittest.main()

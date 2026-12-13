@@ -163,6 +163,7 @@ META_KEYS: dict[str, str] = {
     "herramientas": "tools",
     "condiciones": "conditions",
     "omitidos": "skipped",
+    "fuera_del_informe": "left_out",
     "aviso_pagespeed": "pagespeed_notice",
     "aviso_lighthouse": "lighthouse_notice",
     "aviso_wordpress": "wordpress_notice",

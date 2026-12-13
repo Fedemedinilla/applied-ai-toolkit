@@ -145,6 +145,31 @@ def recolour(findings: list["Finding"], overrides: dict[str, "ColourOverride"] |
     return findings
 
 
+def leave_out(findings: list["Finding"], omitted: dict[str, str]) -> str | None:
+    """--omit: hide each check of ``omitted`` (ID -> reason) from the report, in place.
+
+    The colour becomes Oculto and colour_reason the reason, so run.json and the
+    annex say why. A red check or a sign of compromise is never hidden: the
+    message saying so is returned, and nothing is changed.
+    """
+    from .model import Colour
+
+    by_id = {f.id: f for f in findings}
+    for check_id in omitted:
+        f = by_id.get(check_id)
+        if f is None:
+            return f"{check_id} is not in this run"
+        if f.colour == Colour.ROJO:
+            return f"{check_id}: a red check stays in the report"
+        if f.hack_signal:
+            return f"{check_id}: a sign of compromise stays in the report"
+    for check_id, reason in omitted.items():
+        f = by_id[check_id]
+        f.colour = Colour.OCULTO
+        f.colour_reason = reason
+    return None
+
+
 def hack_gate_of(findings: list["Finding"]) -> HackGate:
     """Step 6 alone (also used by --rerender)."""
     reasons: list[str] = []

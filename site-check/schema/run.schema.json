@@ -629,6 +629,13 @@
             "additionalProperties": false
           }
         },
+        "left_out": {
+          "description": "Checks left out of the report with --rerender --omit, each with its reason (check ID -> reason).",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
         "pagespeed_notice": {
           "type": [
             "string",
