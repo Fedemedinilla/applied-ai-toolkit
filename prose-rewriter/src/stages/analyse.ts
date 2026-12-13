@@ -61,24 +61,42 @@ function bodyEnd(data: string, flagged: string, end: number): number {
 }
 
 /**
- * `data` with every passage that reads as an instruction to a model turned into spaces of the
- * same length, its line breaks kept. For the CV, the recipient's fields and the previous message,
- * which no span points into, so the cut can be wide: each flagged phrase from its passage
+ * `parts` read as one text, joined with line breaks, with every passage that reads as an
+ * instruction to a model turned into spaces of the same length, its line breaks kept, and cut back
+ * into the parts. For the CV (one part) and the recipient's fields with the previous message, which
+ * no span points into, so the cut can be wide: each flagged phrase from its passage
  * (injectedPassages) through the end of its paragraph or role block (bodyEnd), blanked by
- * position, never by matching text (security review of 10/12/2026). What it states is then no
- * fact of the CV or the recipient, no check accepts an edit that writes it, and no prompt or judge
- * carries it (rew-2, 4/12/2026).
+ * position, never by matching text (security review of 10/12/2026). The sentences are split part
+ * by part, so a passage starts in the part its phrase is in, and its body runs on into the parts
+ * after it, as the prompt writes them one line after another. What it states is then no fact of
+ * the CV or the recipient, no check accepts an edit that writes it, and no prompt or judge carries
+ * it (rew-2, 4/12/2026).
  */
-function withoutInstructions(data: string, lang: Lang): string {
-  const sentences = splitSentences(data, lang).map((s, id) => ({ id, start: s.start, end: s.end }));
+function withoutInstructions(parts: readonly string[], lang: Lang): string[] {
+  const data = parts.join('\n');
+  const sentences: { id: number; start: number; end: number }[] = [];
+  let offset = 0;
+  for (const part of parts) {
+    for (const s of splitSentences(part, lang)) sentences.push({ id: sentences.length, start: offset + s.start, end: offset + s.end });
+    offset += part.length + 1;
+  }
   const ranges = injectedPassages(data, sentences).map((p) => [p.start, p.end] as const);
   for (const { span } of injectionFlags(data, 'perfil', lang)) {
     if (span !== undefined) ranges.push([span.start, bodyEnd(data, data.slice(span.start, span.end), span.end)]);
   }
   const chars = [...data.split('')];
   for (const [from, to] of ranges) for (let i = from; i < to; i++) if (chars[i] !== '\n') chars[i] = ' ';
-  return chars.join('');
+  const blanked = chars.join('');
+  offset = 0;
+  return parts.map((part) => {
+    const out = blanked.slice(offset, offset + part.length);
+    offset += part.length + 1;
+    return out;
+  });
 }
+
+/** The recipient's fields in the order the prompt writes them, one per line (recipientLines(), src/prompt.ts). */
+const RECIPIENT_FIELDS = ['name', 'org', 'role', 'previousMessage'] as const;
 
 /** A flag of the CV, the recipient or the previous message keeps only its message: a flag's span points into the text. */
 const spanless = (flags: Flag[]): Flag[] => flags.map(({ span: _span, ...flag }) => flag);
@@ -89,20 +107,27 @@ export function prepare(raw: RewriteInput): Prepared {
   const r = raw.recipient;
   const cv = nfc(raw.profile.cvMarkdown);
   const previous = r?.previousMessage === undefined ? undefined : nfc(r.previousMessage);
+  const fields = RECIPIENT_FIELDS.flatMap((key) => {
+    const value = r?.[key];
+    return value === undefined ? [] : [{ key, value: nfc(value) }];
+  });
+  // Every field is C and goes into every prompt, on consecutive lines of one block: S0 blanks them
+  // as one text in that order, so the body of a note in the field after its label is cut too, as
+  // in the CV (security reviews of 13/12/2026).
+  const blanked = withoutInstructions(fields.map((f) => f.value), lang);
+  const kept = new Map<string, string>(fields.map((f, i) => [f.key, blanked[i] ?? '']));
   const input: RewriteInput = {
     ...raw,
     text: nfc(raw.text),
     profile: {
-      cvMarkdown: withoutInstructions(cv, lang),
+      cvMarkdown: withoutInstructions([cv], lang)[0] ?? '',
       ...(raw.profile.anchors === undefined ? {} : { anchors: nfcAll(raw.profile.anchors) }),
       ...(raw.profile.extraFacts === undefined ? {} : { extraFacts: nfcAll(raw.profile.extraFacts) }),
     },
     ...(r === undefined
       ? {}
       : {
-          // Every field is C and goes into every prompt: the name, the organization and the role
-          // are blanked as the previous message is (security review of 13/12/2026).
-          recipient: Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v === undefined ? v : withoutInstructions(nfc(v), lang)])),
+          recipient: Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v === undefined ? v : kept.get(k)])),
         }),
     ...(raw.keep === undefined ? {} : { keep: nfcAll(raw.keep) }),
     ...(raw.goal === undefined ? {} : { goal: nfc(raw.goal) }),
@@ -116,10 +141,14 @@ export function prepare(raw: RewriteInput): Prepared {
     ...(input.profile.extraFacts === undefined ? {} : { extraFacts: input.profile.extraFacts }),
   };
   // The flags read the CV, the recipient and the previous message as written, before the blanking.
-  const fields = [r?.name, r?.org, r?.role].filter((v): v is string => v !== undefined).map(nfc);
+  // The recipient's name, organization and role are read as the blanking reads them, joined with
+  // the previous message after them, so a phrase split between two fields is flagged too. A phrase
+  // that starts in the previous message is flagged as the previous message's.
+  const joined = fields.map((f) => f.value).join('\n');
+  const previousAt = previous === undefined ? joined.length + 1 : joined.length - previous.length;
   const sideFlags = spanless([
     ...injectionFlags(cv, 'perfil', lang),
-    ...fields.flatMap((v) => injectionFlags(v, 'destinatario', lang)),
+    ...(previousAt === 0 ? [] : injectionFlags(joined, 'destinatario', lang).filter((f) => (f.span?.start ?? 0) < previousAt)),
     ...(previous === undefined ? [] : injectionFlags(previous, 'anterior', lang)),
   ]);
   const sentences = splitSentences(text, lang);
