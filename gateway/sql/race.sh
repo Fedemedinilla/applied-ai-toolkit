@@ -30,8 +30,9 @@ insert into public.model_prices (model, valid_from, input, output, cache_read, c
 insert into public.llm_task_config (task, model, effort) values ('triage', 'claude-sonnet-5-5', 'medium');
 SQL
 
-# One reservation: 1000 estimated input at 2 and 2000 output at 10 per million = US$0.022.
-expected="$(seq 0 $((calls - 1)) | awk '{ printf "%.6f\n", $1 * 0.022 }')"
+# One reservation: 1000 estimated input at 4 (the 1-hour cache write, the dearest input rate) and
+# 2000 output at 10 per million = US$0.024.
+expected="$(seq 0 $((calls - 1)) | awk '{ printf "%.6f\n", $1 * 0.024 }')"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"; psql -X -q -d postgres -c "drop database if exists $db" >/dev/null' EXIT
 

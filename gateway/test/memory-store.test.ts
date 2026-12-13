@@ -43,8 +43,9 @@ describe('MemoryUsageStore.totalsForCaps', () => {
   it('an open reservation counts in the bound at the highest price, but not as an unpriced call', async () => {
     const { usage } = stores();
     await usage.record(reservation());
-    // Highest fixture prices are Fable's: 1000 x 10 + 2000 x 50 = 110,000 per million.
-    expect(await usage.totalsForCaps(WINDOWS)).toMatchObject({ userDayUnpriced: 0, userDayBoundUsd: 0.11, monthUnpriced: 0, monthBoundUsd: 0.11 });
+    // Highest fixture prices are Fable's. The estimated input is at the dearest input rate, the
+    // 1-hour cache write: 1000 x 20 + 2000 x 50 = 120,000 per million.
+    expect(await usage.totalsForCaps(WINDOWS)).toMatchObject({ userDayUnpriced: 0, userDayBoundUsd: 0.12, monthUnpriced: 0, monthBoundUsd: 0.12 });
   });
 
   it('a closed reservation does not count: each call counts once', async () => {
@@ -100,7 +101,7 @@ describe('MemoryUsageStore.totalsForCaps', () => {
     const own = reservation();
     await usage.record(own);
     await usage.record(reservation());
-    expect(await usage.totalsForCaps({ ...WINDOWS, excludeId: own.id })).toMatchObject({ userDayBoundUsd: 0.11, monthBoundUsd: 0.11 });
+    expect(await usage.totalsForCaps({ ...WINDOWS, excludeId: own.id })).toMatchObject({ userDayBoundUsd: 0.12, monthBoundUsd: 0.12 });
   });
 
   it('rows before the window start do not count for the day, and job rows count whatever their date', async () => {

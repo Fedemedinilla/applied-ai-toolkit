@@ -6,12 +6,13 @@
  * - a reservation closed by another row is not counted, so each call counts once;
  * - an open reservation counts in the bound but not in the unpriced call counts;
  * - every row without a cost gets an upper bound: its measured tokens and, if incomplete, the
- *   estimated input at the input price and max_tokens at the output price. An incomplete row whose
- *   responding model has a price in force uses that price; anything else uses the highest price
- *   for each token type among the prices in force and the list prices of registered models with
- *   none in force, with cache reads floored at 0.1x the highest input price. The list prices are
- *   the windows' (UsageWindows.listPrices, p_list_prices in SQL), or else the price store's. They
- *   only raise that maximum: with no price in force at all the bound is null.
+ *   estimated input at the dearest input rate (input, 5-minute or 1-hour cache write: the gateway
+ *   marks every system block for the cache) and max_tokens at the output price. An incomplete row
+ *   whose responding model has a price in force uses that price; anything else uses the highest
+ *   price for each token type among the prices in force and the list prices of registered models
+ *   with none in force, with cache reads floored at 0.1x the highest input price. The list prices
+ *   are the windows' (UsageWindows.listPrices, p_list_prices in SQL), or else the price store's.
+ *   They only raise that maximum: with no price in force at all the bound is null.
  * - with `excludeId`, that row is left out (the gateway's second cap check leaves out its own
  *   reservation; p_exclude_id in SQL).
  * MemoryUsageStore.record enforces every check constraint of llm_usage, the foreign key and the
@@ -219,7 +220,7 @@ function computeTotals(all: readonly StoredUsageRow[], w: UsageWindows, inForce:
         row.cacheReadTokens * p.cacheRead +
         row.cacheWrite5mTokens * p.cacheWrite5m +
         row.cacheWrite1hTokens * p.cacheWrite1h +
-        (row.incomplete ? (row.estimatedInputTokens ?? 0) * p.input + row.maxTokens * p.output : 0)
+        (row.incomplete ? (row.estimatedInputTokens ?? 0) * Math.max(p.input, p.cacheWrite5m, p.cacheWrite1h) + row.maxTokens * p.output : 0)
       );
     }, 0);
     return roundUsd(perMillion / 1_000_000);
