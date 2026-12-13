@@ -28,7 +28,7 @@ node apps/replay-lab/scripts/icons.ts                       # redraws the icons 
 
 The output uses relative URLs only (`base: './'`), so it works at a domain root or under a subpath. The service worker needs `localhost` or HTTPS.
 
-The build (Vite 8.4.0, measured on 2026-12-13) writes 26.04 kB of page JavaScript, 10.34 kB gzipped. Beside it are a 12.96 kB worker, 7.16 kB of CSS and a 2.46 kB service worker. The build also emits three WOFF2 fonts, 80.71 kB in all: IBM Plex Sans at 45.71 kB, Serif at 20.30 kB and Mono at 14.70 kB. The service worker precaches them for offline use. [`csp-build-guard`](../../csp-build-guard/) passes on it with [`csp-guard.config.json`](csp-guard.config.json). It checks the strict policy a host should send (`'self'` only, no inline script or style), the absence of regex lookbehind, and the page's JavaScript at 10.3 kB gzipped against a 20 kB budget.
+The build (Vite 8.4.0, measured on 2026-12-13) writes 26.04 kB of page JavaScript, 10.34 kB gzipped. Beside it are a 12.96 kB worker, 7.16 kB of CSS and a 2.46 kB service worker. The build also emits three WOFF2 fonts, 80.71 kB in all: IBM Plex Sans at 45.71 kB, Serif at 20.30 kB and Mono at 14.70 kB. The service worker precaches them for offline use. [`csp-build-guard`](../../csp-build-guard/) passes on it with [`csp-guard.config.json`](csp-guard.config.json). It checks the strict policy a host should send (`'self'` only, no inline script or style), the absence of regex lookbehind, and the size of the page's JavaScript. That measured 10.3 kB gzipped and 9.2 kB brotli, against budgets of 20 kB gzip and 18 kB brotli.
 
 ## Design decisions
 
