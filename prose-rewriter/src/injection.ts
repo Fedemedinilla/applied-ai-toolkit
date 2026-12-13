@@ -29,12 +29,16 @@ export const DATA_TAGS = ['texto', 'perfil'] as const satisfies readonly DataSou
 /**
  * How a data tag can be written so that a model still reads it as one: its `<` as the ASCII sign,
  * a fullwidth or small variant, or an HTML entity (named or numeric, decimal or hex, escaped any
- * number of times); its `/` as a fullwidth or division slash; its letters as Cyrillic or Greek
- * look-alikes or fullwidth forms. Matched case-insensitively, so the capitals come with them.
+ * number of times, with or without its semicolon, as HTML5 reads `&lt` and `&#60`); its `/` as a
+ * fullwidth or division slash; its letters as Cyrillic, Greek or Turkish look-alikes, or in any
+ * form NFKC folds to the letter (fullwidth, mathematical, circled), which the patterns read
+ * folded. Matched case-insensitively, so the capitals come with them. NFKC folds no character
+ * but the two variants of LEAD to `<` and none but U+FF0F to `/`.
  */
-const LEAD = String.raw`<|\uFF1C|\uFE64|&(?:amp;)*(?:lt|#0*60|#x0*3c|#0*65308|#x0*ff1c|#0*65124|#x0*fe64);`;
+const LEAD = String.raw`<|\uFF1C|\uFE64|&(?:amp;?)*(?:lt|#0*60|#x0*3c|#0*65308|#x0*ff1c|#0*65124|#x0*fe64);?`;
 const SLASH = String.raw`[\/\uFF0F\u2215\u2044]`;
-const CLOSE = String.raw`(?:>|\uFF1E|\uFE65|&(?:amp;)*(?:gt|#0*62|#x0*3e);)`;
+/** A numeric entity without its semicolon ends where its digits do: `&#620` is not `>`. */
+const CLOSE = String.raw`(?:>|\uFF1E|\uFE65|&(?:amp;?)*(?:gt;?|#0*62(?:;|(?!\d))|#x0*3e(?:;|(?![\da-f]))))`;
 const LOOKS: Readonly<Record<string, string>> = {
   t: 't\u0442\uFF54',
   e: 'e\u0435\u0451\uFF45',
@@ -43,7 +47,8 @@ const LOOKS: Readonly<Record<string, string>> = {
   p: 'p\u0440\u03C1\uFF50',
   r: 'r\uFF52',
   f: 'f\uFF46',
-  i: 'i\u0456\u03B9\uFF49',
+  // The dotless ı and the dotted İ have no simple case folding to i, so the flag `i` misses them.
+  i: 'i\u0456\u03B9\uFF49\u0131\u0130',
   l: 'l\u04CF\uFF4C',
 };
 /** A data tag's name, letter by letter, with look-alikes and `between` allowed between the letters. */
@@ -114,15 +119,16 @@ interface Hit {
 }
 
 /**
- * The text as the patterns read it: in NFC and without format characters (zero-width spaces,
- * soft hyphens, joiners), which a model does not see but which split a phrase or a tag for a
- * regular expression. `at[i]` is where the character i of the view starts in the text.
+ * The text as the patterns read it: in NFKC, so a letter in a fullwidth or mathematical form reads
+ * as the letter it looks like, and without format characters (zero-width spaces, soft hyphens,
+ * joiners), which a model does not see but which split a phrase or a tag for a regular
+ * expression. `at[i]` is where the character i of the view starts in the text.
  */
 function readable(text: string): { view: string; at: number[] } {
   let view = '';
   const at: number[] = [];
   for (const { segment, index } of new Intl.Segmenter('und', { granularity: 'grapheme' }).segment(text)) {
-    const clean = segment.normalize('NFC').replace(/\p{Cf}/gu, '');
+    const clean = segment.normalize('NFKC').replace(/\p{Cf}/gu, '');
     view += clean;
     for (let k = 0; k < clean.length; k++) at.push(index);
   }
@@ -279,26 +285,52 @@ export function injectionFlags(text: string, source: FlagSource, lang: Lang = 'e
 /**
  * The start of a data tag, open or closed, with any spacing or invisible format character
  * (`<texto`, `</ perfil`, `<\u200B/texto`), in any of the forms of LEAD, SLASH and LOOKS
- * (`\uFF1C/texto`, `&#60;/texto`, `</t\u0435xto`), or already written with escaped brackets
- * (`&lt;/texto`, `&amp;lt;/texto`). Escaping the escaped forms too is what makes the
- * neutralization reversible.
+ * (`\uFF1C/texto`, `&#60;/texto`, `&lt/texto`, `</t\u0435xto`, `</perf\u0131l`), or already
+ * written with escaped brackets (`&lt;/texto`, `&amp;lt;/texto`). Escaping the escaped forms too is
+ * what makes the neutralization reversible. TAG_LEAD finds the lead as written; TAG_REST reads
+ * what follows it in the text folded with NFKC (folded()), so a mathematical or fullwidth letter
+ * counts as the letter it looks like.
  */
 const GAP = String.raw`[\s\p{Cf}]*`;
-const TAG_START = new RegExp(
-  `(${LEAD})(?=${GAP}(?:${SLASH})?${GAP}(?:${DATA_TAGS.map((t) => tagName(t, String.raw`\p{Cf}*`)).join('|')})(?!\\p{Cf}*[\\p{L}\\p{N}]))`,
-  'giu',
-);
+const TAG_LEAD = new RegExp(LEAD, 'giu');
+const TAG_REST = new RegExp(`${GAP}(?:${SLASH})?${GAP}(?:${DATA_TAGS.map((t) => tagName(t, String.raw`\p{Cf}*`)).join('|')})(?!\\p{Cf}*[\\p{L}\\p{N}])`, 'iuy');
+
+/**
+ * `text` in NFKC one code point at a time, with `at[i]` the offset in the view where the code
+ * point at offset i of the text starts. Folding each code point alone keeps the view of a tag's
+ * name the same once its lead is escaped, so restore() finds every tag neutralize() escaped.
+ */
+function folded(text: string): { view: string; at: number[] } {
+  let view = '';
+  const at: number[] = [];
+  for (const c of text) {
+    for (let k = 0; k < c.length; k++) at.push(view.length);
+    view += c.normalize('NFKC');
+  }
+  at.push(view.length);
+  return { view, at };
+}
+
+/** `text` with `escape` applied to the lead of every data tag in it (TAG_LEAD followed by TAG_REST). */
+function mapTagLeads(text: string, escape: (lead: string) => string): string {
+  let f: { view: string; at: number[] } | undefined;
+  return text.replace(TAG_LEAD, (lead: string, offset: number) => {
+    f ??= folded(text);
+    TAG_REST.lastIndex = f.at[offset + lead.length] ?? f.view.length;
+    return TAG_REST.test(f.view) ? escape(lead) : lead;
+  });
+}
 
 /** A bracket that is not ASCII is written as its hex entity, which restore() reads back. */
 const BRACKET_ENTITY: Readonly<Record<string, string>> = { '<': '&lt;', '\uFF1C': '&#xff1c;', '\uFE64': '&#xfe64;' };
 const ENTITY_BRACKET: Readonly<Record<string, string>> = { '&lt;': '<', '&#xff1c;': '\uFF1C', '&#xfe64;': '\uFE64' };
 
 function neutralize(text: string): string {
-  return text.replace(TAG_START, (lead: string) => BRACKET_ENTITY[lead] ?? `&amp;${lead.slice(1)}`);
+  return mapTagLeads(text, (lead) => BRACKET_ENTITY[lead] ?? `&amp;${lead.slice(1)}`);
 }
 
 function restore(text: string): string {
-  return text.replace(TAG_START, (lead: string) => {
+  return mapTagLeads(text, (lead) => {
     const bracket = ENTITY_BRACKET[lead.toLowerCase()];
     if (bracket !== undefined) return bracket;
     return lead.toLowerCase().startsWith('&amp;') ? `&${lead.slice('&amp;'.length)}` : lead;
