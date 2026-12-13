@@ -76,9 +76,7 @@ comment on table public.llm_task_config is
 
 -- A task whose model has no price would leave every call of that task without a cost, and the caps
 -- could only count them at an upper bound. The database refuses the assignment instead. Fallback
--- models are chosen by the API, not by this table, and are not checked here; nor is the model of a
--- call that brings its own config. usage_for_caps bounds a registered one at no less than its list
--- price (p_list_prices).
+-- models are chosen by the API, not by this table, and are not checked here.
 create function public.require_current_price()
 returns trigger
 language plpgsql
