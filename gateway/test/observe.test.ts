@@ -71,6 +71,15 @@ describe('one span per call', () => {
     expect(spans[0]?.durationMs).toBeGreaterThanOrEqual(CLOCK_STEP_MS);
   });
 
+  it('the reserved cost counts a registered model with no price in force at its list price, as the caps do', async () => {
+    const { gateway, spans, harness } = setup([() => jsonResponse(answer())]);
+    // Only Sonnet's fixture price (2/10) is in force; fable-5-1's built-in list price is 10/50.
+    harness.stores.prices.rows = harness.stores.prices.rows.filter((row) => (row as { model: string }).model === 'claude-sonnet-5-5');
+    await gateway.structured(Verdict, REQUEST);
+    const reservation = harness.ledger.find((row) => row.reservation);
+    expect(spans[0]?.reservedUsd).toBe(((reservation?.estimatedInputTokens ?? 0) * 10 + 16_000 * 50) / 1_000_000);
+  });
+
   it('never carries prompt, system or completion text, in the span or in the OpenTelemetry attributes', async () => {
     const { gateway, spans } = setup([() => sseResponse(answer('SECRET-COMPLETION-TEXT'))]);
     await gateway.text(REQUEST);
