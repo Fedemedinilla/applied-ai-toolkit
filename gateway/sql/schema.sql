@@ -4,7 +4,7 @@
 -- It is the persistent counterpart of src/memory-store.ts: the same ledger rules and the same cap
 -- totals. src/postgres-store.ts is the adapter: it maps UsageRow (camelCase) to llm_usage
 -- (snake_case) one to one, calls usage_for_caps for UsageStore.totalsForCaps
--- (UsageWindows.excludeId is p_exclude_id, and the registry's list prices are p_list_prices) and
+-- (UsageWindows.excludeId is p_exclude_id, and UsageWindows.listPrices is p_list_prices) and
 -- reserve_usage for UsageStore.reserve, and reads the three config tables.
 --
 -- UsageStore.record must insert with `insert into public.llm_usage (...) values (...) on conflict
@@ -203,19 +203,21 @@ create index llm_usage_unpriced_created_at_idx on public.llm_usage (created_at)
 -- The bound of a row without a cost is its measured tokens and, if incomplete, the estimated input
 -- at the input price plus max_tokens at the output price. The price is that of the model that was
 -- answering when the row is incomplete and that model has a price in force; otherwise the highest
--- price in force for each token type (an open reservation does not know which model will answer).
+-- price for each token type among the prices in force and the list prices (p_list_prices, below)
+-- of registered models with none (an open reservation does not know which model will answer).
 -- Cache reads use at least 0.1x the highest input price, which covers a fallback model whose price
 -- is not loaded but reads cache at 0.1x its input. The bound uses standard prices: a complete row
 -- left without a cost because its usage reported another tariff (priority tier, fast speed, a
 -- pinned region) is billed at a premium the bound does not include.
 --
 -- p_list_prices is the gateway's model registry, a JSON array of {model, input, output,
--- cache_read, cache_write_5m, cache_write_1h} in US$ per million, which src/postgres-store.ts
--- passes on every call. A registered model with no price in force can still answer, as the model
--- a call config names or as a fallback, and the highest price in force alone would count it at a
--- cheaper model's rates. So the list price of each registered model without a price in force joins
--- the highest price. A list price is never a row's own price and never makes a bound on its own,
--- so a caller can raise a bound with it but not lower one.
+-- cache_read, cache_write_5m, cache_write_1h} in US$ per million. src/postgres-store.ts passes it
+-- on every call: UsageWindows.listPrices from a gateway given a registry, otherwise the built-in
+-- entries. A registered model with no price in force can still answer, as the model a call config
+-- names or as a fallback, and the highest price in force alone would count it at a cheaper model's
+-- rates. So the list price of each registered model without a price in force joins the highest
+-- price. A list price is never a row's own price and never makes a bound on its own, so a caller
+-- can raise a bound with it but not lower one.
 --
 -- Without a user the user_day_* fields are null, and without a job the job_* fields are null. A
 -- bound is also null when there are rows without a cost and no price is in force at all. Null and

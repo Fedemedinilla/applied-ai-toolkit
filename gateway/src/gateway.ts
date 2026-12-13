@@ -927,7 +927,8 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
    * input, if it arrived), costUsd null and incomplete. The caps value it at its worst case: the
    * measured tokens, plus max_tokens of output and, without message_start, the estimated input. At
    * the price of the model that was answering when message_start named one with a price, otherwise
-   * at the highest price in force for each token type.
+   * at the highest price for each token type among the prices in force and the list prices of
+   * registered models with none.
    */
   async function recordIncomplete(
     prepared: Prepared<M>,
