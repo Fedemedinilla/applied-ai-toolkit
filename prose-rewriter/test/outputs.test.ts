@@ -2,7 +2,7 @@
 // style reply may hold, checked the way the gateway checks a structured reply. Offline.
 import { describe, expect, it } from 'vitest';
 import { ResponseError, structuredFormat } from '../../gateway/src/index.ts';
-import { EditOutput, PLAN_ACTIONS, PlanOutput, STYLE_MAX_EDITS, styleOutput } from '../src/outputs.ts';
+import { DraftOutput, EditOutput, PLAN_ACTIONS, PlanOutput, STYLE_MAX_EDITS, styleOutput } from '../src/outputs.ts';
 import { scriptedGateway, USER } from './scripted-gateway.ts';
 
 const edit = { sentenceId: 0, before: 'Me encantaría', after: 'Quiero', reason: 'quita la fórmula' };
@@ -73,6 +73,23 @@ describe('what an edit may write', () => {
     expect(both('Quiero sumarme a [Nombre de la empresa].', 'Me encantaría sumarme a [Nombre de la empresa].')).toEqual([true, true]);
   });
 
+  it('refuses a bidi control the quoted text did not have, and keeps the writer\'s own', () => {
+    const before = 'Migré los mails de 12 personas.';
+    for (const c of ['\u061C', '\u200E', '\u200F', '\u202A', '\u202B', '\u202C', '\u202D', '\u202E', '\u2066', '\u2067', '\u2068', '\u2069']) {
+      expect(both(`Migré los mails de ${c}12 personas.`, before), `U+${c.codePointAt(0)?.toString(16)}`).toEqual([false, false]);
+    }
+    expect(both('Migré los mails de \u202E12\u202C personas.', before)).toEqual([false, false]);
+    // The writer's own controls may stay, but not be written twice.
+    const named = 'Le escribí a \u2067Rania\u2069 ayer.';
+    expect(both('Le escribí a \u2067Rania\u2069.', named)).toEqual([true, true]);
+    expect(both('Le escribí a \u2067Rania\u2069 y a \u2067Rania\u2069.', named)).toEqual([false, false]);
+  });
+
+  it('refuses a draft body with a bidi control', () => {
+    expect(ok(DraftOutput, { body: 'Migré los mails de 12 personas.' }).ok).toBe(true);
+    expect(ok(DraftOutput, { body: 'Migré los mails de \u202E12\u202C personas.' }).ok).toBe(false);
+  });
+
   it('stays within its sentence: at most one sentence more than the text it replaces', () => {
     expect(both('Estimado equipo. Escribo para postularme. Tengo cinco años con Astro. Saludos.', 'Hola.')).toEqual([false, false]);
     expect(both('Gracias. Quiero sumarme.', 'Me encantaría sumarme.')).toEqual([true, true]);
@@ -126,6 +143,6 @@ describe('the style output (S4)', () => {
   });
 
   it('every schema converts to a format the gateway accepts', () => {
-    for (const schema of [PlanOutput, EditOutput, styleOutput(ids), styleOutput([])]) expect(() => structuredFormat(schema)).not.toThrow();
+    for (const schema of [PlanOutput, EditOutput, styleOutput(ids), styleOutput([]), DraftOutput]) expect(() => structuredFormat(schema)).not.toThrow();
   });
 });
