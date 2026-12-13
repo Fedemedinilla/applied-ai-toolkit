@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { readFileSync } from 'node:fs';
+import { inspect } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import {
   ApiError,
@@ -10,6 +11,8 @@ import {
   isConnectFailure,
   isNetworkDrop,
   parseRetryAfter,
+  redactCause,
+  RedactedCause,
   type ApiErrorCode,
   type CutSignals,
 } from '../src/errors.ts';
@@ -186,8 +189,37 @@ describe('error classes', () => {
     const fromApi = Anthropic.APIError.generate(400, { type: 'error', error: { type: 'invalid_request_error', message: 'echo of the request text' } }, undefined, new Headers());
     const failure = classifyApiError(fromApi, NO_CUT, NOW);
     if (failure === null) throw new Error('expected a classification');
-    const error = new ApiError(failure, null, { cause: fromApi });
+    // As the gateway builds it: the SDK's error goes in as a redacted copy.
+    const error = new ApiError(failure, null, { cause: redactCause(fromApi) });
     expect(error.message).toBe('Claude API call failed (bad_request, 400 invalid_request_error)');
-    expect(`${error.message} ${JSON.stringify(error)}`).not.toContain('echo of the request text');
+    // inspect is what console.error writes, cause chain included.
+    expect(`${error.message} ${JSON.stringify(error)} ${inspect(error)}`).not.toContain('echo of the request text');
+    expect(error.cause).toMatchObject({ name: 'RedactedCause', originalName: 'BadRequestError', message: 'BadRequestError (message withheld)' });
+  });
+
+  it('redactCause keeps the class name and code of each error down the chain, and no message or stack', () => {
+    const refused = Object.assign(new Error('connect ECONNREFUSED 192.0.2.10:443'), { code: 'ECONNREFUSED', syscall: 'connect' });
+    const fromSdk = new Anthropic.APIConnectionError({ cause: new TypeError('fetch failed', { cause: refused }) });
+    const redacted = redactCause(fromSdk);
+    expect(redacted).toBeInstanceOf(RedactedCause);
+    const chain: unknown[] = [];
+    for (let current: unknown = redacted; current instanceof RedactedCause; current = current.cause) chain.push([current.originalName, current.code, current.message]);
+    expect(chain).toEqual([
+      ['APIConnectionError', null, 'APIConnectionError (message withheld)'],
+      ['TypeError', null, 'TypeError (message withheld)'],
+      ['Error', 'ECONNREFUSED', 'Error ECONNREFUSED (message withheld)'],
+    ]);
+    expect(redacted.stack).toBe('RedactedCause: APIConnectionError (message withheld)');
+    expect(inspect(redacted)).not.toMatch(/192\.0\.2\.10|fetch failed|Connection error/);
+  });
+
+  it('redactCause drops a code or a name that is not shaped like one, and stops five levels down', () => {
+    const odd = Object.assign(new Error('x'), { name: 'Name with the request text', code: 'the request text' });
+    expect(redactCause(odd)).toMatchObject({ originalName: 'Error', code: null, message: 'Error (message withheld)' });
+    let deep: Error = new Error('level 7');
+    for (let level = 6; level >= 1; level -= 1) deep = new Error(`level ${level}`, { cause: deep });
+    let depth = 0;
+    for (let current: unknown = redactCause(deep); current instanceof RedactedCause; current = current.cause) depth += 1;
+    expect(depth).toBe(5);
   });
 });

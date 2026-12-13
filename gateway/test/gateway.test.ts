@@ -2,10 +2,11 @@
  * The gateway end to end, offline: the real Anthropic client over a fake HTTP API
  * (helpers/fake-claude.ts) and the in-memory stores (helpers/fake-stores.ts).
  */
+import { inspect } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { estimateInputTokens } from '../src/cost.ts';
-import { ApiError, CapError, ConfigError, GatewayError, RecordError, RequestError, ReservationError, ResponseError, SetupError } from '../src/errors.ts';
+import { ApiError, CapError, ConfigError, GatewayError, RecordError, RedactedCause, RequestError, ReservationError, ResponseError, SetupError } from '../src/errors.ts';
 import { createGateway, MAX_TOKENS_WITHOUT_STREAMING, type GatewayRequest } from '../src/gateway.ts';
 import { FALLBACK_DEFAULT_BETA } from '../src/models.ts';
 import { toApiJsonSchema } from '../src/schema.ts';
@@ -711,6 +712,21 @@ describe('API errors', () => {
       expect.objectContaining({ replaces: harness.ledger[0]?.id, errorCode: code, costUsd: 0, incomplete: false, modelResponded: null, inputTokens: 0, outputTokens: 0, requestId: REQUEST_ID }),
     ]);
     expect(harness.openReservations).toEqual([]);
+  });
+
+  it('an HTTP error whose closing row fails: the cause holds a redacted copy of the SDK error and the record error, not the API message', async () => {
+    const { gateway, harness } = setup([() => errorResponse(400, 'invalid_request_error')]);
+    harness.recordBehavior = ['ok', 'fail', 'fail'];
+    const error = await failure(gateway.structured(Triage, REQUEST));
+    const [reservation] = harness.ledger;
+    expect(error).toMatchObject({ code: 'bad_request', status: 400, requestId: REQUEST_ID, usageId: reservation?.id });
+    expect(error.cause).toBeInstanceOf(AggregateError);
+    const errors = error.cause instanceof AggregateError ? error.cause.errors : [];
+    expect(errors[0]).toBeInstanceOf(RedactedCause);
+    expect(errors[0]).toMatchObject({ originalName: 'BadRequestError' });
+    expect(errors[1]).toBeInstanceOf(RecordError);
+    // errorResponse sends "API message (invalid_request_error)".
+    expect(inspect(error)).not.toContain('API message');
   });
 
   describe('a connection that never opened: connection, with zero usage, because the request did not leave', () => {
