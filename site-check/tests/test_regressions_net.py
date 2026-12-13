@@ -512,6 +512,14 @@ class DenyListHolesTest(unittest.TestCase):
         for path in ("/wp-adminfoo/", "/sitemap.xml", "/page-sitemap.xml"):
             self.assertIsNone(matches_deny_pattern(path), path)
 
+    def test_names_php_reads_as_a_denied_parameter(self) -> None:
+        # PHP 8.3 parse_str: "rest_route%00x" and "%20author" are stored as rest_route and author.
+        for path in ("/?rest_route%00x=/wp/v2/users", "/?%20author=1"):
+            self.assertIsNotNone(matches_deny_pattern(path), path)
+        # PHP keeps these apart: rest_router, an index inside x[...], another sitemap.
+        for path in ("/?rest_router=/x", "/?x[rest_route]=1", "/?sitemap=posts"):
+            self.assertIsNone(matches_deny_pattern(path), path)
+
 
 # ---------------------------------------------------------------------------
 # hostile sitemaps, feeds and robots.txt run in bounded time
