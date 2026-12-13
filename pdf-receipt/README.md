@@ -8,7 +8,7 @@ From the repository root:
 
 ```sh
 npm ci
-npx vitest run pdf-receipt                                    # offline, about 4 seconds
+npx vitest run pdf-receipt                                    # offline
 node pdf-receipt/examples/write-sample.ts /tmp/remito.pdf     # one sample PDF
 node pdf-receipt/examples/write-sample.ts /tmp/long.pdf 120   # the same with 120 lines, 6 pages
 ```
@@ -104,7 +104,7 @@ const bytes = await buildReceiptPdf(
 
 108 tests, all offline. The assertions on what reached the paper intercept `PDFPage.prototype.drawText`, the way the source's regression script did ([`test/helpers/record.ts`](test/helpers/record.ts)). Each call records the text, position, size, font and measured width, and pages are numbered in the order they first receive text. The expected strings are written out in full.
 
-The timings below are the median of five runs on Node 24 in this environment, after a warm-up. A 3-line order builds in about 5 ms (1,915 bytes). A 500-line order takes about 142 ms (20 pages, 70,481 bytes).
+On 2026-12-13 I timed the test fixture's order with n one-line rows (`order({ items: items(n) })` in [`test/helpers/fixtures.ts`](test/helpers/fixtures.ts)). A 3-line order built in 4 to 7 ms (1 page, 2,106 bytes) and a 500-line order in 92 to 121 ms (20 pages, 70,991 bytes). Each time is the median of five builds after a warm-up, in three Node 24.22.3 processes on 4 shared cores. The sizes were the same on every build. That script is not in the repository.
 
 ## Layout
 
