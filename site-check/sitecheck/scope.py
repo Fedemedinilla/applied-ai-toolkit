@@ -50,7 +50,9 @@ not under ``.test`` or a loopback API base.
   requested and the run goes on. ScopeError stays for the
   requests the tool itself builds, hop > MAX_HOPS and the test backstop.
 * The deny list also covers /wp-admin?..., ?rest_route=, wp-sitemap-users-N.xml
-  and author-sitemap.xml; refusal texts never carry control
+  and author-sitemap.xml, the query forms ?sitemap=users and ?sitemap=author,
+  and the parameter names PHP reads as rest_route or author (rest.route,
+  rest+route, rest[route); refusal texts never carry control
   characters from the site.
 """
 
@@ -62,7 +64,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote, unquote_plus, urlsplit
 
 from . import domains
 
@@ -131,6 +133,7 @@ DENY_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
         r"[?&]rest_route=",  # the query form of /wp-json (the EXT-03 user list)
         r"wp-sitemap-users-",  # WordPress core sitemap of user names
         r"author-sitemap\.xml",  # Yoast sitemap of user names
+        r"[?&]sitemap=(users|author)(&|$)",  # the query forms of those two sitemaps
         r"wp-config",
         r"(^|/)\.env",
         r"(^|/)\.git(/|$)",
@@ -754,12 +757,39 @@ class ScopeGuard:
         }
 
 
+def _php_name(name: str) -> str:
+    """A query parameter name as PHP 8 stores it: cut at a NUL, leading spaces dropped,
+    "." and " " read as "_", and when a "[" has no "]" after it, every ".", " " and "["
+    from there on read as "_" too. So rest.route, rest+route and rest[route are rest_route."""
+    name = name.split("\x00", 1)[0].lstrip(" ")
+    head, bracket, tail = name.partition("[")
+    head = head.replace(".", "_").replace(" ", "_")
+    if bracket and "]" not in tail:
+        return head + "_" + re.sub(r"[. \[]", "_", tail)
+    return head + bracket + tail
+
+
+def _php_query(path_and_query: str) -> str:
+    """path + query with every parameter name decoded and rewritten as PHP rewrites it."""
+    path, sep, query = path_and_query.partition("?")
+    if not sep:
+        return path_and_query
+    items = []
+    for item in query.split("&"):
+        name, eq, value = item.partition("=")
+        items.append(_php_name(unquote_plus(name)) + eq + value)
+    return f"{path}?{'&'.join(items)}"
+
+
 def matches_deny_pattern(path_and_query: str) -> str | None:
-    """Return the first DENY_PATTERNS pattern string that matches, or None."""
+    """Return the first DENY_PATTERNS pattern string that matches, or None.
+
+    Each pattern is matched against the raw string, its percent-decoded form and
+    the form WordPress reads after PHP rewrites the parameter names."""
     candidates = [path_and_query]
-    decoded = unquote(path_and_query)
-    if decoded != path_and_query:
-        candidates.append(decoded)
+    for form in (unquote(path_and_query), _php_query(path_and_query)):
+        if form not in candidates:
+            candidates.append(form)
     for pattern in DENY_PATTERNS:
         if any(pattern.search(c) for c in candidates):
             return pattern.pattern
