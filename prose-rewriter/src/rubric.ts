@@ -110,21 +110,28 @@ function canonical(group: string): string | null {
 }
 
 /** Letters of any script, their combining marks, whitespace and the sentence marks . , ; ! ? - and nothing else. */
-const PROSE_CHARS = /^[\p{L}\p{M}\s.,;!?-]*$/u;
+/**
+ * A character that prose never holds: anything but a letter, a mark, whitespace or . , ; ! ? -.
+ * One character at a time, with no quantified run, so a group of millions of letters cannot
+ * overflow the stack (verification of 14/12/2026).
+ */
+const NOT_PROSE = /[^\p{L}\p{M}\s.,;!?-]/u;
+/** Where one word of prose ends, with the same marks, one character at a time. */
+const WORD_BREAK = /[\s.,;!?-]/u;
 /** The words JSON, Python and YAML write booleans and null with: a group that holds one is not prose. */
 const VALUE_WORDS = new Set(['true', 'false', 'null', 'none', 'yes', 'no']);
 
 /**
  * Whether the text inside a brace group is prose, such as "{name}" in a note: at least one
- * character other than whitespace, and only letters, whitespace and sentence marks (PROSE_CHARS),
+ * character other than whitespace, and only letters, whitespace and sentence marks (no NOT_PROSE),
  * with none of the words in VALUE_WORDS. So no digit, no quote of any kind, no colon, no "=", no
  * bracket and no brace. An empty group ("{}", "{ }") is not prose: it is an empty object. A verdict
  * written only in other words, such as "{pitch on, gives off}", is prose by this rule: see the
  * residual in judgeReplyJson().
  */
 function isProse(inner: string): boolean {
-  if (inner.trim() === '' || !PROSE_CHARS.test(inner)) return false;
-  return !(inner.match(/[\p{L}\p{M}]+/gu) ?? []).some((word) => VALUE_WORDS.has(word.toLowerCase()));
+  if (inner.trim() === '' || NOT_PROSE.test(inner)) return false;
+  return !inner.split(WORD_BREAK).some((word) => VALUE_WORDS.has(word.toLowerCase()));
 }
 
 /**
