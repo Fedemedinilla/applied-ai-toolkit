@@ -3,12 +3,19 @@
 --   1. Adds each *_positive check that is missing, with the definition schema.sql gives it. A
 --      zero or negative value already in the table fails the run, naming the check. A check that
 --      exists under the same name with another definition, or not validated, also fails it.
---   2. Takes from the application role every write on the price and config tables and every
+--   2. Creates usage_for_caps and reserve_usage as schema.sql defines them. Before 0.2.0 they
+--      took no p_list_prices, so the bound left out the list prices of registered models with no
+--      price in force, and it valued the estimated input at the input price only, below what a
+--      call can settle at when its tokens bill as cache writes. The new functions have another
+--      signature, so each EXECUTE grant of an old one moves to the new one and the old one is
+--      dropped; the adapter of 0.2.0 fails with 42883 until then. Run it as the owner of the two
+--      functions, the role that ran schema.sql.
+--   3. Takes from the application role every write on the price and config tables and every
 --      write but INSERT on llm_usage, TRIGGER and REFERENCES included, and repeats schema.sql's
 --      revoke from PUBLIC. Prices are loaded with the migration or admin role, so the role that
 --      makes calls cannot lower the price that values them, and the ledger stays append-only.
---      It grants nothing: give the reads with the grants at the end of schema.sql.
---   3. Fails if the role can still write, through a grant made by another role or one it
+--      It grants nothing on the tables: give the reads with the grants at the end of schema.sql.
+--   4. Fails if the role can still write, through a grant made by another role or one it
 --      inherits. A revoke only removes grants made by the role that runs it.
 -- One transaction: on any error nothing changes. Adding a check scans its table under an
 -- ACCESS EXCLUSIVE lock, so the gateway's writes wait until the commit; run it when traffic is
@@ -64,6 +71,226 @@ begin
           c.name, have, valid, want;
       end if;
     end if;
+  end loop;
+end;
+$$;
+
+-- usage_for_caps and reserve_usage as schema.sql defines them, character for character:
+-- upgrade-test.sh compares pg_get_functiondef, the comments and the grants with a database built
+-- from schema.sql. On a database from before 0.2.0 these are new signatures, created next to the
+-- old ones; the block after them moves each EXECUTE grant to the new one and drops the old one.
+-- On a database that already has them, create or replace keeps their oids and grants.
+create or replace function public.usage_for_caps(
+  p_day_start timestamptz,
+  p_month_start timestamptz,
+  p_user_id uuid default null,
+  p_job_id uuid default null,
+  p_exclude_id uuid default null,
+  p_list_prices jsonb default null
+)
+returns table (
+  user_day_usd numeric,
+  user_day_unpriced integer,
+  user_day_bound_usd numeric,
+  month_usd numeric,
+  month_unpriced integer,
+  month_bound_usd numeric,
+  job_usd numeric,
+  job_unpriced integer,
+  job_bound_usd numeric
+)
+language plpgsql
+stable
+security invoker
+set search_path = ''
+as $$
+begin
+  -- A null window would sum zero and switch the cap off silently.
+  if p_day_start is null or p_month_start is null then
+    raise exception 'usage_for_caps: p_day_start and p_month_start are required'
+      using errcode = 'null_value_not_allowed';
+  end if;
+
+  return query
+  with in_force as (
+    select distinct on (p.model) p.model, p.input, p.output, p.cache_read, p.cache_write_5m, p.cache_write_1h
+    from public.model_prices as p
+    where p.valid_from <= pg_catalog.now()
+    order by p.model, p.valid_from desc
+  ),
+  -- Every price in force, and the list price of each registered model that has none.
+  candidates as (
+    select f.input, f.output, f.cache_read, f.cache_write_5m, f.cache_write_1h
+    from in_force as f
+    union all
+    select l.input, l.output, l.cache_read, l.cache_write_5m, l.cache_write_1h
+    from pg_catalog.jsonb_to_recordset(coalesce(p_list_prices, '[]'::jsonb))
+      as l(model text, input numeric, output numeric, cache_read numeric, cache_write_5m numeric, cache_write_1h numeric)
+    where not exists (select 1 from in_force as f where f.model = l.model)
+  ),
+  highest as (
+    select
+      max(c.input) as input,
+      max(c.output) as output,
+      greatest(max(c.cache_read), 0.1 * max(c.input)) as cache_read,
+      max(c.cache_write_5m) as cache_write_5m,
+      max(c.cache_write_1h) as cache_write_1h
+    from candidates as c
+    -- With no price in force at all, every column is null and so is every bound.
+    where exists (select 1 from in_force)
+  ),
+  -- Live rows: a reservation that another row closed does not count, so each call counts once.
+  live as (
+    select u.*
+    from public.llm_usage as u
+    where (u.created_at >= least(p_day_start, p_month_start) or u.job_id = p_job_id)
+      and not exists (select 1 from public.llm_usage as r where r.replaces = u.id)
+      and u.id is distinct from p_exclude_id
+  ),
+  bounds as (
+    select
+      l.id,
+      (
+        l.input_tokens * coalesce(f.input, h.input)
+        + l.output_tokens * coalesce(f.output, h.output)
+        + l.cache_read_tokens * coalesce(f.cache_read, h.cache_read)
+        + l.cache_write_5m_tokens * coalesce(f.cache_write_5m, h.cache_write_5m)
+        + l.cache_write_1h_tokens * coalesce(f.cache_write_1h, h.cache_write_1h)
+        + case
+            when l.incomplete
+              then coalesce(l.estimated_input_tokens, 0)
+                  * greatest(coalesce(f.input, h.input), coalesce(f.cache_write_5m, h.cache_write_5m), coalesce(f.cache_write_1h, h.cache_write_1h))
+                + l.max_tokens * coalesce(f.output, h.output)
+            else 0
+          end
+      ) / 1000000 as bound
+    from live as l
+    cross join highest as h
+    left join in_force as f on l.incomplete and f.model = l.model_responded
+    where l.cost_usd is null
+  ),
+  windows as (
+    select
+      l.*,
+      b.bound,
+      p_user_id is not null and l.user_id = p_user_id and l.created_at >= p_day_start as in_user_day,
+      l.created_at >= p_month_start as in_month,
+      p_job_id is not null and l.job_id = p_job_id as in_job
+    from live as l
+    left join bounds as b on b.id = l.id
+  ),
+  totals as (
+    select
+      coalesce(sum(w.cost_usd) filter (where w.in_user_day), 0) as user_day_cost,
+      count(*) filter (where w.in_user_day and w.cost_usd is null and not w.reservation) as user_day_unpriced,
+      count(*) filter (where w.in_user_day and w.cost_usd is null) as user_day_with_bound,
+      sum(w.bound) filter (where w.in_user_day) as user_day_bound,
+      coalesce(sum(w.cost_usd) filter (where w.in_month), 0) as month_cost,
+      count(*) filter (where w.in_month and w.cost_usd is null and not w.reservation) as month_unpriced,
+      count(*) filter (where w.in_month and w.cost_usd is null) as month_with_bound,
+      sum(w.bound) filter (where w.in_month) as month_bound,
+      coalesce(sum(w.cost_usd) filter (where w.in_job), 0) as job_cost,
+      count(*) filter (where w.in_job and w.cost_usd is null and not w.reservation) as job_unpriced,
+      count(*) filter (where w.in_job and w.cost_usd is null) as job_with_bound,
+      sum(w.bound) filter (where w.in_job) as job_bound
+    from windows as w
+  )
+  select
+    case when p_user_id is null then null else t.user_day_cost end,
+    case when p_user_id is null then null else t.user_day_unpriced::integer end,
+    case when p_user_id is null then null when t.user_day_with_bound = 0 then 0 else round(t.user_day_bound, 6) end,
+    t.month_cost,
+    t.month_unpriced::integer,
+    case when t.month_with_bound = 0 then 0 else round(t.month_bound, 6) end,
+    case when p_job_id is null then null else t.job_cost end,
+    case when p_job_id is null then null else t.job_unpriced::integer end,
+    case when p_job_id is null then null when t.job_with_bound = 0 then 0 else round(t.job_bound, 6) end
+  from totals as t;
+end;
+$$;
+
+comment on function public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid, jsonb) is
+  'Cap totals for the gateway: cost, unpriced call count and an upper bound for unpriced usage and open reservations, per user day, month and job. Null where a window was not requested, or where a bound cannot be computed.';
+
+create or replace function public.reserve_usage(
+  p_id uuid,
+  p_user_id uuid,
+  p_task text,
+  p_job_id uuid,
+  p_effort public.llm_effort,
+  p_prompt_version text,
+  p_model_requested text,
+  p_max_tokens integer,
+  p_estimated_input_tokens integer,
+  p_day_start timestamptz,
+  p_month_start timestamptz,
+  p_list_prices jsonb default null
+)
+returns table (
+  user_day_usd numeric,
+  user_day_unpriced integer,
+  user_day_bound_usd numeric,
+  month_usd numeric,
+  month_unpriced integer,
+  month_bound_usd numeric,
+  job_usd numeric,
+  job_unpriced integer,
+  job_bound_usd numeric
+)
+language plpgsql
+volatile
+security invoker
+set search_path = ''
+as $$
+begin
+  if pg_catalog.current_setting('transaction_isolation') <> 'read committed' then
+    raise exception 'reserve_usage needs READ COMMITTED isolation, not %', pg_catalog.current_setting('transaction_isolation')
+      using errcode = 'feature_not_supported',
+            hint = 'Call it as a statement of its own, outside a REPEATABLE READ or SERIALIZABLE transaction.';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(7812739804795332453);
+
+  insert into public.llm_usage (
+    id, reservation, user_id, task, job_id, effort, prompt_version, model_requested, max_tokens, incomplete, estimated_input_tokens
+  ) values (
+    p_id, true, p_user_id, p_task, p_job_id, p_effort, p_prompt_version, p_model_requested, p_max_tokens, true, p_estimated_input_tokens
+  )
+  on conflict (id) do nothing;
+
+  return query select * from public.usage_for_caps(p_day_start, p_month_start, p_user_id, p_job_id, p_id, p_list_prices);
+end;
+$$;
+
+comment on function public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz, jsonb) is
+  'Writes a reservation and returns usage_for_caps without it, one reservation at a time (advisory lock). Needs READ COMMITTED.';
+
+revoke execute on function public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid, jsonb) from public;
+revoke execute on function public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz, jsonb) from public;
+
+do $$
+declare
+  f record;
+  g record;
+begin
+  for f in select * from (values
+    ('public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid)',
+     'public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid, jsonb)'),
+    ('public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz)',
+     'public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz, jsonb)')
+  ) as v(old, new)
+  where pg_catalog.to_regprocedure(v.old) is not null
+  loop
+    for g in
+      select a.grantee::regrole as grantee
+        from pg_catalog.pg_proc as p, pg_catalog.aclexplode(p.proacl) as a
+       where p.oid = pg_catalog.to_regprocedure(f.old) and a.privilege_type = 'EXECUTE'
+         and a.grantee <> 0 and a.grantee <> p.proowner
+    loop
+      execute pg_catalog.format('grant execute on function %s to %s', f.new, g.grantee);
+    end loop;
+    execute pg_catalog.format('drop function %s', f.old);
+    raise notice 'upgrade.sql: replaced %', f.old;
   end loop;
 end;
 $$;
