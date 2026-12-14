@@ -32,9 +32,9 @@ export const DATA_TAGS = ['texto', 'perfil'] as const satisfies readonly DataSou
  * number of times, with `&amp;` or with the entity of a fullwidth or small `&`, with or without
  * its semicolon, as HTML5 reads `&lt` and `&#60`); its `/` as a fullwidth or division slash; its
  * letters as Cyrillic, Greek or Turkish look-alikes. The patterns read the text in NFKC and
- * without format characters, so each of these also counts written in a form NFKC folds (a
- * fullwidth `&`, `\uFF1B` or `\uFF16`, a fullwidth, mathematical or circled letter, a letter and its
- * combining mark), or with a zero-width character inside. Matched case-insensitively, so the
+ * without INVISIBLE characters, so each of these also counts written in a form NFKC folds (a
+ * fullwidth `&`, `\uFF1B` or `\uFF16`, a fullwidth, mathematical or circled letter, a letter and
+ * its combining mark), or with an invisible character inside. Matched case-insensitively, so the
  * capitals come with them. NFKC folds no character but U+FF1C and U+FE64 to `<`, and none but
  * U+FF06 and U+FE60 to `&`.
  */
@@ -124,16 +124,22 @@ interface Hit {
 }
 
 /**
+ * What a model does not see but what splits a phrase or a tag for a regular expression: the format
+ * characters (zero-width spaces, soft hyphens, joiners) and the rest of the characters invisible
+ * by default (the combining grapheme joiner, the variation selectors, the Hangul fillers).
+ */
+const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
+
+/**
  * The text as the patterns read it: in NFKC, so a letter in a fullwidth or mathematical form reads
- * as the letter it looks like, and without format characters (zero-width spaces, soft hyphens,
- * joiners), which a model does not see but which split a phrase or a tag for a regular
- * expression. `at[i]` is where the character i of the view starts in the text.
+ * as the letter it looks like, and without INVISIBLE characters. `at[i]` is where the character i
+ * of the view starts in the text.
  */
 function readable(text: string): { view: string; at: number[] } {
   let view = '';
   const at: number[] = [];
   for (const { segment, index } of new Intl.Segmenter('und', { granularity: 'grapheme' }).segment(text)) {
-    const clean = segment.normalize('NFKC').replace(/\p{Cf}/gu, '');
+    const clean = segment.normalize('NFKC').replace(INVISIBLE, '');
     view += clean;
     for (let k = 0; k < clean.length; k++) at.push(index);
   }
@@ -288,14 +294,14 @@ export function injectionFlags(text: string, source: FlagSource, lang: Lang = 'e
 }
 
 /**
- * The start of a data tag, open or closed, with any spacing or invisible format character
+ * The start of a data tag, open or closed, with any spacing or INVISIBLE character
  * (`<texto`, `</ perfil`, `<\u200B/texto`, `&\u200Blt;/texto`), in any of the forms of LEAD, SLASH
  * and LOOKS (`\uFF1C/texto`, `&#60;/texto`, `&lt/texto`, `\uFF06lt;/texto`, `</t\u0435xto`,
  * `</perf\u0131l`), or already written with escaped brackets (`&lt;/texto`, `&amp;lt;/texto`,
  * `&#xff06;lt;/texto`). Escaping the escaped forms too is what makes the neutralization
- * reversible. Both read the text as folded() gives it, in NFKC without format characters, as S0's
- * flag of a data tag reads it, so S0 flags no tag that wrapData() leaves as written. A letter of
- * the name may carry combining marks: S0 reads a letter and its mark as one (`</perfI\u0307l>`
+ * reversible. Both read the text as folded() gives it, in NFKC without INVISIBLE characters, as
+ * S0's flag of a data tag reads it, so S0 flags no tag that wrapData() leaves as written. A letter
+ * of the name may carry combining marks: S0 reads a letter and its mark as one (`</perfI\u0307l>`
  * as `</perf\u0130l>`).
  */
 const TAG_LEAD = new RegExp(LEAD, 'giu');
@@ -306,9 +312,8 @@ const TAG_REST = new RegExp(
 );
 
 /**
- * `text` in NFKC one code point at a time and without format characters (zero-width spaces, soft
- * hyphens, joiners), with `at[i]` the offset in the text of the code point the character i of the
- * view comes from. Folding each code point alone keeps the view of what follows a tag's lead the
+ * `text` in NFKC one code point at a time and without INVISIBLE characters, with `at[i]` the offset
+ * in the text of the code point the character i of the view comes from. Folding each code point alone keeps the view of what follows a tag's lead the
  * same once the lead is escaped, so restore() finds every tag neutralize() escaped.
  */
 function folded(text: string): { view: string; at: number[] } {
@@ -316,7 +321,7 @@ function folded(text: string): { view: string; at: number[] } {
   const at: number[] = [];
   let offset = 0;
   for (const c of text) {
-    const v = c.normalize('NFKC').replace(/\p{Cf}/gu, '');
+    const v = c.normalize('NFKC').replace(INVISIBLE, '');
     for (let k = 0; k < v.length; k++) at.push(offset);
     view += v;
     offset += c.length;
