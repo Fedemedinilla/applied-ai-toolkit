@@ -16,8 +16,10 @@
  *   from the read to the rename, so two runs at once (two terminals, a run next to a CI job)
  *   neither pass the cap together nor overwrite each other's spend. A lock older than
  *   LOCK_STALE_MS whose process is gone is taken over; any other lock that stays past LOCK_WAIT_MS
- *   refuses the call, and a run that lost its lock writes nothing. A file it cannot parse is an error, never
- *   overwritten: the budget fails closed.
+ *   refuses the call, and a run that lost its lock writes nothing. A stale lock whose PID the system
+ *   has since given to a process that runs (the new run's own included) looks held: it is never
+ *   taken over, and every run refuses until the lock file is deleted by hand. A file it cannot
+ *   parse is an error, never overwritten: the budget fails closed.
  * - budgetedGateway(): before every call it reserves the call's worst case (estimateInputTokens of
  *   the request at the highest input rate in force, plus maxTokens at the highest output rate in
  *   force, across every model, because a server-side fallback can answer on another one) and
