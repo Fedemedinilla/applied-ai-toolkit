@@ -50,10 +50,10 @@ not under ``.test`` or a loopback API base.
   requested and the run goes on. ScopeError stays for the
   requests the tool itself builds, hop > MAX_HOPS and the test backstop.
 * The deny list also covers /wp-admin?..., ?rest_route=, wp-sitemap-users-N.xml
-  and author-sitemap.xml, the query forms ?sitemap=users and ?sitemap=author,
-  and the parameter names PHP reads as rest_route or author (rest.route,
-  rest+route, rest[route); refusal texts never carry control
-  characters from the site.
+  and author-sitemap.xml, the query forms ?sitemap=users and ?sitemap=author
+  (also with the value WordPress cleans to them: users+, users%3Cb%3E), and the
+  parameter names PHP reads as rest_route or author (rest.route, rest+route,
+  rest[route); refusal texts never carry control characters from the site.
 """
 
 from __future__ import annotations
@@ -769,15 +769,54 @@ def _php_name(name: str) -> str:
     return head + bracket + tail
 
 
+# Characters that make WordPress's sanitize_text_field strip tags or %xx octets.
+_WP_STRIPS_RE = re.compile(r"[<%]")
+_WP_SPACE_RE = re.compile(r"[\r\n\t ]+")
+_PHP_TRIM = " \t\n\r\x00\x0b"
+_USER_SITEMAPS: tuple[str, ...] = ("users", "author")
+
+
+def _in_order(word: str, text: str) -> bool:
+    """True when every letter of ``word`` appears in ``text`` in that order."""
+    rest = iter(text)
+    return all(letter in rest for letter in word)
+
+
+def _wp_sitemap_value(value: str) -> str:
+    """A decoded ``sitemap`` value as WordPress reads it before it looks up the sitemap.
+
+    render_sitemaps() (class-wp-sitemaps.php) runs sanitize_text_field() on it.
+    Without "<" or "%" that is exact here: each run of tabs, line breaks and
+    spaces becomes one space and the ends are trimmed, so ?sitemap=users+ and
+    ?sitemap=%09users read "users". With them WordPress also strips tags with PHP's
+    strip_tags, which has its own parser (a quoted ">" does not end a tag), and
+    removes %xx octets until none are left, a loop that takes quadratic time.
+    That is not replayed: such a value reads "users" or "author" when those
+    letters appear in it in order, so no spelling split by tags or octets gets
+    through. A real sitemap name never holds "<" or "%"."""
+    if _WP_STRIPS_RE.search(value) is None:
+        return _WP_SPACE_RE.sub(" ", value).strip(_PHP_TRIM)
+    lowered = value.lower()
+    for name in _USER_SITEMAPS:
+        if _in_order(name, lowered):
+            return name
+    return value
+
+
 def _php_query(path_and_query: str) -> str:
-    """path + query with every parameter name decoded and rewritten as PHP rewrites it."""
+    """path + query as WordPress reads it: every parameter name decoded and
+    rewritten as PHP rewrites it, and the sitemap value cleaned as WordPress
+    cleans it (an "&" it holds stays encoded, so it never starts a parameter)."""
     path, sep, query = path_and_query.partition("?")
     if not sep:
         return path_and_query
     items = []
     for item in query.split("&"):
         name, eq, value = item.partition("=")
-        items.append(_php_name(unquote_plus(name)) + eq + value)
+        name = _php_name(unquote_plus(name))
+        if name == "sitemap" and eq:
+            value = _wp_sitemap_value(unquote_plus(value)).replace("&", "%26")
+        items.append(name + eq + value)
     return f"{path}?{'&'.join(items)}"
 
 
@@ -785,7 +824,8 @@ def matches_deny_pattern(path_and_query: str) -> str | None:
     """Return the first DENY_PATTERNS pattern string that matches, or None.
 
     Each pattern is matched against the raw string, its percent-decoded form and
-    the form WordPress reads after PHP rewrites the parameter names."""
+    the form WordPress reads after PHP rewrites the parameter names and
+    WordPress cleans the sitemap value."""
     candidates = [path_and_query]
     for form in (unquote(path_and_query), _php_query(path_and_query)):
         if form not in candidates:
