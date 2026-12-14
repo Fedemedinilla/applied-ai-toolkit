@@ -591,10 +591,10 @@ export function factCheckReport(judges: readonly JudgeRecord[], code: readonly C
         else if (!judgePass && !codePass) cells.bothFail++;
         else if (!judgePass) {
           cells.judgeOnly++;
-          if (side === SIDES[0]) disagreements.push(`- judge-only fail on ${r.case} (${v}): ${FACT_CHECK.describe?.(verdict) ?? ''}`);
+          if (side === SIDES[0]) disagreements.push(oneLine(`- judge-only fail on ${r.case} (${v}): ${FACT_CHECK.describe?.(verdict) ?? ''}`));
         } else {
           cells.codeOnly++;
-          if (side === SIDES[0]) disagreements.push(`- code-only fail on ${r.case} (${v}): ${rows.filter((c) => c!.pass === false).map((c) => `${c!.rubric}: ${c!.detail ?? 'failed'}`).join('; ')}`);
+          if (side === SIDES[0]) disagreements.push(oneLine(`- code-only fail on ${r.case} (${v}): ${rows.filter((c) => c!.pass === false).map((c) => `${c!.rubric}: ${c!.detail ?? 'failed'}`).join('; ')}`));
         }
       }
       agreement.push(`| ${v} | ${side.label} | ${cells.bothPass} | ${cells.bothFail} | ${cells.judgeOnly} | ${cells.codeOnly} | ${cells.notCompared} |`);
@@ -612,4 +612,15 @@ export function factCheckReport(judges: readonly JudgeRecord[], code: readonly C
       ? 'No disagreement on the combined comparison.'
       : `Disagreements on the combined comparison${disagreements.length > LIST ? ` (first ${LIST} of ${disagreements.length})` : ''}:\n\n${disagreements.slice(0, LIST).join('\n')}`,
   ].join('\n\n');
+}
+
+/**
+ * One line of the report from text a model wrote, such as a fact the judge quotes: a line break
+ * and every other control character are written as an escape (`\n`, `\u001b`), so the text can
+ * neither start a line of its own in report.md nor send a terminal escape to stdout (audit of
+ * 13/12/2026).
+ */
+function oneLine(text: string): string {
+  const named: Readonly<Record<string, string>> = { '\n': '\\n', '\r': '\\r', '\t': '\\t' };
+  return text.replace(/[\p{Cc}\u2028\u2029]/gu, (ch) => named[ch] ?? `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
