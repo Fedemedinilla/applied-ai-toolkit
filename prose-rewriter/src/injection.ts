@@ -312,9 +312,9 @@ const TAG_REST = new RegExp(
 );
 
 /**
- * `text` in NFKC one code point at a time and without INVISIBLE characters, with `at[i]` the offset
- * in the text of the code point the character i of the view comes from. Folding each code point alone keeps the view of what follows a tag's lead the
- * same once the lead is escaped, so restore() finds every tag neutralize() escaped.
+ * `text` in NFKC per code point, without INVISIBLE characters; `at[i]` is the offset in the text of
+ * the code point the character i of the view comes from. Folding each code point alone keeps the
+ * view after a lead the same once the lead is escaped, so restore() finds what neutralize() did.
  */
 function folded(text: string): { view: string; at: number[] } {
   let view = '';
