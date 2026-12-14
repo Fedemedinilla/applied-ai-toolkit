@@ -50,7 +50,7 @@ not under ``.test`` or a loopback API base.
   requested and the run goes on. ScopeError stays for the
   requests the tool itself builds, hop > MAX_HOPS and the test backstop.
 * The deny list also covers /wp-admin?..., ?rest_route=, wp-sitemap-users-N.xml
-  and author-sitemap.xml, the query forms ?sitemap=users and ?sitemap=author
+  and author-sitemap[N].xml, the query forms ?sitemap=users and ?sitemap=author
   (also with the value WordPress cleans to them: users+, users%3Cb%3E), and the
   parameter names PHP reads as rest_route or author (rest.route, rest+route,
   rest[route); refusal texts never carry control characters from the site.
@@ -132,7 +132,7 @@ DENY_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
         r"/wp-admin(/|$|\?)",
         r"[?&]rest_route=",  # the query form of /wp-json (the EXT-03 user list)
         r"wp-sitemap-users-",  # WordPress core sitemap of user names
-        r"author-sitemap\.xml",  # Yoast sitemap of user names
+        r"author-sitemap\d*\.xml",  # Yoast and Rank Math sitemap of user names, any page
         r"[?&]sitemap=(users|author)(&|$)",  # the query forms of those two sitemaps
         r"wp-config",
         r"(^|/)\.env",
