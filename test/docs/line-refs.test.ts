@@ -128,6 +128,16 @@ describe('checking a reference', () => {
     ]);
   });
 
+  it('fails a named range that starts below its doc comment, since a shift by the comment length would pass it', () => {
+    expect(problems('pkg/README.md', '`make()` (`src/c.ts:2-4`), (`KEEP`, `src/e.ts:4-5`), `make()` (`src/c.ts:2`), `build()` (`src/a.ts:2-4`)')).toEqual([
+      'pkg/README.md:1 src/c.ts:2-4: `make` is on the first line of pkg/src/c.ts:2-4, which starts below its doc comment; start the range at line 1',
+      'pkg/README.md:1 src/e.ts:4-5: `KEEP` is on the first line of pkg/src/e.ts:4-5, which starts below its doc comment; start the range at line 1',
+    ]);
+    const plain = tree({ 'pkg/src/p.ts': '/* Not a doc comment. */\nexport function plain() {}\nrun(); /** trailing */\nexport const AFTER = 5;\nexport const END = 6;\n' });
+    const md = '`plain()` (`src/p.ts:2-3`), (`AFTER`, `src/p.ts:4-5`)';
+    expect(findRefs('pkg/README.md', md).flatMap((ref) => checkRef(ref, plain))).toEqual([]);
+  });
+
   it('checks only the file and the range when no name stands right before the reference', () => {
     expect(problems('pkg/README.md', 'It returns one (`src/a.ts:3`).')).toEqual([]);
   });

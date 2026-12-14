@@ -13,9 +13,10 @@
 // A link resolves against the doc's folder only, the way GitHub follows it.
 // A path that names a tracked file in both places fails, since the reader cannot tell which.
 //
-// The check: the file is tracked, the line or range is inside it, a link's text states the line its
-// anchor does, and when a backticked name stands right before the reference, the line holds that
-// name: a range's first line, or the line after the doc comment the range opens with. "Right before"
+// The check: the file is tracked, the line or range is inside it, a link's text that states a line
+// or a file states its anchor's, and when a backticked name stands right before the reference, the
+// line holds that name: a range's first line, or the line after the doc comment the range opens
+// with. A named range whose declaration has a doc comment starts at that comment. "Right before"
 // means only an opening parenthesis, a comma or the words "is in" stand between them, as in
 // `printable()` (`src/cli.ts:192`), (`ONE_SLOT`, `src/prompt.ts:304`) or `rewrite()` is in
 // `prose-rewriter/src/rewrite.ts:59`. A reference with no name before it gets the range check only.
@@ -286,9 +287,30 @@ export function checkRef(ref: Ref, files: Files): string[] {
     if (at > ref.to) problems.push(`\`${ref.name}\` is not on ${file}:${ref.from}-${ref.to}, which holds only a doc comment`);
     else if (!new RegExp(String.raw`(?<![\w$])${escape(ref.name)}(?![\w$])`).test(lines[at - 1] ?? '')) {
       problems.push(`\`${ref.name}\` is not on ${where}, which reads "${(lines[at - 1] ?? '').trim().slice(0, 80)}"`);
+    } else if (ref.from !== ref.to && at === ref.from) {
+      // A range that starts on its declaration, right below its doc comment, would still pass after
+      // the code moved down by the comment's length: it would open with the comment, and the line
+      // after the comment holds the name. So such a range starts at its doc comment.
+      const open = docCommentAbove(lines, ref.from);
+      if (open !== null) problems.push(`\`${ref.name}\` is on the first line of ${file}:${ref.from}-${ref.to}, which starts below its doc comment; start the range at line ${open}`);
     }
   }
   return problems;
+}
+
+/**
+ * The line a doc comment opens on when that comment closes on the line right above `from`, or null.
+ * Every line of the comment starts with its opening, a `*` or its close, so a code line that ends
+ * with a comment is none.
+ */
+export function docCommentAbove(lines: readonly string[], from: number): number | null {
+  if (!(lines[from - 2] ?? '').trimEnd().endsWith('*/')) return null;
+  for (let n = from - 1; n >= 1; n--) {
+    const text = (lines[n - 1] ?? '').trimStart();
+    if (text.startsWith('/*')) return text.startsWith('/**') ? n : null;
+    if (!text.startsWith('*')) return null;
+  }
+  return null;
 }
 
 /** The line of a range that names what it declares: its first, or the first after the doc comment it opens with. */
