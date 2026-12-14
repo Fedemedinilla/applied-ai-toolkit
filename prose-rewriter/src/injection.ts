@@ -29,13 +29,17 @@ export const DATA_TAGS = ['texto', 'perfil'] as const satisfies readonly DataSou
 /**
  * How a data tag can be written so that a model still reads it as one: its `<` as the ASCII sign,
  * a fullwidth or small variant, or an HTML entity (named or numeric, decimal or hex, escaped any
- * number of times, with or without its semicolon, as HTML5 reads `&lt` and `&#60`); its `/` as a
- * fullwidth or division slash; its letters as Cyrillic, Greek or Turkish look-alikes, or in any
- * form NFKC folds to the letter (fullwidth, mathematical, circled), which the patterns read
- * folded. Matched case-insensitively, so the capitals come with them. NFKC folds no character
- * but the two variants of LEAD to `<` and none but U+FF0F to `/`.
+ * number of times, with `&amp;` or with the entity of a fullwidth or small `&`, with or without
+ * its semicolon, as HTML5 reads `&lt` and `&#60`); its `/` as a fullwidth or division slash; its
+ * letters as Cyrillic, Greek or Turkish look-alikes. The patterns read the text in NFKC and
+ * without format characters, so each of these also counts written in a form NFKC folds (a
+ * fullwidth `&`, `\uFF1B` or `\uFF16`, a fullwidth, mathematical or circled letter, a letter and its
+ * combining mark), or with a zero-width character inside. Matched case-insensitively, so the
+ * capitals come with them. NFKC folds no character but U+FF1C and U+FE64 to `<`, and none but
+ * U+FF06 and U+FE60 to `&`.
  */
-const LEAD = String.raw`<|\uFF1C|\uFE64|&(?:amp;?)*(?:lt|#0*60|#x0*3c|#0*65308|#x0*ff1c|#0*65124|#x0*fe64);?`;
+const AMP = String.raw`&(?:amp;?|#x0*ff06;?|#0*65286;?|#x0*fe60;?|#0*65120;?)*`;
+const LEAD = String.raw`<|\uFF1C|\uFE64|${AMP}(?:lt|#0*60|#x0*3c|#0*65308|#x0*ff1c|#0*65124|#x0*fe64);?`;
 const SLASH = String.raw`[\/\uFF0F\u2215\u2044]`;
 /** A numeric entity without its semicolon ends where its digits do: `&#620` is not `>`. */
 const CLOSE = String.raw`(?:>|\uFF1E|\uFE65|&(?:amp;?)*(?:gt;?|#0*62(?:;|(?!\d))|#x0*3e(?:;|(?![\da-f]))))`;
@@ -284,63 +288,101 @@ export function injectionFlags(text: string, source: FlagSource, lang: Lang = 'e
 
 /**
  * The start of a data tag, open or closed, with any spacing or invisible format character
- * (`<texto`, `</ perfil`, `<\u200B/texto`), in any of the forms of LEAD, SLASH and LOOKS
- * (`\uFF1C/texto`, `&#60;/texto`, `&lt/texto`, `</t\u0435xto`, `</perf\u0131l`), or already
- * written with escaped brackets (`&lt;/texto`, `&amp;lt;/texto`). Escaping the escaped forms too is
- * what makes the neutralization reversible. TAG_LEAD finds the lead as written; TAG_REST reads
- * what follows it in the text folded with NFKC (folded()), so a mathematical or fullwidth letter
- * counts as the letter it looks like.
+ * (`<texto`, `</ perfil`, `<\u200B/texto`, `&\u200Blt;/texto`), in any of the forms of LEAD, SLASH
+ * and LOOKS (`\uFF1C/texto`, `&#60;/texto`, `&lt/texto`, `\uFF06lt;/texto`, `</t\u0435xto`,
+ * `</perf\u0131l`), or already written with escaped brackets (`&lt;/texto`, `&amp;lt;/texto`,
+ * `&#xff06;lt;/texto`). Escaping the escaped forms too is what makes the neutralization
+ * reversible. Both read the text as folded() gives it, in NFKC without format characters, as S0's
+ * flag of a data tag reads it, so S0 flags no tag that wrapData() leaves as written. A letter of
+ * the name may carry combining marks: S0 reads a letter and its mark as one (`</perfI\u0307l>`
+ * as `</perf\u0130l>`).
  */
-const GAP = String.raw`[\s\p{Cf}]*`;
 const TAG_LEAD = new RegExp(LEAD, 'giu');
-const TAG_REST = new RegExp(`${GAP}(?:${SLASH})?${GAP}(?:${DATA_TAGS.map((t) => tagName(t, String.raw`\p{Cf}*`)).join('|')})(?!\\p{Cf}*[\\p{L}\\p{N}])`, 'iuy');
+const MARKS = String.raw`\p{M}*`;
+const TAG_REST = new RegExp(
+  String.raw`\s*(?:${SLASH}\s*)?(?:${DATA_TAGS.map((t) => tagName(t, MARKS) + MARKS).join('|')})(?![\p{L}\p{M}\p{N}])`,
+  'iuy',
+);
 
 /**
- * `text` in NFKC one code point at a time, with `at[i]` the offset in the view where the code
- * point at offset i of the text starts. Folding each code point alone keeps the view of a tag's
- * name the same once its lead is escaped, so restore() finds every tag neutralize() escaped.
+ * `text` in NFKC one code point at a time and without format characters (zero-width spaces, soft
+ * hyphens, joiners), with `at[i]` the offset in the text of the code point the character i of the
+ * view comes from. Folding each code point alone keeps the view of what follows a tag's lead the
+ * same once the lead is escaped, so restore() finds every tag neutralize() escaped.
  */
 function folded(text: string): { view: string; at: number[] } {
   let view = '';
   const at: number[] = [];
+  let offset = 0;
   for (const c of text) {
-    for (let k = 0; k < c.length; k++) at.push(view.length);
-    view += c.normalize('NFKC');
+    const v = c.normalize('NFKC').replace(/\p{Cf}/gu, '');
+    for (let k = 0; k < v.length; k++) at.push(offset);
+    view += v;
+    offset += c.length;
   }
-  at.push(view.length);
+  at.push(text.length);
   return { view, at };
 }
 
-/** `text` with `escape` applied to the lead of every data tag in it (TAG_LEAD followed by TAG_REST). */
+/** The characters a lead starts with: no other folds to `<` or `&`. */
+const LEAD_START = /[<&\uFF1C\uFE64\uFF06\uFE60]/u;
+
+/**
+ * `text` with `escape` applied to the lead of every data tag in it (TAG_LEAD followed by TAG_REST,
+ * in the folded view). The lead goes to `escape` as written: from its first character through the
+ * code point its last folded character comes from.
+ */
 function mapTagLeads(text: string, escape: (lead: string) => string): string {
-  let f: { view: string; at: number[] } | undefined;
-  return text.replace(TAG_LEAD, (lead: string, offset: number) => {
-    f ??= folded(text);
-    TAG_REST.lastIndex = f.at[offset + lead.length] ?? f.view.length;
-    return TAG_REST.test(f.view) ? escape(lead) : lead;
-  });
+  if (!LEAD_START.test(text)) return text;
+  const { view, at } = folded(text);
+  let out = '';
+  let done = 0;
+  for (const m of view.matchAll(TAG_LEAD)) {
+    const end = m.index + m[0].length;
+    TAG_REST.lastIndex = end;
+    if (!TAG_REST.test(view)) continue;
+    const from = at[m.index] ?? text.length;
+    const last = at[end - 1] ?? text.length;
+    const to = last + ((text.codePointAt(last) ?? 0) > 0xffff ? 2 : 1);
+    out += text.slice(done, from) + escape(text.slice(from, to));
+    done = to;
+  }
+  return out + text.slice(done);
 }
 
-/** A bracket that is not ASCII is written as its hex entity, which restore() reads back. */
-const BRACKET_ENTITY: Readonly<Record<string, string>> = { '<': '&lt;', '\uFF1C': '&#xff1c;', '\uFE64': '&#xfe64;' };
+/**
+ * The first character of a lead as an entity that restore() reads back: `&lt;` or `&amp;` for the
+ * ASCII signs, the hex entity for a fullwidth or small one.
+ */
+const LEAD_ENTITY: Readonly<Record<string, string>> = { '<': '&lt;', '\uFF1C': '&#xff1c;', '\uFE64': '&#xfe64;', '&': '&amp;', '\uFF06': '&#xff06;', '\uFE60': '&#xfe60;' };
+/** A lead that is the entity of a bracket alone, and the bracket. */
 const ENTITY_BRACKET: Readonly<Record<string, string>> = { '&lt;': '<', '&#xff1c;': '\uFF1C', '&#xfe64;': '\uFE64' };
+/** The entity of an ampersand a lead starts with, and the ampersand. */
+const ENTITY_AMPERSAND: readonly (readonly [string, string])[] = [
+  ['&amp;', '&'],
+  ['&#xff06;', '\uFF06'],
+  ['&#xfe60;', '\uFE60'],
+];
 
 function neutralize(text: string): string {
-  return mapTagLeads(text, (lead) => BRACKET_ENTITY[lead] ?? `&amp;${lead.slice(1)}`);
+  return mapTagLeads(text, (lead) => `${LEAD_ENTITY[lead.charAt(0)] ?? lead.charAt(0)}${lead.slice(1)}`);
 }
 
 function restore(text: string): string {
   return mapTagLeads(text, (lead) => {
-    const bracket = ENTITY_BRACKET[lead.toLowerCase()];
+    const lower = lead.toLowerCase();
+    const bracket = ENTITY_BRACKET[lower];
     if (bracket !== undefined) return bracket;
-    return lead.toLowerCase().startsWith('&amp;') ? `&${lead.slice('&amp;'.length)}` : lead;
+    const amp = ENTITY_AMPERSAND.find(([entity]) => lower.startsWith(entity));
+    return amp === undefined ? lead : `${amp[1]}${lead.slice(amp[0].length)}`;
   });
 }
 
 /**
  * Puts `text` in a labelled block for the prompt. The `<` of every data tag inside the text (of
  * either block, open or closed, in any case or spacing, with look-alike characters or as an
- * entity) is written as an entity (`&lt;`, or `&amp;` before an entity already there), so the data
+ * entity, in every form S0 flags as one) is written as an entity (`&lt;`, or `&amp;` for the `&`
+ * of an entity already there, the hex entity for a fullwidth or small `<` or `&`), so the data
  * cannot close its block or open another one. Nothing else changes: ordinary markup and angle brackets
  * stay as they are. A model that quotes a neutralized tag back quotes `&lt;`; unwrapData() and
  * restoreData() turn it back.
