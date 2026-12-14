@@ -36,6 +36,7 @@ describe('the audit areas', () => {
     expect(unitsOf('.github/dependabot.yml')).toEqual(['ci-workflows-actions', 'dependencies']);
     expect(unitsOf('test/maintenance/dependabot.test.ts')).toEqual(['dependencies']);
     expect(unitsOf('README.md')).toEqual(['root-docs-truth']);
+    expect(unitsOf('test/docs/line-refs.test.ts')).toEqual(['root-docs-truth']);
     expect(unitsOf('.claude/workflows/audit-diff.js')).toEqual(['repo-tooling']);
     expect(unitsOf('nowhere.txt')).toEqual([]);
   });
