@@ -615,12 +615,15 @@ export function factCheckReport(judges: readonly JudgeRecord[], code: readonly C
 }
 
 /**
- * One line of the report from text a model wrote, such as a fact the judge quotes: a line break
- * and every other control character are written as an escape (`\n`, `\u001b`), so the text can
- * neither start a line of its own in report.md nor send a terminal escape to stdout (audit of
- * 13/12/2026).
+ * One line of the report from text a model wrote, such as a fact the judge quotes: a line break,
+ * every other control character and every format character are written as an escape (`\n`,
+ * `\u001b`, `\u202e`), so the text can neither start a line of its own in report.md, nor send a
+ * terminal escape to stdout, nor reorder how the rest of its line displays (audit of 13/12/2026).
  */
 function oneLine(text: string): string {
   const named: Readonly<Record<string, string>> = { '\n': '\\n', '\r': '\\r', '\t': '\\t' };
-  return text.replace(/[\p{Cc}\u2028\u2029]/gu, (ch) => named[ch] ?? `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  return text.replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, (ch) => {
+    const code = ch.codePointAt(0)!;
+    return named[ch] ?? (code > 0xffff ? `\\u{${code.toString(16)}}` : `\\u${code.toString(16).padStart(4, '0')}`);
+  });
 }
