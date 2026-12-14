@@ -26,8 +26,9 @@ printed and stored in run.json salida.control_texto. Rules:
   its text holds), any "![" except the sanitizer's own "![enlace]" or
   "![correo]" when no "(" or "[" follows, and any line that starts a link
   reference definition ("[r]: url", also after list or quote markers) or ends a
-  label begun on the line before ("bar]: url"). The report's own text holds
-  brackets only in those two placeholders;
+  label begun on the line before ("bar]: url", or "b\\[ar]: url", since a label
+  may hold an escaped bracket). The report's own text holds brackets only in
+  those two placeholders;
 
 A forbidden word inside the organisation's own name or title (rare) also fails:
 a person fixes it by hand, which is the safe outcome.
@@ -107,8 +108,9 @@ LINK_OR_TAG_RE = re.compile(
     r"\][(\[]|!\[(?!(?:enlace|correo)\](?![(\[]))|<(?!/?(?:details|summary)>)/?[A-Za-z!][^>\n]*>"
 )
 # A line that defines a link reference: "[r]: url" after any list or quote markers,
-# or the end of a label that began on an earlier line ("bar]: url", no "[" before it).
-LINK_DEFINITION_RE = re.compile(r"(?:[ \t]*(?:>|[-*+]|\d{1,9}[.)]))*[ \t]*\[.*\]:|[^\[]*\]:")
+# or the end of a label that began on an earlier line ("bar]: url", no unescaped "["
+# before it: CommonMark lets a label hold "\[", so "b\[ar]: url" ends one too).
+LINK_DEFINITION_RE = re.compile(r"(?:[ \t]*(?:>|[-*+]|\d{1,9}[.)]))*[ \t]*\[.*\]:|(?:\\.|[^\[\\])*\]:")
 
 EXCERPT_LEN = 60
 _WORD_RE = re.compile(r"\w+")
