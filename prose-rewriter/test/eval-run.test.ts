@@ -1,6 +1,7 @@
 // F6a step 3: the spend ledger, the budgeted gateway, the cost report and the eval CLI core,
 // offline, over the scripted gateway. No key, no network; every ledger lives in a temp folder.
 import { spawn } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -171,7 +172,8 @@ describe('the spend ledger', () => {
   it('takes over a lock left by a run that died holding it', () => {
     const path = tempLedger();
     mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(`${path}.lock`, '1\n');
+    // The PID of a process that has exited: a lock whose process still runs is never taken over.
+    writeFileSync(`${path}.lock`, `${spawnSync(process.execPath, ['-e', '']).pid}\n`);
     const old = new Date(Date.now() - LOCK_STALE_MS - 1000);
     utimesSync(`${path}.lock`, old, old);
     const ledger = openLedger({ path, monthlyCapUsd: 20, clock: fixed });
