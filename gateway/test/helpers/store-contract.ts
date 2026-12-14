@@ -149,6 +149,15 @@ export function describeStoreContract(name: string, open: (seed: ContractSeed) =
         expect(await totals(usage, windows())).toMatchObject({ userDayUnpriced: 1, userDayBoundUsd: 0.06, monthBoundUsd: 0.06 });
       });
 
+      it('an open reservation takes the dearest input rate of a list price too', async () => {
+        // Only Sonnet's fixture price (input 2, 1-hour cache write 4, output 10) is in force. The
+        // dearest input rate is fable-5-1's built-in list price for a 1-hour cache write, 20, and
+        // its output is 50: 1000 x 20 + 16000 x 50 = 820,000 per million.
+        const { usage } = await open({ ...SEED, prices: PRICES.filter((p) => p.model === 'claude-sonnet-5-5'), tasks: [] });
+        await usage.record(reservation());
+        expect(await totals(usage, windows())).toMatchObject({ userDayUnpriced: 0, userDayBoundUsd: 0.82, monthBoundUsd: 0.82 });
+      });
+
       it('with unpriced rows and no price in force, the bound is null and never zero', async () => {
         const { usage } = await open({ ...SEED, prices: [], tasks: [] });
         await usage.record(reservation());
