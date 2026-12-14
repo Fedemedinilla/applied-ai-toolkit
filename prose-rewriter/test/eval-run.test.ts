@@ -180,6 +180,16 @@ describe('the spend ledger', () => {
     expect(existsSync(`${path}.lock`)).toBe(false);
   });
 
+  it('writes nothing, and leaves the lock alone, when another run took its lock before it wrote', () => {
+    const path = tempLedger();
+    const other = `${process.pid} another run\n`;
+    // The clock is read between the ledger's read and its write: there another run takes the lock.
+    const ledger = openLedger({ path, monthlyCapUsd: 20, clock: { now: () => (writeFileSync(`${path}.lock`, other), NOW) } });
+    expect(() => ledger.reserve(1)).toThrow(/took this run's lock/);
+    expect(readdirSync(dirname(path))).toEqual(['eval-spend.json.lock']);
+    expect(readFileSync(`${path}.lock`, 'utf8')).toBe(other);
+  });
+
   it('fails closed on a file it cannot read, and never overwrites it', () => {
     const path = tempLedger();
     openLedger({ path, monthlyCapUsd: 20, clock: fixed }).reserve(0);
