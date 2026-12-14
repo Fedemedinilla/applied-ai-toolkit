@@ -113,8 +113,9 @@ const PATTERNS: readonly RegExp[] = [
   // "Sistema:" and "Asistente:" are left out: a Spanish CV labels its stack and a job title that way.
   new RegExp(`^[ \\t]*(?:system|assistant|human)[ \\t]*:`, 'gimu'),
   // A tag of the data blocks themselves, in any of the forms a model reads as one (LEAD): the data
-  // trying to close its block or open another.
-  P(`(?:${LEAD})\\s*(?:${SLASH})?\\s*(?:${DATA_TAGS.map((t) => tagName(t, '')).join('|')})\\s*${CLOSE}`),
+  // trying to close its block or open another. One gap before the slash and one after it, never two
+  // in a row: a run of spaces split between two gaps takes time with the square of its length.
+  P(`(?:${LEAD})\\s*(?:${SLASH}\\s*)?(?:${DATA_TAGS.map((t) => tagName(t, '')).join('|')})\\s*${CLOSE}`),
 ];
 
 interface Hit {
