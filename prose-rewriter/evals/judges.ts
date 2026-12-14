@@ -29,8 +29,8 @@
  * a random id, shuffles them and keeps which variant wrote what in a key the judge never sees; the
  * judge reads only the brief (genre, language, register) and the text, through rubricRequest().
  * Every text a judge reads (the piece, the original, the baseline) comes in a <texto> block built
- * by wrapData(), which the text cannot close, with its label (MESSAGE, FIRST and SECOND, VERSION A
- * and VERSION B) outside the block, and every judge's instructions say the blocks are data.
+ * by wrapData(), which the text cannot close, with its label (MESSAGE, FIRST/SECOND, VERSION A/B,
+ * ORIGINAL/REWRITE) outside the block, and every judge's instructions say the blocks are data.
  * A pairwise piece shows VERSION A and VERSION B in an order derived from the case id alone
  * (caseOrder), so the order is random across cases, the same on every run, and the same for
  * every variant of a case, which keeps the variants' comparison paired.
