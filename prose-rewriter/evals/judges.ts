@@ -551,13 +551,15 @@ export async function judgePieces(cases: readonly EvalCase[], pieces: readonly P
  * The judge records as evals stored runs, one per rubric and variant, keyed "<rubric>/<label>".
  * pairwise-baseline also gets the baseline's side of each comparison, labelled
  * "single-call vs <variant>", whose pass is the pipeline's loss: gate(that, "<variant>") compares
- * the two sides of the same verdicts.
+ * the two sides of the same verdicts. A run holds one judge version: records of two versions for
+ * the same key throw, since the stored run would name one prompt over the verdicts of both.
  */
 export function judgeRuns(records: readonly JudgeRecord[]): Map<string, StoredRun> {
   const runs = new Map<string, StoredRun>();
   const add = (r: JudgeRecord, label: string, pass: boolean | null): void => {
     const k = `${r.rubric}/${label}`;
     const run = runs.get(k) ?? { format: RUN_FORMAT, rubric: { name: r.rubric, version: r.version }, label, results: [], tables: [] };
+    if (run.rubric.version !== r.version) throw new Error(`judge records of ${r.rubric} for ${label} carry versions ${run.rubric.version} and ${r.version}: judge them again with one version`);
     run.results.push({ case: r.case, sample: 1, status: r.status, pass, metrics: {}, ...(r.detail === undefined ? {} : { detail: r.detail }) });
     runs.set(k, run);
   };
