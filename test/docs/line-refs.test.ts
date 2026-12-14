@@ -110,11 +110,22 @@ describe('checking a reference', () => {
     'gateway/src/b.ts': 'export const LIMIT = 2;\n',
     'pkg/gateway/src/b.ts': 'x\n',
     'other/a.ts': 'y\n',
+    'pkg/src/c.ts': '/** Makes it. */\nexport function make() {\n  return 2;\n}\n',
+    'pkg/src/e.ts': '/**\n * Kept.\n */\nexport const KEEP = 3;\n// moved\nexport function late() {}\n',
   });
   const problems = (doc: string, md: string) => findRefs(doc, md).flatMap((ref) => checkRef(ref, files).map((p) => describeProblem(ref, p)));
 
-  it('passes a line that holds the name, and a range when one of its lines does', () => {
-    expect(problems('pkg/README.md', '`build()` (`src/a.ts:2`), `build()` (`:1-3`), (`LIMIT`, `../gateway/src/b.ts:1`)')).toEqual([]);
+  it('passes a line that holds the name, and a range whose first line does, or the line after its doc comment', () => {
+    expect(problems('pkg/README.md', '`build()` (`src/a.ts:2`), `build()` (`:2-4`), (`LIMIT`, `../gateway/src/b.ts:1`)')).toEqual([]);
+    expect(problems('pkg/README.md', '`make()` (`src/c.ts:1-4`), (`KEEP`, `src/e.ts:1-4`)')).toEqual([]);
+  });
+
+  it('fails a named range moved by one line, though one of its lines still holds the name', () => {
+    expect(problems('pkg/README.md', '`build()` (`src/a.ts:1-4`), (`KEEP`, `src/e.ts:1-3`), (`late()`, `src/e.ts:1-6`)')).toEqual([
+      'pkg/README.md:1 src/a.ts:1-4: `build` is not on the first line of pkg/src/a.ts:1-4, which reads "line one"',
+      'pkg/README.md:1 src/e.ts:1-3: `KEEP` is not on pkg/src/e.ts:1-3, which holds only a doc comment',
+      'pkg/README.md:1 src/e.ts:1-6: `late` is not on the line after the doc comment of pkg/src/e.ts:1-6, which reads "export const KEEP = 3;"',
+    ]);
   });
 
   it('checks only the file and the range when no name stands right before the reference', () => {

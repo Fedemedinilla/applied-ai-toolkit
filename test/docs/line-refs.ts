@@ -14,11 +14,11 @@
 // A path that names a tracked file in both places fails, since the reader cannot tell which.
 //
 // The check: the file is tracked, the line or range is inside it, a link's text states the line its
-// anchor does, and when a backticked name stands right before the reference, the referenced line or
-// range holds that name. "Right before" means only an opening parenthesis, a comma or the words "is
-// in" stand between them, as in `printable()` (`src/cli.ts:192`), (`ONE_SLOT`, `src/prompt.ts:304`)
-// or `rewrite()` is in `prose-rewriter/src/rewrite.ts:59`. A reference with no name right before it
-// is checked for the file and the range only.
+// anchor does, and when a backticked name stands right before the reference, the line holds that
+// name: a range's first line, or the line after the doc comment the range opens with. "Right before"
+// means only an opening parenthesis, a comma or the words "is in" stand between them, as in
+// `printable()` (`src/cli.ts:192`), (`ONE_SLOT`, `src/prompt.ts:304`) or `rewrite()` is in
+// `prose-rewriter/src/rewrite.ts:59`. A reference with no name before it gets the range check only.
 
 import { posix } from 'node:path';
 
@@ -279,13 +279,23 @@ export function checkRef(ref: Ref, files: Files): string[] {
   if (ref.from < 1 || ref.to < ref.from) return [...problems, `${range} of ${file} is no range`];
   if (ref.to > lines.length) return [...problems, `${range} of ${file} is past its end (${lines.length} lines)`];
   if (ref.name !== null) {
-    const held = lines.slice(ref.from - 1, ref.to);
-    if (!held.some((l) => new RegExp(String.raw`(?<![\w$])${escape(ref.name ?? '')}(?![\w$])`).test(l))) {
-      const shown = (held[0] ?? '').trim().slice(0, 80);
-      problems.push(`\`${ref.name}\` is not on ${file}:${ref.from}${ref.to === ref.from ? '' : `-${ref.to}`}, which reads "${shown}"`);
+    // A range starts where the name is declared, or at the doc comment right above it. Taking any
+    // line of the range would pass a range that moved by one line, since it still holds the name.
+    const at = ref.from === ref.to ? ref.from : declarationLine(lines, ref.from, ref.to);
+    const where = ref.from === ref.to ? `${file}:${ref.from}` : `the ${at === ref.from ? 'first line' : 'line after the doc comment'} of ${file}:${ref.from}-${ref.to}`;
+    if (at > ref.to) problems.push(`\`${ref.name}\` is not on ${file}:${ref.from}-${ref.to}, which holds only a doc comment`);
+    else if (!new RegExp(String.raw`(?<![\w$])${escape(ref.name)}(?![\w$])`).test(lines[at - 1] ?? '')) {
+      problems.push(`\`${ref.name}\` is not on ${where}, which reads "${(lines[at - 1] ?? '').trim().slice(0, 80)}"`);
     }
   }
   return problems;
+}
+
+/** The line of a range that names what it declares: its first, or the first after the doc comment it opens with. */
+export function declarationLine(lines: readonly string[], from: number, to: number): number {
+  if (!(lines[from - 1] ?? '').trimStart().startsWith('/**')) return from;
+  for (let n = from; n <= to; n++) if ((lines[n - 1] ?? '').includes('*/')) return n + 1;
+  return to + 1;
 }
 
 /** One line per problem, as a failing test prints it: where the reference is, then what is wrong. */
