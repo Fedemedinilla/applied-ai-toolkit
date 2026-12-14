@@ -155,8 +155,18 @@ function isProse(inner: string): boolean {
  * The price: a valid verdict followed by a note that quotes a JSON object, or that holds a brace
  * group with anything but prose in it (a digit, a quote, a colon or one of VALUE_WORDS) or with
  * nothing in it ("{}"), or a "{" that never closes and is followed by nothing or by text that is
- * not prose (as in 'Note: the "{" sign.'), is refused where that function read the verdict. Still open, as there: a verdict with no braces at all, written
- * like YAML, that quotes one object is scored on that object.
+ * not prose (as in 'Note: the "{" sign.'), is refused where that function read the verdict.
+ *
+ * Still open, as there: a reply is scored on an object quoted before the judge's own verdict when
+ * every group after that object is prose. Two kinds of verdict leave it so:
+ * - a verdict with no braces at all, written like YAML;
+ * - a verdict in braces written only in words that isProse() reads as prose: values outside
+ *   VALUE_WORDS, such as on and off, y and n, pass and fail, "sí", "verdadero" and "falso", or
+ *   fullwidth "ｔｒｕｅ", and lists of words such as "{added certificación PMP}".
+ * Neither is JSON, so no verdict schema reads it. Counted in the audit on 14/12/2026, over 3,675
+ * replies in 30 verdict shapes that were scored on the quoted object at 0d42621: 1,425 in 12 shapes
+ * still are, 375 in the 4 YAML shapes and 1,050 in the 8 brace shapes written in words. Closing
+ * both needs the reply to be one object only.
  */
 export function judgeReplyJson(reply: string): string {
   const text = reply.trim();
