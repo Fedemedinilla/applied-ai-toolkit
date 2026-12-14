@@ -16,7 +16,7 @@ ASSISTANT_HISTORY_SECRET=$(openssl rand -hex 32) node apps/salon-assistant/serve
 
 Without `ANTHROPIC_API_KEY` the server starts, `/api/health` and `/api/assistant` answer 503 with no model call, and the page says the assistant is not available. With the key, each turn is one real call. Without a history secret of at least 32 bytes the server refuses to start.
 
-The build writes 8.00 kB of JavaScript (3.72 kB gzipped) and 2.42 kB of CSS. csp-build-guard measures 3.7 kB gzipped and 3.3 kB brotli for `index.html`, against a 10 kB budget. It also finds no regex lookbehind and no inline script or style, so the build needs nothing beyond the `'self'`-only policy in `csp-guard.config.json`. `server/static.ts` sends that same policy (`server/csp.ts`) as a `Content-Security-Policy` header on every static file.
+The build (Vite 8.4.0, measured on 2026-12-13) writes 8.43 kB of JavaScript (3.96 kB gzipped) and 2.42 kB of CSS. [`csp-build-guard`](../../csp-build-guard/) measures 4.0 kB gzipped and 3.5 kB brotli for `index.html`, against a 10 kB budget. It also finds no regex lookbehind and no inline script or style, so the build needs nothing beyond the `'self'`-only policy in `csp-guard.config.json`. `server/static.ts` sends that same policy (`server/csp.ts`) as a `Content-Security-Policy` header on every static file.
 
 ## Design decisions
 

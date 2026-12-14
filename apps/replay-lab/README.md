@@ -18,7 +18,7 @@ From the repository root:
 
 ```sh
 npm ci
-npx vitest run apps/replay-lab                              # offline, about 3 seconds, includes a production build
+npx vitest run apps/replay-lab                              # offline, includes a production build
 npx vite build --config apps/replay-lab/vite.config.ts      # writes dist/apps/replay-lab
 npx vite preview --config apps/replay-lab/vite.config.ts    # serves the build at http://localhost:4173
 npx vite --config apps/replay-lab/vite.config.ts            # dev server with reload; no service worker in dev
@@ -28,7 +28,7 @@ node apps/replay-lab/scripts/icons.ts                       # redraws the icons 
 
 The output uses relative URLs only (`base: './'`), so it works at a domain root or under a subpath. The service worker needs `localhost` or HTTPS.
 
-The current build (Vite 8.3.4) writes 26.08 kB of page JavaScript, 10.40 kB gzipped. Beside it are a 12.92 kB worker, 7.16 kB of CSS and a 2.46 kB service worker. The build also emits three WOFF2 fonts, 80.71 kB in all: IBM Plex Sans at 45.71 kB, Serif at 20.30 kB and Mono at 14.70 kB. The service worker precaches them for offline use. [`csp-build-guard`](../../csp-build-guard/) passes on it with [`csp-guard.config.json`](csp-guard.config.json). It checks the strict policy a host should send (`'self'` only, no inline script or style), the absence of regex lookbehind, and the page's JavaScript at 10.3 kB gzipped against a 20 kB budget.
+The build (Vite 8.4.0, measured on 2026-12-13) writes 26.04 kB of page JavaScript, 10.34 kB gzipped. Beside it are a 12.96 kB worker, 7.16 kB of CSS and a 2.46 kB service worker. The build also emits three WOFF2 fonts, 80.71 kB in all: IBM Plex Sans at 45.71 kB, Serif at 20.30 kB and Mono at 14.70 kB. The service worker precaches them for offline use. [`csp-build-guard`](../../csp-build-guard/) passes on it with [`csp-guard.config.json`](csp-guard.config.json). It checks the strict policy a host should send (`'self'` only, no inline script or style), the absence of regex lookbehind, and the size of the page's JavaScript. That measured 10.3 kB gzipped and 9.2 kB brotli, against budgets of 20 kB gzip and 18 kB brotli.
 
 ## Design decisions
 
@@ -40,7 +40,7 @@ The current build (Vite 8.3.4) writes 26.08 kB of page JavaScript, 10.40 kB gzip
 
 **Batches run in a worker, one worker per batch.** 1,000 runs took between 363 and 542 ms in headless Chromium on this machine. That is long enough to freeze input handling on the main thread, so [`src/batch-worker.ts`](src/batch-worker.ts) plays them. [`src/worker-runner.ts`](src/worker-runner.ts) starts one per batch and ignores any message a finished or cancelled worker still sends. Cancel terminates the worker, which stops the loop at once; a cancel flag would wait for the loop to read it. The job itself is a plain function ([`src/batch-protocol.ts`](src/batch-protocol.ts)) that the tests run in process, and its report equals the library's `runBatch` for the same request.
 
-**The same batch, the same hash, in two engines.** The 1,000-run reference batch (seed prefix `batch`, three dice) gave report hash `872e88eea3451bb8...` in this app's worker in Chromium and from `node deterministic-sim/batch.ts --runs 1000` in Node 24.
+**The same batch, the same hash, in two engines.** On 2026-12-13 the 1,000-run reference batch (seed prefix `batch`, three dice) gave report hash `872e88eea3451bb8...` in this app's worker in headless Chrome 158 and from `node deterministic-sim/batch.ts --runs 1000` in Node 24.
 
 **A histogram that works under a strict CSP and in both themes.** [`src/histogram.ts`](src/histogram.ts) builds the SVG with `createElementNS` and attributes only. An inline `style` would need `'unsafe-inline'`, and a test checks there is none. Bars use `currentColor`, so the colour comes from CSS for light and dark. The SVG has a title and a description naming the tallest bin, each bar has a tooltip, and the same bins are in a table under a disclosure.
 
@@ -66,7 +66,7 @@ The current build (Vite 8.3.4) writes 26.08 kB of page JavaScript, 10.40 kB gzip
 | `test/app.dom.test.ts` | jsdom against the real `index.html`: start, an empty seed refused, rolls equal to a replay, unaffordable rolls disabled, undo, keyboard shortcuts from the Start button and their limit to non-text targets, a seed that looks like markup shown as text, a full game to the end, Random seed; export, the download link revoked by the next input, import with both hashes matching and the run loaded, an edited file with both failing, an illegal run refused with the reason, a failed read that clears the input, a slow read dropped after a newer import or a new run, a note for an imported seed with spaces at its ends, an oversized file refused without being read; a batch with histogram, table and report hash, the same hash from two runs, a runner that answers at once, an out-of-range count, progress by quarters, Cancel, the previous report cleared, a worker error, a runner that throws on start; tabs by keyboard; a label for every control |
 | `test/build.test.ts` | The production build into a temporary folder: the manifest and icons, relative URLs, the batch worker emitted and referenced, `sw.js` a classic script with its placeholders replaced, a precache equal to every file in the output |
 
-74 tests, offline. Beyond the suite, I loaded the built app in headless Chromium at 360 by 800 px, in light and in dark. Each pass played six rounds with the keys and the buttons, exported the run and ran a 1,000-run batch. The page width stayed at 360 px, the service worker registered, and the console showed no errors.
+74 tests, offline (`npx vitest run apps/replay-lab`, 2026-12-13). Beyond the suite, on 2026-12-13 I loaded the built app from `vite preview` in headless Chrome 158 at 360 by 800 px, in light and in dark. Each pass played three rounds with the keys and three with the buttons, exported the run and ran the 1,000-run reference batch. The page width stayed at 360 px, the service worker was active, and the console showed no errors or warnings. That script is not in the repository.
 
 ## Limits
 

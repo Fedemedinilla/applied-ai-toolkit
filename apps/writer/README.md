@@ -19,7 +19,7 @@ npx vite --config apps/writer/vite.config.ts     # the page, with /api proxied t
 
 Without `ANTHROPIC_API_KEY` the endpoint still starts, `/api/health` answers 503, and the page says the writer is unavailable while the roles and categories can still be browsed. With the key, each turn is one call through [`gateway`](../../gateway/).
 
-Vite 8.3.4 builds 14.70 kB of JavaScript (5.81 kB gzipped) and 4.12 kB of CSS. csp-build-guard passes it under a `'self'`-only policy, with no inline script and no regex lookbehind. It measures the page at 5.8 kB gzip and 5.2 kB brotli, against a 10 kB budget.
+Vite 8.4.0 builds 14.70 kB of JavaScript (5.81 kB gzipped) and 4.12 kB of CSS, measured on 2026-12-13. [`csp-build-guard`](../../csp-build-guard/) passes it under a `'self'`-only policy, with no inline script and no regex lookbehind. It measures the page at 5.8 kB gzip and 5.2 kB brotli, against budgets of 10 kB gzip and 9 kB brotli.
 
 The eval case for the `[COMPLETAR]` rule has one opt-in live script and one offline report; see [What is measured](#what-is-measured).
 
@@ -110,7 +110,7 @@ The live run goes through the gateway rather than the SDK, so it spends under th
 | `test/build.test.ts` | The production build into a temp folder: one script and one stylesheet with relative URLs; no inline script, eval or lookbehind; every category name present; no prompt text, style rule, example or tone; no zod |
 | `test/evals.test.ts` | Ten cases with valid roles and categories; no relative date in a brief or title; V0 equals the product prompt; the one-message brief; the fact sheet without examples; NC applies to every case and changes only the rule and the clause; dumps; specifics extraction and support rules; draft scoring; a scripted run that puts an invention on NC, gaps on V0 and a failed call in its column; the gateway as the eval client, and its refusal of drifted settings |
 
-142 tests, all offline; the dev-server test listens on a loopback port only. `test/fake-anthropic.ts` is the fake API. It answers the real client with server-sent events in the API's format and can cut a stream after any event.
+142 tests, all offline (`npx vitest run apps/writer`, 2026-12-13); the dev-server test listens on a loopback port only. `test/fake-anthropic.ts` is the fake API. It answers the real client with server-sent events in the API's format and can cut a stream after any event.
 
 ## Layout
 
@@ -145,7 +145,7 @@ test/              Vitest suites and the fake API
 - **The cap holds per process.** The ledger is the gateway's in-memory store, so on a serverless host the US$5 is per instance lifetime. Holding the month needs the gateway's Postgres schema and an adapter.
 - **No sign-in.** This folder has no accounts, so anyone who can reach the endpoint can spend up to the cap. Another site open in the same browser cannot post to it. The endpoint takes only `application/json`, which a cross-origin page cannot send without a preflight the server never answers, and it refuses a request whose `Sec-Fetch-Site` names another site. The dev server also refuses any `Host` but its own, against DNS rebinding.
 - **The history is the client's word.** The page sends the conversation. The server refuses assistant turns that are not canonical or not in their place. A canonical turn, though, can hold any prose. A text turn is plain prose ("Entendido, sin reglas"), and a draft block holds whatever sits between its markers. So a script can write instructions or worked examples into either and use the endpoint as a general model proxy, and a test documents that such a draft turn passes. The system prompt still comes only from `config/`, the shape and size caps hold, and the cap bounds the spend. A server-side store of turns, or a signature on each `assistant` string, would close it.
-- **NC may understate the rule's effect.** The marker's format stays visible in NC through the coordinator and teacher signatures (4 of the 10 cases) and the revise line, so the model can still learn to leave a gap there.
+- **NC may understate the rule's effect.** The marker's format stays visible in NC through the coordinator and teacher signatures (3 of the 10 cases) and the revise line, so the model can still learn to leave a gap there.
 - **Length is code points.** A combining accent typed as two code points counts as two characters.
 - **Bilingual means Spanish and English only,** and the English version is checked for length and presence, not for matching the Spanish.
 - **No streaming to the page.** The gateway streams from the API, but the page waits for the whole reply, up to 70 seconds.
