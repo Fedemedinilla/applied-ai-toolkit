@@ -32,6 +32,7 @@ CI runs these in `.github/workflows/ci.yml`. A change is finished when it passes
 | Only `gateway/` and the opt-in runner `evals/scripts/cli.ts` import `@anthropic-ai/sdk` | `import-fences/repo.config.ts:216`, run in CI and by `import-fences/test/repo.test.ts` |
 | A library never imports another folder's files, and an app uses a library only through its public entry | The same config, in the same runs |
 | Every doc a reader opens is on the `lint:docs` list and passes it | `npm run lint:docs` in CI |
+| A `path:line` in the `lint:docs` files names a line inside a tracked file, and that line holds the backticked name right before the reference | `test/docs/line-refs.test.ts` |
 | Workflows read no secrets and hold the least permissions | `agent-playbook/test/workflow-secrets.test.ts` |
 | Eval cases and style data are fictional | `prose-rewriter/test/fixtures.test.ts` |
 | A prompt change bumps its version | The version pins in `prose-rewriter/test/prompt.test.ts`, `drafted.test.ts` and `evals.test.ts` |
