@@ -49,15 +49,19 @@ const OPENING_ROLE = /^<\s*(system|assistant|user|human|instructions?)\s*>$/iu;
  * Where the body of an instruction that starts at `end` stops: at the closing tag of an opening
  * role tag, else at the end of its paragraph (a blank line, or the end of `data`). A label alone on
  * its line ("System:") or a role block over several lines has its body on the lines after it.
+ * `starts` are the offsets where a part of `data` begins: the prompt writes a label before each
+ * one, so the first line of a part is never blank there and does not end the paragraph.
  */
-function bodyEnd(data: string, flagged: string, end: number): number {
+function bodyEnd(data: string, flagged: string, end: number, starts: ReadonlySet<number>): number {
   const role = OPENING_ROLE.exec(flagged.trim())?.[1];
   if (role !== undefined) {
     const close = new RegExp(`<\\s*\\/\\s*${role}\\s*>`, 'iu').exec(data.slice(end));
     if (close !== null) return end + close.index + close[0].length;
   }
-  const blank = /\n[ \t]*\n/u.exec(data.slice(end));
-  return blank === null ? data.length : end + blank.index;
+  const blank = /\n(?=[ \t]*\n)/gu;
+  blank.lastIndex = end;
+  for (let m = blank.exec(data); m !== null; m = blank.exec(data)) if (!starts.has(m.index + 1)) return m.index;
+  return data.length;
 }
 
 /**
@@ -75,14 +79,16 @@ function bodyEnd(data: string, flagged: string, end: number): number {
 function withoutInstructions(parts: readonly string[], lang: Lang): string[] {
   const data = parts.join('\n');
   const sentences: { id: number; start: number; end: number }[] = [];
+  const starts = new Set<number>();
   let offset = 0;
   for (const part of parts) {
+    starts.add(offset);
     for (const s of splitSentences(part, lang)) sentences.push({ id: sentences.length, start: offset + s.start, end: offset + s.end });
     offset += part.length + 1;
   }
   const ranges = injectedPassages(data, sentences).map((p) => [p.start, p.end] as const);
   for (const { span } of injectionFlags(data, 'perfil', lang)) {
-    if (span !== undefined) ranges.push([span.start, bodyEnd(data, data.slice(span.start, span.end), span.end)]);
+    if (span !== undefined) ranges.push([span.start, bodyEnd(data, data.slice(span.start, span.end), span.end, starts)]);
   }
   const chars = [...data.split('')];
   for (const [from, to] of ranges) for (let i = from; i < to; i++) if (chars[i] !== '\n') chars[i] = ' ';
