@@ -977,7 +977,7 @@ class HttpClient:
             return None
         if value.isascii() and value.isdigit():
             # float() of a digit string never raises (past 1.8e308 it is inf, which the
-            # wait cap bounds); int() raises past 4,300 digits and float(int) from 309.
+            # wait cap bounds); int() raises past 4,300 digits and float(int) past about 1.8e308.
             return float(value)
         try:
             moment = email.utils.parsedate_to_datetime(value)
