@@ -939,7 +939,8 @@ def evaluate_vis06(obs: "Observations", ctx: "EvalContext") -> "Finding":
         "twitter_card": bool(card),
         "duplicates": len(titles) > 1 or len(descriptions) > 1 or len(images) > 1,
         "image_status": resp.status if resp is not None else None,
-        "image_type": resp.content_type if resp is not None else None,
+        # The media type is the site's text: sanitized like every other measured value.
+        "image_type": fmt.sanitize_site_text(resp.content_type, 60) if resp is not None and resp.content_type else None,
         "image_width": image.width if image is not None else None,
         "image_height": image.height if image is not None else None,
     }
