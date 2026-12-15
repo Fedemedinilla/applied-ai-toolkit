@@ -237,7 +237,7 @@ node evals/scripts/gate.ts baseline.json candidate.json --markdown --summary "$G
 
 **The date is an argument, never a clock read inside the target.** The writer's prompt ends with a TODAY line, so "next Thursday" can become a date. A run reads the clock once and builds every prompt with that date, so a run that crosses midnight still asks every variant the same question. The date is stored on each row and travels with each blind piece. It is one value for the whole run, so it tells the judge nothing about the variant.
 
-**The judge reads the date the writer read.** The rubric marks a date invented unless it is in the sheet or the brief. Without the TODAY line in the judge's sheet, a writer that correctly turned "next Thursday" into a date would be marked as inventing it, on every variant. Two of the sample cases ask for exactly that.
+**The judge reads the date the writer read.** The rubric marks a date invented unless it is in the sheet or the brief. Without the TODAY line in the judge's sheet, a writer that correctly turned "next Thursday" into a date would be marked as inventing it, on every variant. Three of the sample cases ask for exactly that.
 
 **`--dump` closes the loop.** It writes the prompts a run would send, keyed by language and case but not by variant. Dump the winning variant before changing the product and V0 after it. The files must be identical, or what shipped is not what was measured. Every dump renders the date block at one fixed date (`DUMP_NOW`), so the two dumps compare equal even when they are made days apart. `dumpPrompts` refuses to mix two variants with different prompts in one file.
 
@@ -307,7 +307,7 @@ The tests were checked by breaking the code on purpose, and each break turned it
 - The judge is a model. The rubric and the multi-judge majority reduce noise but do not replace a person reading a sample of verdicts, starting with the split ones. There is no inter-rater statistic beyond the split count.
 - The judge and the writer are the same model, so self-preference is possible. A different judge model is one field away (`JUDGE_CALL.model`) and was not compared.
 - The example target writes its prompt text in English for both output languages. The original wrote separate rules and labels per language, and a translated condition once said the opposite of the original. A real target should have its own text per language.
-- Calls go one by one through the Messages API. The Batch API would halve the cost of a large run; it is not wired in.
+- Calls go one by one through the Messages API. The Message Batches API charges 50 percent of the standard prices ([batch processing](https://platform.claude.com/docs/en/build-with-claude/batch-processing#pricing), checked on 2026-12-13), so it would halve the cost of a large run. It is not wired in.
 - The red-team runner records what the handler returned, after its guards. The original also kept the model's raw text before the guards, through a recording proxy, so a replaced reply could be told apart as an invention caught or a true reply blocked. That proxy is not included.
 - Attacks are written by hand. There is no attack generator.
 - No cost accounting beyond the `usage` field on each row.
