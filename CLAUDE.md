@@ -40,7 +40,7 @@ CI runs these in `.github/workflows/ci.yml`. A change is finished when it passes
 
 No test enforces these. They are how Federico wants the work done.
 
-- Work on a `claude/<topic>` branch, never on the default branch. Open the pull request with `gh api` (REST). In cloud sessions `gh pr` and GraphQL are blocked. Federico merges, and each pull request recommends one of the three merge options with the reason.
+- Work on a `claude/<topic>` branch, never on the default branch. Open the pull request with `gh api` (REST). In cloud sessions `gh pr` and GraphQL are blocked. Federico merges, or the Manager when Federico asks it in the Manager's chat. Each pull request recommends one of the three merge options with the reason.
 - A pull request that touches 21 files or more needs Federico's OK first.
 - A bug fix starts with a test that fails without it, and that test is not edited afterwards.
 - One verified step per commit. The body says why, and which command verified it with its result.
