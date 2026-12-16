@@ -1,5 +1,5 @@
 /** Argument parsing and the API-key gate for the live scripts. */
-import Anthropic from '@anthropic-ai/sdk';
+import Anthropic, { type Middleware } from '@anthropic-ai/sdk';
 import { existsSync } from 'node:fs';
 import { freshOutput } from '../src/files.ts';
 
@@ -81,11 +81,63 @@ export function intFlag(name: string, fallback: number): number {
  * read from the environment by the SDK and never printed. ANTHROPIC_BASE_URL is
  * honoured on purpose: pointing it at a local stub is how to exercise a script
  * end to end for free.
+ *
+ * The SDK's own retries are off. Since SDK 1.17.0 they also send a request again
+ * when the connection drops while a 2xx body is read, and the API may already
+ * have billed that 2xx while only the last response's usage is recorded. The
+ * client retries an HTTP error response instead, up to `maxRetries` times
+ * (retryHttpErrors); nothing else is sent twice.
  */
 export function liveClient(options: { timeout: number; maxRetries: number }): Anthropic {
   if (!process.env.ANTHROPIC_API_KEY) {
     console.error('ANTHROPIC_API_KEY is not set. Live runs call the real API and cost money; tests never need a key.');
     process.exit(2);
   }
-  return new Anthropic(options);
+  return new Anthropic({ timeout: options.timeout, maxRetries: 0, middleware: [retryHttpErrors(options.maxRetries)] });
+}
+
+/** Rate limits and server errors, 529 (overloaded) included. The API bills none of them. */
+const retried = (status: number): boolean => status === 429 || status >= 500;
+
+/**
+ * Sends a request again after a 429 or 5xx response, up to `retries` times, waiting
+ * what `retry-after-ms` or `retry-after` asks for (up to a minute), or else 0.5 s
+ * doubling up to 8 s. A response with `x-should-retry: false` is returned as is.
+ * Each attempt runs under the client's timeout of its own.
+ */
+export function retryHttpErrors(retries: number): Middleware {
+  return async (request, next) => {
+    for (let attempt = 0; ; attempt += 1) {
+      const response = await next(request);
+      if (attempt >= retries || !retried(response.status) || response.headers.get('x-should-retry') === 'false') return response;
+      await response.body?.cancel();
+      await sleep(retryDelayMs(response.headers, attempt), request.signal);
+    }
+  };
+}
+
+function retryDelayMs(headers: Headers, attempt: number): number {
+  const ms = Number(headers.get('retry-after-ms') ?? Number.NaN);
+  const seconds = Number(headers.get('retry-after') ?? Number.NaN);
+  const asked = Number.isFinite(ms) ? ms : seconds * 1000;
+  if (asked > 0 && asked <= 60_000) return asked;
+  return Math.min(500 * 2 ** attempt, 8000) * (1 - Math.random() * 0.25);
+}
+
+function sleep(ms: number, signal: AbortSignal | null | undefined): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
