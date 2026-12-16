@@ -89,3 +89,46 @@ describe('liveClient', () => {
     }
   });
 });
+
+describe('liveClient retries only an HTTP error', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const badRequest: Reply = (res) => {
+    res.writeHead(400, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'bad' } }));
+  };
+  /** The request arrived and the socket closes before any header: it may have been billed. */
+  const closedBeforeHeaders: Reply = (res) => {
+    res.socket?.destroy();
+  };
+
+  it("leaves the SDK's own retries off", () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'sk-placeholder-test');
+    expect(liveClient({ timeout: 5000, maxRetries: 4 }).maxRetries).toBe(0);
+  });
+
+  it('stops after maxRetries and returns the last error', async () => {
+    const { url, requests, close } = await serve([overloaded]);
+    try {
+      expect(await call(url, 2)).toMatchObject({ status: 529 });
+      expect(requests()).toBe(3);
+    } finally {
+      close();
+    }
+  });
+
+  it.each([
+    ['a 400', badRequest],
+    ['a connection closed after the request, before the headers', closedBeforeHeaders],
+  ])('does not send again after %s', async (_name, reply) => {
+    const { url, requests, close } = await serve([reply, ok]);
+    try {
+      expect(await call(url, 4)).toBeInstanceOf(Error);
+      expect(requests()).toBe(1);
+    } finally {
+      close();
+    }
+  });
+});
