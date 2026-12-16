@@ -35,7 +35,7 @@ node evals/scripts/report.ts /tmp/main.json /tmp/pr.json /tmp/report.html   # on
 node evals/scripts/score.ts extraction evals/example/bookings.json /tmp/bookings.json
 ```
 
-Live runs call the Anthropic API and cost money. They read `ANTHROPIC_API_KEY` and exit before any call if it is missing. None of them runs in the test suite.
+Live runs call the Anthropic API and cost money. They read `ANTHROPIC_API_KEY` and exit before any call if it is missing. None of them runs in the test suite. A call is sent again only after an HTTP error, a 429 or a 5xx, up to the script's `maxRetries` of 2 or 4 (`retryHttpErrors`, `evals/scripts/cli.ts:108`). The SDK's own retries are off, since they would also resend a 2xx whose body was cut, which the API may already have billed.
 
 ```bash
 node evals/scripts/run-eval.ts rows.jsonl --variants V0,V4 --cases probes --langs en,es --samples 3
@@ -289,6 +289,7 @@ All tests run offline with fake clients and no API key (`npx vitest run evals`).
 - `extraction.test.ts`: correct, wrong, missing and unexpected fields; exact comparison of types, case, null and nested values; outputs that are not a JSON object; the field completeness check; per-field counts and intervals.
 - `gate.test.ts`: the difference interval against a published worked example; each state of the rule; the sample sizes this README states; every pair the overlap rule fails also fails here; refusals for another rubric, version, case set or sample count, and for missing results; Markdown that survives a hostile label; the script as a child process for exit codes 0, 1, 2 and 3, with JSON, Markdown and the summary file; exit 2 when the summary file cannot be written or the margin is empty or written as `--margin=value`.
 - `scripts.test.ts`: `blind.ts` and `runs.ts` write no file when any of their outputs already exists; `blind.ts` refuses a seed outside 0 to 2^32 - 1; `report.ts` refuses an empty margin and `--margin=value`.
+- `live-client.test.ts`: the live scripts' client against a local port with a placeholder key. A 2xx whose body is cut is sent once, with `maxRetries` 2 and 4. A 529 is retried, up to `maxRetries`. A 400 and a connection closed before the headers are sent once.
 - `report.test.ts`: 20 hostile strings in every field a model or a file controls, parsed with jsdom, leave only the page's own tags and attributes; the policy hash matches the stylesheet; totals, intervals, rubric tables; failing first, and got-worse first in a comparison; the same bytes for the same runs in any order; the scripts end to end on the example files.
 - `redteam.test.ts`: the turn loop carries signatures back; a failed turn is popped; a throwing handler is recorded as status 0 and the run continues; forged history is sent verbatim and can be followed by turns; pass, fail and review; a reply check fails when the call failed and no reply came back; a NaN concurrency is refused; a lens named `__proto__` is counted; concurrency; the attack schema, invalid regexes included; HMAC verification against text and history; a genuine signed reply spliced into another conversation and reordered replies are refused; malformed messages are refused; every forged-history sample attack is refused with zero model calls; signatures are stripped before the model sees the history; a leaked rule is flagged; the turn cap.
 
