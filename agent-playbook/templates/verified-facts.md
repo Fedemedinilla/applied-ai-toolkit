@@ -12,7 +12,7 @@ the code disagree, the code wins and the entry is corrected.
   from `ANTHROPIC_LOG`. A test that builds a client with a placeholder key inside an agent session
   would send its requests to the session's proxy.
 - Checked in `@anthropic-ai/sdk` 1.1.0 on 2026-11-04. The test below re-checks it on every run
-  (1.14.0 on 2026-12-13).
+  (1.14.0 on 2026-12-13, 1.17.0 on 2026-12-16).
 - Source. `agent-playbook/test/test-env.test.ts`, "the Anthropic SDK and the session environment",
   which builds the client with the variables set and again with them removed.
 - Used by `src/test-env.ts`, which keeps the `ANTHROPIC_` prefix out of the test suite.
