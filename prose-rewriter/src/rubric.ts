@@ -74,30 +74,138 @@ export const RewriteVerdict = z.strictObject({
 });
 export type RewriteVerdict = z.infer<typeof RewriteVerdict>;
 
+/** Where the brace group that opens at `start` closes, read with double-quoted strings skipped; -1 if it never does. */
+function closingBrace(text: string, start: number): number {
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (ch === '\\') i++;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === '{') depth++;
+    else if (ch === '}' && --depth === 0) return i;
+  }
+  return -1;
+}
+
 /**
- * The JSON of a judge reply: the first complete object in it, wherever a code fence, a sentence
- * before it or a note after it puts it (the real-model runs lost verdicts to replies that were
- * "not JSON": the first to a fence, 15 of 112 on 17/11 to a note after the object). A reply with no
- * complete object is returned as it came, and evals' parser refuses it.
+ * A brace group parsed and written again with its keys sorted, so two that hold one object compare
+ * equal. Null if it is not a JSON object, and null on any error, such as the RangeError that
+ * JSON.stringify throws near 2,500 nested levels.
+ */
+function canonical(group: string): string | null {
+  try {
+    const value: unknown = JSON.parse(group);
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+    return JSON.stringify(value, (_key, inner: unknown) =>
+      inner !== null && typeof inner === 'object' && !Array.isArray(inner)
+        ? Object.fromEntries(Object.entries(inner).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+        : inner,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** Letters of any script, their combining marks, whitespace and the sentence marks . , ; ! ? - and nothing else. */
+/**
+ * A character that prose never holds: anything but a letter, a mark, whitespace or . , ; ! ? -.
+ * One character at a time, with no quantified run, so a group of millions of letters cannot
+ * overflow the stack (verification of 14/12/2026).
+ */
+const NOT_PROSE = /[^\p{L}\p{M}\s.,;!?-]/u;
+/** Where one word of prose ends, with the same marks, one character at a time. */
+const WORD_BREAK = /[\s.,;!?-]/u;
+/** The words JSON, Python and YAML write booleans and null with: a group that holds one is not prose. */
+const VALUE_WORDS = new Set(['true', 'false', 'null', 'none', 'yes', 'no']);
+
+/**
+ * Whether the text inside a brace group is prose, such as "{name}" in a note: at least one
+ * character other than whitespace, and only letters, whitespace and sentence marks (no NOT_PROSE),
+ * with none of the words in VALUE_WORDS. So no digit, no quote of any kind, no colon, no "=", no
+ * bracket and no brace. An empty group ("{}", "{ }") is not prose: it is an empty object. A verdict
+ * written only in other words, such as "{pitch on, gives off}", is prose by this rule: see the
+ * residual in judgeReplyJson().
+ */
+function isProse(inner: string): boolean {
+  if (inner.trim() === '' || NOT_PROSE.test(inner)) return false;
+  return !inner.split(WORD_BREAK).some((word) => VALUE_WORDS.has(word.toLowerCase()));
+}
+
+/**
+ * The JSON of a judge reply, wherever a code fence, a sentence before it or a note after it puts it
+ * (the real-model runs lost verdicts to replies that were "not JSON": the first to a fence, 15 of
+ * 112 on 17/11 to a note after the object). The reply is read brace by brace with double-quoted
+ * strings skipped inside a group, and the top-level groups are collected in order. No group is
+ * searched inside, where an object the judge quotes would read alone.
+ * - No group, or a first group that never closes: the reply comes back as it came, and evals'
+ *   parser refuses it.
+ * - One group, or several whose later groups are all prose (isProse): the first comes back as it
+ *   is, however deeply it nests, and the parser refuses it if it is not JSON.
+ * - Several, with a later group that is not prose: the first comes back only if it is a JSON object
+ *   and every such group holds the same object, keys sorted (canonical(), which runs only here and
+ *   reads an object it cannot write again as no object). Otherwise a JudgeError: the piece a judge
+ *   reads can hold a verdict-shaped object, and nothing in the reply tells which group is the
+ *   judge's own (audit of 13/12/2026). A later group that never closes is prose only if its text to
+ *   the end of the reply is.
+ *
+ * The guarantee, pinned against a frozen copy of the function at 0d42621 in
+ * test/sec-evals-03-property.test.ts: whenever this returns a string that JSON.parse reads as an
+ * object, that function returned the very same string, because it returned the first group
+ * whenever that group closed. So this never takes a reply that function refused, nor another
+ * object; it only refuses more. A reply whose first group never closes and that is itself a JSON
+ * string or array can come back as it came where that function cut a group out of it, and no
+ * verdict schema takes a string or an array.
+ *
+ * The price: a valid verdict followed by a note that quotes a JSON object, or that holds a brace
+ * group with anything but prose in it (a digit, a quote, a colon or one of VALUE_WORDS) or with
+ * nothing in it ("{}"), or a "{" that never closes and is followed by nothing or by text that is
+ * not prose (as in 'Note: the "{" sign.'), is refused where that function read the verdict. So is
+ * a verdict after a "{" that never closes, as in 'A stray { here.' before it: that "{" is the first
+ * group.
+ *
+ * Still open, as there: a reply is scored on an object quoted before the judge's own verdict when
+ * every group after that object is prose. Verdict shapes that leave it so include:
+ * - a verdict with no braces at all, written like YAML, or as a JSON array such as [true, false],
+ *   in fullwidth braces or in XML;
+ * - a verdict in braces written only in words that isProse() reads as prose: values outside
+ *   VALUE_WORDS, such as on and off, y and n, pass and fail, "sí", "verdadero" and "falso", or
+ *   fullwidth "ｔｒｕｅ", and lists of words such as "{added certificación PMP}".
+ * None is a JSON object, so no verdict schema reads it. Counted in the audit on 14/12/2026, over 3,675
+ * replies in 30 verdict shapes that were scored on the quoted object at 0d42621: 1,425 in 12 shapes
+ * still are, 375 in the 4 YAML shapes and 1,050 in the 8 brace shapes written in words. Closing
+ * them needs the reply to be one object only.
  */
 export function judgeReplyJson(reply: string): string {
   const text = reply.trim();
-  // The first complete object, read brace by brace with strings skipped: a note after the object
-  // (or a brace inside one of its strings) must not reach JSON.parse.
-  for (let start = text.indexOf('{'); start >= 0; start = text.indexOf('{', start + 1)) {
-    let depth = 0;
-    let inString = false;
-    for (let i = start; i < text.length; i++) {
-      const ch = text[i];
-      if (inString) {
-        if (ch === '\\') i++;
-        else if (ch === '"') inString = false;
-      } else if (ch === '"') inString = true;
-      else if (ch === '{') depth++;
-      else if (ch === '}' && --depth === 0) return text.slice(start, i + 1);
+  const first = text.indexOf('{');
+  if (first < 0) return text;
+  const firstEnd = closingBrace(text, first);
+  if (firstEnd < 0) return text;
+  const verdict = text.slice(first, firstEnd + 1);
+  // The first group's canonical form, made at the first later group that is not prose and only then.
+  let expected: string | null | undefined;
+  let groups = 1;
+  let agrees = true;
+  for (let start = text.indexOf('{', firstEnd + 1); start >= 0; ) {
+    groups++;
+    const end = closingBrace(text, start);
+    if (end < 0) {
+      // A group that never closes runs to the end of the reply.
+      if (!isProse(text.slice(start + 1))) agrees = false;
+      break;
     }
+    const group = text.slice(start, end + 1);
+    if (agrees && !isProse(group.slice(1, -1))) {
+      if (expected === undefined) expected = canonical(verdict);
+      if (expected === null || canonical(group) !== expected) agrees = false;
+    }
+    start = text.indexOf('{', end + 1);
   }
-  return text;
+  if (agrees) return verdict;
+  throw new JudgeError(`judge reply holds ${groups} brace groups that differ or do not parse; which one is the verdict cannot be told`);
 }
 
 /** The judge client with each reply's text reduced to its JSON (judgeReplyJson). */

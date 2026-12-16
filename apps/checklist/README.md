@@ -10,7 +10,7 @@ From the repository root:
 
 ```sh
 npm ci
-npx vitest run apps/checklist                                   # offline, no key, about six seconds
+npx vitest run apps/checklist                                   # offline, no key
 node apps/checklist/data/build-catalogue.ts                     # rebuilds public/catalogue.json from data/source/
 node apps/checklist/data/build-catalogue.ts --check             # exits 1 when the committed catalogue is stale
 npm run build:checklist                                         # writes dist/apps/checklist (npm run build:apps builds every app)
@@ -23,7 +23,7 @@ node apps/checklist/scripts/icons.ts                            # redraws the ic
 
 The output uses relative URLs only (`base: './'`), so it works at a domain root or under a subpath. The service worker needs `localhost` or HTTPS.
 
-The build (Vite 8.3.4) writes 44.88 kB of JavaScript, 15.37 kB gzipped, 9.17 kB of CSS and a 2.24 kB service worker. It also emits the three IBM Plex fonts of `apps/shared/brand.css` as woff2 files of 14.70, 20.30 and 45.71 kB, so a first visit downloads and precaches about 81 kB of fonts. The catalogue is a separate 109 kB `catalogue.json`, fetched at start and precached. The build writes a strict policy into a `<meta>` tag (`'self'` only, no inline script or style, no plugins), since GitHub Pages sends no headers, and csp-build-guard checks it. It finds no regex lookbehind and measures `index.html` at 15.2 kB gzip and 13.7 kB brotli, under budgets of 20 kB gzip and 18 kB brotli.
+The build (Vite 8.4.0, measured on 2026-12-13) writes 44.88 kB of JavaScript, 15.37 kB gzipped, 9.17 kB of CSS and a 2.24 kB service worker. It also emits the three IBM Plex fonts of `apps/shared/brand.css` as woff2 files of 14.70, 20.30 and 45.71 kB, so a first visit downloads and precaches about 81 kB of fonts. The catalogue is a separate 109 kB `catalogue.json`, fetched at start and precached. The build writes a strict policy into a `<meta>` tag (`'self'` only, no inline script or style, no plugins), since GitHub Pages sends no headers, and csp-build-guard checks it. It finds no regex lookbehind and measures `index.html` at 15.2 kB gzip and 13.7 kB brotli, under budgets of 20 kB gzip and 18 kB brotli.
 
 ## The flow
 
@@ -70,7 +70,7 @@ Second, the check must have failed earlier, in its current state or in the recor
 
 **Offline first, with a hand-written service worker.** Hashed files under `assets/` are served cache first and everything else network first, with a 3-second timeout. When the host answers with an error status, the worker serves the cached copy instead (for a navigation, the cached `index.html`), so a host outage does not stop a returning visitor at `catalogue.json`. The plugin in [`vite.config.ts`](vite.config.ts) writes the list of every built file and a hash of their contents into `sw.js`, so a new file is precached without editing a list. Cache names include a hash of the scope, so two copies of the app on one origin do not delete each other's caches.
 
-**Every control is reachable and named.** Every control has a label that names its check ("State of EXT-04"). The tabs follow the ARIA tab pattern with arrow keys, Home and End. Focus is always visible and returns to the control that was used after a re-render. Typing evidence updates the badge without rebuilding the row, so the cursor stays put. The counts, the per-check refusal messages and the status line are live regions. While a note is typed the counts wait for a pause or for the box to lose focus, so a screen reader does not read the whole list out on every key. A blocked incident step stays focusable and describes what it needs. Light and dark follow `prefers-color-scheme`, and the layout holds at 360 px with no horizontal scroll (checked with Chromium in both themes).
+**Every control is reachable and named.** Every control has a label that names its check ("State of EXT-04"). The tabs follow the ARIA tab pattern with arrow keys, Home and End. Focus is always visible and returns to the control that was used after a re-render. Typing evidence updates the badge without rebuilding the row, so the cursor stays put. The counts, the per-check refusal messages and the status line are live regions. While a note is typed the counts wait for a pause or for the box to lose focus, so a screen reader does not read the whole list out on every key. A blocked incident step stays focusable and describes what it needs. Light and dark follow `prefers-color-scheme`, and the layout holds at 360 px with no horizontal scroll (checked on every tab in headless Chrome 158, in both themes, on 2026-12-13). The check ran from a local script that is not in the repository.
 
 ## Departures from the source
 
@@ -96,7 +96,7 @@ Second, the check must have failed earlier, in its current state or in the recor
 | `test/app.dom.test.ts` | jsdom against the real `index.html`: the initial counts; the profile adding checks; colours as states and evidence change, with focus kept in the evidence box and the counts waiting for a pause; Fixed refused and the select put back; the filters; closing and reopening; "before"; the incident gate, times, notes and untick refusal; the incident inputs disabled and refused on a closed run; importing a `datos.json`, a run JSON and an edited run JSON that is repaired; the three exports; the storage warnings, including an unreadable stored run and a repaired one; the tab keys |
 | `test/build.test.ts` | The production build in a temp folder: the files, relative URLs only, no inline script, style attribute, eval or `innerHTML`, a precache equal to every built file, the catalogue shipped as committed |
 
-158 tests, all offline.
+158 tests, all offline (`npx vitest run apps/checklist`, 2026-12-13).
 
 ## Limits
 

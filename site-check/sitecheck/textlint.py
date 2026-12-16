@@ -19,9 +19,16 @@ printed and stored in run.json salida.control_texto. Rules:
 * any secret (Redactor.contains_secret);
 * U+FFFD replacement characters ("caracter-roto"): site text decoded with the
   wrong charset never reaches a reader;
-* Markdown link syntax ``[texto](...)`` and HTML tags other than the report's own
+* Markdown link syntax and HTML tags other than the report's own
   <details>/<summary> ("enlace-o-etiqueta"): text taken from the site can never
-  turn into a link or a tracking pixel in whatever renders the report.
+  turn into a link or a tracking pixel in whatever renders the report. Any
+  "](" or "][" counts (an inline or reference link or image, whatever brackets
+  its text holds), any "![" except the sanitizer's own "![enlace]" or
+  "![correo]" when no "(" or "[" follows, and any line that starts a link
+  reference definition ("[r]: url", also after list or quote markers) or ends a
+  label begun on the line before ("bar]: url", or "b\\[ar]: url", since a label
+  may hold an escaped bracket). The report's own text holds brackets only in
+  those two placeholders;
 
 A forbidden word inside the organisation's own name or title (rare) also fails:
 a person fixes it by hand, which is the safe outcome.
@@ -95,8 +102,15 @@ VOSEO_WORDS: tuple[str, ...] = (
 DASHES: tuple[str, ...] = ("\u2014", "\u2013")
 PLACEHOLDER_RE = re.compile(r"\{[a-z_][a-z0-9_]*\}")
 REPLACEMENT_CHAR = "\ufffd"
-# A Markdown link, or an HTML tag that is not one of the report's own folds.
-LINK_OR_TAG_RE = re.compile(r"\[[^\]\n]*\]\([^)\n]*\)|<(?!/?(?:details|summary)>)/?[A-Za-z!][^>\n]*>")
+# A Markdown link or image ("](" inline, "][" by reference, "![" unless it is a bare
+# placeholder), or an HTML tag that is not one of the report's own folds.
+LINK_OR_TAG_RE = re.compile(
+    r"\][(\[]|!\[(?!(?:enlace|correo)\](?![(\[]))|<(?!/?(?:details|summary)>)/?[A-Za-z!][^>\n]*>"
+)
+# A line that defines a link reference: "[r]: url" after any list or quote markers,
+# or the end of a label that began on an earlier line ("bar]: url", no unescaped "["
+# before it: CommonMark lets a label hold "\[", so "b\[ar]: url" ends one too).
+LINK_DEFINITION_RE = re.compile(r"(?:[ \t]*(?:>|[-*+]|\d{1,9}[.)]))*[ \t]*\[.*\]:|(?:\\.|[^\[\\])*\]:")
 
 EXCERPT_LEN = 60
 _WORD_RE = re.compile(r"\w+")
@@ -166,6 +180,9 @@ def lint_text(
             add("caracter-roto", pos, pos + 1)
         for m in LINK_OR_TAG_RE.finditer(line):
             add("enlace-o-etiqueta", m.start(), m.end())
+        definition = LINK_DEFINITION_RE.match(line)
+        if definition is not None:
+            add("enlace-o-etiqueta", 0, definition.end())
         foreign = set(foreign_emails(line, allowed_emails))
         for m in EMAIL_RE.finditer(line):
             if m.group(0) in foreign:

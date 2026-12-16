@@ -25,6 +25,24 @@ const FORMAT_CHARS = /\p{Cf}/gu;
 const visible = (s: string): string => s.replace(FORMAT_CHARS, '');
 
 /**
+ * The bidirectional controls: embeddings and overrides (U+202A-U+202E), isolates (U+2066-U+2069)
+ * and marks (U+200E, U+200F, U+061C). The fact checks read a text in logical order and a reader
+ * sees it in display order, so "12" wrapped in U+202E and U+202C is 12 for the checks and 21 on a
+ * screen. Why: the audit of 13/12 had a model edit do that, and it was applied with status ok.
+ */
+const BIDI_CONTROL = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+const bidiCounts = (s: string): Map<string, number> => {
+  const out = new Map<string, number>();
+  for (const [c] of s.matchAll(BIDI_CONTROL)) out.set(c, (out.get(c) ?? 0) + 1);
+  return out;
+};
+/** Whether `after` holds more of some bidi control than `before`: the writer's own ones may stay. */
+const addsBidiControl = (before: string, after: string): boolean => {
+  const had = bidiCounts(before);
+  return [...bidiCounts(after)].some(([c, n]) => n > (had.get(c) ?? 0));
+};
+
+/**
  * A labelled marker and nothing else: `[COMPLETAR: what is missing]` (design 4.6 step 5). The
  * label holds a letter or a digit, so "...", a space or an invisible character is not a label.
  */
@@ -70,12 +88,14 @@ const sentenceCount = (raw: string): number => {
 };
 
 /**
- * What a model's edit may write, beyond the Edit schema: no marker without a real label, even one
- * hidden with a format character; no placeholder or chat residue slop-lint reports as FMT-04 that
- * the quoted text did not already have; and no more than EDIT_EXTRA_SENTENCES sentences beyond
- * the quote. The messages are fixed, so a refusal names the field and never the text.
+ * What a model's edit may write, beyond the Edit schema: no bidi control the quoted text did not
+ * already have; no marker without a real label, even one hidden with a format character; no
+ * placeholder or chat residue slop-lint reports as FMT-04 that the quoted text did not already
+ * have; and no more than EDIT_EXTRA_SENTENCES sentences beyond the quote. The messages are fixed,
+ * so a refusal names the field and never the text.
  */
 function modelEditProblem(e: { readonly before: string; readonly after: string }): string | null {
+  if (addsBidiControl(e.before, e.after)) return 'an edit may not add a bidirectional control character';
   const after = visible(e.after);
   if ([...after.matchAll(ANY_COMPLETAR)].some((m) => !LABELLED_IN_TEXT.test(m[0]))) return 'a placeholder needs a label: [COMPLETAR: ...]';
   const had = new Set(fmt04(visible(e.before)));
@@ -219,7 +239,11 @@ export type OutlineOutput = z.infer<typeof OutlineOutput>;
 
 /**
  * The draft: the body of the message, and a new subject line when the text has one (without its
- * "Asunto:" or "Subject:"); code puts back the writer's greeting and signature.
+ * "Asunto:" or "Subject:"); code puts back the writer's greeting and signature. The body holds no
+ * bidi control, since it replaces the whole body; a new subject line goes through editProblem().
  */
-export const DraftOutput = z.strictObject({ body: z.string().min(1), subject: z.string().min(1).optional() });
+export const DraftOutput = z.strictObject({
+  body: z.string().min(1).refine((s) => !addsBidiControl('', s), 'a draft may not write a bidirectional control character'),
+  subject: z.string().min(1).optional(),
+});
 export type DraftOutput = z.infer<typeof DraftOutput>;

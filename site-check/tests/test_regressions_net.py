@@ -435,6 +435,71 @@ class EvidencePersonalDataTest(unittest.TestCase):
         self.assertIn(b"2024-05-20", r.evidence["sitemap.xml"], "dates are not phone numbers")
 
 
+class EvidenceEncodedPersonalDataTest(unittest.TestCase):
+    """Audit 2026-12-13, sec-sitecheck-03: addresses hidden behind character references or UTF-16."""
+
+    PERSON = "juana.titular@gmail.com"
+
+    @staticmethod
+    def _home(body: bytes, content_type: str) -> Scenario:
+        sc = school_scenario()
+        home = sc.routes[f"{BASE}/"]
+        home.body = body
+        home.headers = [(k, content_type if k.lower() == "content-type" else v) for k, v in home.headers]
+        return sc
+
+    def test_antispambot_style_addresses_are_masked(self) -> None:
+        import html
+        import random
+
+        from sitecheck.artifacts import mask_personal_data
+
+        rng = random.Random(2026)
+        forms = (lambda ch: ch, lambda ch: f"&#{ord(ch)};", lambda ch: f"&#x{ord(ch):x};", lambda ch: f"&#{ord(ch)}")
+        for _ in range(300):
+            written = "".join(rng.choice(forms)(ch) for ch in self.PERSON).replace("@", rng.choice(("&#64;", "&#064;", "&#x40;", "&commat;")))
+            with self.subTest(written=written):
+                self.assertNotIn(self.PERSON, html.unescape(mask_personal_data(f"<p>{written} </p>")))
+
+    def test_control_references_to_other_characters_stay_as_written(self) -> None:
+        from sitecheck.artifacts import mask_personal_data
+
+        kept = "<p>A &amp; B &#58; C&nbsp;D &#106;&#117; &copy; 2026 &#x2F;&#46;</p>"
+        self.assertEqual(mask_personal_data(kept), kept)
+
+    def test_a_long_run_of_references_without_an_address_masks_in_well_under_a_second(self) -> None:
+        from sitecheck.artifacts import mask_personal_data
+
+        text = "&#106;" * 100_000 + "&nbsp;" * 100_000
+        t0 = time.perf_counter()
+        self.assertEqual(mask_personal_data(text), text)
+        self.assertLess(time.perf_counter() - t0, 0.5)
+
+    def test_e2e_a_utf16_home_without_a_byte_order_mark_is_read_in_its_declared_charset(self) -> None:
+        page = school_scenario().routes[f"{BASE}/"].body.decode("utf-8").replace("charset=utf-8", "charset=utf-16")
+        page = page.replace("</main>", f"<p>{self.PERSON}, celular 11 5555-1234</p></main>")
+        r = run_e2e(self._home(page.encode("utf-16-le"), "text/html; charset=UTF-16"), default_apis())
+        stored = r.evidence["home.html"]
+        self.assertFalse(stored.startswith((b"\xff\xfe", b"\xfe\xff")), "no byte order mark added")
+        text = stored.decode("utf-16-le")
+        self.assertIn("Colegio Ejemplo", text)
+        self.assertNotIn(self.PERSON, text)
+        self.assertNotIn("5555-1234", text)
+
+    def test_a_big_endian_utf16_body_keeps_its_bytes_except_the_masked_values(self) -> None:
+        from sitecheck.artifacts import ArtifactStore
+
+        store = ArtifactStore(None, Redactor([TEST_KEY]))
+        original = "﻿<p>Hola, " + self.PERSON + "</p>"
+        self.assertTrue(store.put_bytes("pagina.html", original.encode("utf-16-be")))
+        self.assertEqual(store.read_bytes("pagina.html"), "﻿<p>Hola, [correo]</p>".encode("utf-16-be"))
+
+    def test_control_a_body_that_declares_utf16_without_being_it_is_masked_as_before(self) -> None:
+        page = school_scenario().routes[f"{BASE}/"].body.replace(b"</main>", f"<p>{self.PERSON}</p></main>".encode("utf-8"))
+        r = run_e2e(self._home(page, "text/html; charset=UTF-16"), default_apis())
+        self.assertNotIn(self.PERSON.encode("utf-8"), r.evidence["home.html"])
+
+
 # ---------------------------------------------------------------------------
 # holes in the deny list
 # ---------------------------------------------------------------------------
@@ -445,6 +510,14 @@ class DenyListHolesTest(unittest.TestCase):
         for path in ("/wp-admin?x=1", "/WP-ADMIN?x=1", "/?rest_route=/wp/v2/users", "/index.php?rest_route=%2Fwp%2Fv2%2Fusers", "/wp-sitemap-users-1.xml", "/author-sitemap.xml", "/?p=1&rest_route=/x"):
             self.assertIsNotNone(matches_deny_pattern(path), path)
         for path in ("/wp-adminfoo/", "/sitemap.xml", "/page-sitemap.xml"):
+            self.assertIsNone(matches_deny_pattern(path), path)
+
+    def test_names_php_reads_as_a_denied_parameter(self) -> None:
+        # PHP 8.3 parse_str: "rest_route%00x" and "%20author" are stored as rest_route and author.
+        for path in ("/?rest_route%00x=/wp/v2/users", "/?%20author=1"):
+            self.assertIsNotNone(matches_deny_pattern(path), path)
+        # PHP keeps these apart: rest_router, an index inside x[...], another sitemap.
+        for path in ("/?rest_router=/x", "/?x[rest_route]=1", "/?sitemap=posts"):
             self.assertIsNone(matches_deny_pattern(path), path)
 
 

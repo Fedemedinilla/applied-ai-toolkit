@@ -4,8 +4,8 @@
 -- It is the persistent counterpart of src/memory-store.ts: the same ledger rules and the same cap
 -- totals. src/postgres-store.ts is the adapter: it maps UsageRow (camelCase) to llm_usage
 -- (snake_case) one to one, calls usage_for_caps for UsageStore.totalsForCaps
--- (UsageWindows.excludeId is p_exclude_id) and reserve_usage for UsageStore.reserve, and reads the
--- three config tables.
+-- (UsageWindows.excludeId is p_exclude_id, and UsageWindows.listPrices is p_list_prices) and
+-- reserve_usage for UsageStore.reserve, and reads the three config tables.
 --
 -- UsageStore.record must insert with `insert into public.llm_usage (...) values (...) on conflict
 -- (id) do nothing`. The gateway retries a failed insert once with the same id. When the first
@@ -201,13 +201,26 @@ create index llm_usage_unpriced_created_at_idx on public.llm_usage (created_at)
 -- after reserving: it needs everything else in flight, not itself.
 --
 -- The bound of a row without a cost is its measured tokens and, if incomplete, the estimated input
--- at the input price plus max_tokens at the output price. The price is that of the model that was
--- answering when the row is incomplete and that model has a price in force; otherwise the highest
--- price in force for each token type (an open reservation does not know which model will answer).
+-- at the dearest input rate plus max_tokens at the output price. The dearest input rate is the
+-- highest of input, cache_write_5m and cache_write_1h: the gateway marks every system block for
+-- the 5-minute cache, and a caller's breakpoint can ask for 1 hour. The price is that of the model
+-- that was answering when the row is incomplete and that model has a price in force; otherwise the
+-- highest price for each token type among the prices in force and the list prices (p_list_prices,
+-- below) of registered models with none (an open reservation does not know which model will
+-- answer).
 -- Cache reads use at least 0.1x the highest input price, which covers a fallback model whose price
 -- is not loaded but reads cache at 0.1x its input. The bound uses standard prices: a complete row
 -- left without a cost because its usage reported another tariff (priority tier, fast speed, a
 -- pinned region) is billed at a premium the bound does not include.
+--
+-- p_list_prices is the gateway's model registry, a JSON array of {model, input, output,
+-- cache_read, cache_write_5m, cache_write_1h} in US$ per million. src/postgres-store.ts passes it
+-- on every call: UsageWindows.listPrices from a gateway given a registry, otherwise the built-in
+-- entries. A registered model with no price in force can still answer, as the model a call config
+-- names or as a fallback, and the highest price in force alone would count it at a cheaper model's
+-- rates. So the list price of each registered model without a price in force joins the highest
+-- price. A list price is never a row's own price and never makes a bound on its own, so a caller
+-- can raise a bound with it but not lower one.
 --
 -- Without a user the user_day_* fields are null, and without a job the job_* fields are null. A
 -- bound is also null when there are rows without a cost and no price is in force at all. Null and
@@ -217,7 +230,8 @@ create function public.usage_for_caps(
   p_month_start timestamptz,
   p_user_id uuid default null,
   p_job_id uuid default null,
-  p_exclude_id uuid default null
+  p_exclude_id uuid default null,
+  p_list_prices jsonb default null
 )
 returns table (
   user_day_usd numeric,
@@ -249,14 +263,26 @@ begin
     where p.valid_from <= pg_catalog.now()
     order by p.model, p.valid_from desc
   ),
+  -- Every price in force, and the list price of each registered model that has none.
+  candidates as (
+    select f.input, f.output, f.cache_read, f.cache_write_5m, f.cache_write_1h
+    from in_force as f
+    union all
+    select l.input, l.output, l.cache_read, l.cache_write_5m, l.cache_write_1h
+    from pg_catalog.jsonb_to_recordset(coalesce(p_list_prices, '[]'::jsonb))
+      as l(model text, input numeric, output numeric, cache_read numeric, cache_write_5m numeric, cache_write_1h numeric)
+    where not exists (select 1 from in_force as f where f.model = l.model)
+  ),
   highest as (
     select
-      max(f.input) as input,
-      max(f.output) as output,
-      greatest(max(f.cache_read), 0.1 * max(f.input)) as cache_read,
-      max(f.cache_write_5m) as cache_write_5m,
-      max(f.cache_write_1h) as cache_write_1h
-    from in_force as f
+      max(c.input) as input,
+      max(c.output) as output,
+      greatest(max(c.cache_read), 0.1 * max(c.input)) as cache_read,
+      max(c.cache_write_5m) as cache_write_5m,
+      max(c.cache_write_1h) as cache_write_1h
+    from candidates as c
+    -- With no price in force at all, every column is null and so is every bound.
+    where exists (select 1 from in_force)
   ),
   -- Live rows: a reservation that another row closed does not count, so each call counts once.
   live as (
@@ -277,7 +303,9 @@ begin
         + l.cache_write_1h_tokens * coalesce(f.cache_write_1h, h.cache_write_1h)
         + case
             when l.incomplete
-              then coalesce(l.estimated_input_tokens, 0) * coalesce(f.input, h.input) + l.max_tokens * coalesce(f.output, h.output)
+              then coalesce(l.estimated_input_tokens, 0)
+                  * greatest(coalesce(f.input, h.input), coalesce(f.cache_write_5m, h.cache_write_5m), coalesce(f.cache_write_1h, h.cache_write_1h))
+                + l.max_tokens * coalesce(f.output, h.output)
             else 0
           end
       ) / 1000000 as bound
@@ -326,7 +354,7 @@ begin
 end;
 $$;
 
-comment on function public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid) is
+comment on function public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid, jsonb) is
   'Cap totals for the gateway: cost, unpriced call count and an upper bound for unpriced usage and open reservations, per user day, month and job. Null where a window was not requested, or where a bound cannot be computed.';
 
 -- ---------------------------------------------------------------------------
@@ -372,7 +400,8 @@ create function public.reserve_usage(
   p_max_tokens integer,
   p_estimated_input_tokens integer,
   p_day_start timestamptz,
-  p_month_start timestamptz
+  p_month_start timestamptz,
+  p_list_prices jsonb default null
 )
 returns table (
   user_day_usd numeric,
@@ -406,11 +435,11 @@ begin
   )
   on conflict (id) do nothing;
 
-  return query select * from public.usage_for_caps(p_day_start, p_month_start, p_user_id, p_job_id, p_id);
+  return query select * from public.usage_for_caps(p_day_start, p_month_start, p_user_id, p_job_id, p_id, p_list_prices);
 end;
 $$;
 
-comment on function public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz) is
+comment on function public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz, jsonb) is
   'Writes a reservation and returns usage_for_caps without it, one reservation at a time (advisory lock). Needs READ COMMITTED.';
 
 -- ---------------------------------------------------------------------------
@@ -419,13 +448,13 @@ comment on function public.reserve_usage(uuid, uuid, text, uuid, public.llm_effo
 
 revoke all on table public.model_prices, public.llm_global_caps, public.llm_task_config, public.llm_account_caps, public.llm_usage from public;
 revoke execute on function public.require_current_price() from public;
-revoke execute on function public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid) from public;
-revoke execute on function public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz) from public;
+revoke execute on function public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid, jsonb) from public;
+revoke execute on function public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz, jsonb) from public;
 -- For the application role (replace app_server with yours). It only reads prices: run loadPrices
 -- with the migration or admin role, so the role that makes calls cannot lower the price that
 -- values them.
 --   grant select, insert on public.llm_usage to app_server;
 --   grant select on public.model_prices to app_server;
 --   grant select on public.llm_global_caps, public.llm_task_config, public.llm_account_caps to app_server;
---   grant execute on function public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid) to app_server;
---   grant execute on function public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz) to app_server;
+--   grant execute on function public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid, jsonb) to app_server;
+--   grant execute on function public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz, jsonb) to app_server;

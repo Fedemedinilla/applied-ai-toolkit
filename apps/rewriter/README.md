@@ -21,7 +21,7 @@ npx vite --config apps/rewriter/vite.config.ts        # the page, with /api prox
 
 Without the key the server still starts. `/api/health` answers 503, and the page says the server cannot rewrite and shows the recorded examples instead.
 
-Vite 8.3.4 builds 19.90 kB of JavaScript (7.90 kB gzipped) and 7.93 kB of CSS. csp-build-guard passes it under a `'self'`-only policy, with no inline script and no regex lookbehind. It measures the page's script at 7.8 kB gzip and 7.0 kB brotli, against a budget of 10 kB gzip and 9 kB brotli. The recordings, 88 kB of JSON, are fetched only in demo mode and are not part of that budget.
+Vite 8.4.0 builds 19.95 kB of JavaScript (7.91 kB gzipped) and 7.93 kB of CSS. csp-build-guard passes it under a `'self'`-only policy, with no inline script and no regex lookbehind. It measures the page's script at 7.9 kB gzip and 7.0 kB brotli, against a budget of 10 kB gzip and 9 kB brotli. The recordings, 81 kB of JSON, are fetched only in demo mode and are not part of that budget.
 
 ## The flow
 
@@ -38,7 +38,7 @@ Vite 8.3.4 builds 19.90 kB of JavaScript (7.90 kB gzipped) and 7.93 kB of CSS. c
 
 **The lint numbers are for the rewrite as returned.** Running slop-lint again in the page would put the linter and its rules in the bundle. It would also mean answering a question about a text the checks never saw. The panel says that the numbers count every change, and that reverting one here does not run the checks again.
 
-**The server is the CLI's set-up behind HTTP.** [`server/model.ts`](server/model.ts) seeds the gateway's in-memory stores with prose-rewriter's four task configs, its caps (`REWRITE_CAPS`: US$0.50 per job, US$2 a day per user, US$10 a month) and the gateway's built-in prices. That is what `prose-rewriter/cli.ts` does, with the same 120-second deadline per call. The server loads style-refs' principles, sources and examples with style-refs' own schemas at start ([`server/refs.ts`](server/refs.ts)), so a broken data file stops it before the first request. Each rewrite gets a new job id, so the per-job cap binds per rewrite.
+**The server is the CLI's set-up behind HTTP.** [`server/model.ts`](server/model.ts) seeds the gateway's in-memory stores with prose-rewriter's five task configs, its caps (`REWRITE_CAPS`: US$0.50 per job, US$2 a day per user, US$10 a month) and the gateway's built-in prices. That is what `prose-rewriter/cli.ts` does, with the same 120-second deadline per call. The server loads style-refs' principles, sources and examples with style-refs' own schemas at start ([`server/refs.ts`](server/refs.ts)), so a broken data file stops it before the first request. Each rewrite gets a new job id, so the per-job cap binds per rewrite.
 
 **The body is strict.** [`server/handler.ts`](server/handler.ts) parses the body with a strict zod object and then with prose-rewriter's `RewriteInput`. A request cannot choose the strategy, the models, the fact judge's `strict` switch or a field the page does not send. A variety with English is refused before any call. The text holds up to 6,000 characters, the CV 20,000, the earlier message 6,000, a recipient field 200, and up to 10 phrases to keep of 300 each. A body is refused unread when its Content-Length passes 128 KiB; otherwise it is read as a stream and the read is cancelled at 128 KiB. Only `application/json` is taken, and a browser that says the post comes from another site gets a 403.
 
@@ -56,7 +56,7 @@ Vite 8.3.4 builds 19.90 kB of JavaScript (7.90 kB gzipped) and 7.93 kB of CSS. c
 
 ## What is measured
 
-- **Build.** The sizes and the csp-build-guard result above, measured on this folder with Vite 8.3.4.
+- **Build.** The sizes and the csp-build-guard result above, measured on this folder with Vite 8.4.0 on 2026-12-13.
 - **The recordings.** The eight results came from the model in a live run. Each one cost between US$0.0098 and US$0.1535, in 1 or 2 calls, as the gateway priced them. These are eight fictional cases, so they are not a cost estimate for your text; prose-rewriter's README has the medians by genre.
 - **No real rewrite through this server has been measured.** The tests drive `rewrite()`, the real gateway and the real SDK client against a fake API that answers with scripted replies. That checks the plumbing and says nothing about the model.
 
@@ -74,7 +74,7 @@ Vite 8.3.4 builds 19.90 kB of JavaScript (7.90 kB gzipped) and 7.93 kB of CSS. c
 | `test/revert-reason.test.ts` | Each of prose-rewriter's revert reasons in plain English; an unknown one passed through |
 | `test/build.test.ts` | The production build: one script and one stylesheet with relative URLs; the recordings next to the page and not in the script; no inline script, handler, eval or lookbehind; no prompt rule, zod or slop-lint rule |
 
-150 tests, all offline; the dev-server test listens on a loopback port only.
+150 tests, all offline (`npx vitest run apps/rewriter`, 2026-12-13); the dev-server test listens on a loopback port only.
 
 ## Layout
 

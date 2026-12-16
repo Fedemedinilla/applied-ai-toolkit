@@ -60,7 +60,7 @@ import {
 } from './errors.ts';
 import { BUILT_IN_REGISTRY, FALLBACK_DEFAULT_BETA, type Effort, type ModelRegistry, type ModelSpec, type SupportedModel } from './models.ts';
 import type { CallObserver, CallOperation, CallSpan } from './observe.ts';
-import type { Clock, ConfigStore, EventLog, PriceStore, UsageRow, UsageStore } from './ports.ts';
+import type { Clock, ConfigStore, EventLog, PriceStore, UsageRow, UsageStore, UsageWindows } from './ports.ts';
 import { structuredFormat, type StructuredFormat } from './schema.ts';
 import { MAX_TIMEOUT_MS, requireTimeoutMs, requireTimeZone } from './setup.ts';
 
@@ -266,7 +266,7 @@ interface Prepared<M extends string> {
   readonly attachmentBound: number;
   readonly row: RowBase;
   /** What the second cap check needs, read once in prepare. */
-  readonly caps: Omit<CapCheck, 'totals'> & { readonly windows: CapWindows };
+  readonly caps: Omit<CapCheck, 'totals'> & { readonly windows: CapWindows & Pick<UsageWindows, 'listPrices'> };
 }
 
 interface Reservation {
@@ -422,7 +422,7 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
   async function prepare(request: GatewayRequest<string>, fixed: RegisteredCallConfig | null, format: StructuredFormat<unknown> | null, signal: AbortSignal): Promise<Prepared<M>> {
     const userId = request.userId;
     const jobId = request.jobId ?? null;
-    const windows = capWindows(deps.clock.now(), deps.timeZone);
+    const windows = { ...capWindows(deps.clock.now(), deps.timeZone), ...(deps.models ? { listPrices: deps.models.priceRows() } : {}) };
     const [taskRow, globalRow, accountRow, totalsRaw] = await Promise.all([
       fixed === null ? deps.config.taskConfig(request.task, signal) : null,
       deps.config.globalCaps(signal),
@@ -564,21 +564,21 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
   }
 
   /**
-   * The reservation's worst case for the span: the estimated input and maxTokens of output at the
-   * highest price in force among the registry's models. The stores value an open reservation at
-   * the highest price of every model in their price table, so a priced model outside the registry
-   * with higher rates makes this lower than what the caps hold. Null when nothing was reserved or
-   * the prices cannot be read. Never throws.
+   * The reservation's worst case for the span: estimated input at the dearest input or cache-write
+   * rate and maxTokens of output, at the registry's highest prices, each model's in force or else
+   * its list price. The stores take every model in their price table, so a priced model outside the
+   * registry with higher rates makes this lower than what the caps hold. Null when nothing was
+   * reserved, no registered model has a price in force, or the prices cannot be read. Never throws.
    */
   async function reservedUsd(trace: Trace, maxTokens: number): Promise<number | null> {
     if (trace.estimatedInput === null) return null;
     try {
       const rows = z.array(PriceRow).safeParse(await deps.prices.pricesFor(models.ids, trace.startTime));
       if (!rows.success) return null;
-      const inForce = [...pricesInForce(rows.data, trace.startTime).values()];
-      if (inForce.length === 0) return null;
-      const input = Math.max(...inForce.map((price) => price.input));
-      const output = Math.max(...inForce.map((price) => price.output));
+      const inForce = pricesInForce(rows.data, trace.startTime);
+      if (inForce.size === 0) return null;
+      const prices = models.ids.flatMap((id) => inForce.get(id) ?? models.get(id)?.price ?? []);
+      const [input, output] = [Math.max(...prices.flatMap((p) => [p.input, p.cacheWrite5m, p.cacheWrite1h])), Math.max(...prices.map((p) => p.output))];
       return Math.round(trace.estimatedInput * input + maxTokens * output) / 1_000_000;
     } catch {
       return null;
@@ -927,7 +927,8 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
    * input, if it arrived), costUsd null and incomplete. The caps value it at its worst case: the
    * measured tokens, plus max_tokens of output and, without message_start, the estimated input. At
    * the price of the model that was answering when message_start named one with a price, otherwise
-   * at the highest price in force for each token type.
+   * at the highest price for each token type among the prices in force and the list prices of
+   * registered models with none.
    */
   async function recordIncomplete(
     prepared: Prepared<M>,

@@ -222,6 +222,15 @@ describe('runCli: output and exit codes', () => {
     expect(r.err).toBe('');
   });
 
+  it('prints the control and bidi characters of a model\'s reason as escapes, and keeps tabs and line breaks', async () => {
+    const reason = 'fix\u009b8m the\r set\tphrase \u202e12\u202c \u007f';
+    const r = await run([...BASE, 'draft.txt'], { 'rewrite.edit': [{ data: { edits: [{ sentenceId: 1, before: SINERGIAS, after: FIXED, reason }] } }] });
+    expect(r.code).toBe(EXIT.ok);
+    expect(r.out).toContain('fix\\u009b8m the\\u000d set\tphrase \\u202e12\\u202c \\u007f');
+    expect(r.out).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e]/u);
+    expect(r.out.startsWith(`${CHAT.replace(SINERGIAS, FIXED)}\n\nChanges (1):\n`)).toBe(true);
+  });
+
   it('prints the RewriteResult with --json', async () => {
     const r = await run([...BASE, '--strategy', 'staged', '--json', 'draft.txt'], OK);
     expect(r.code).toBe(EXIT.ok);

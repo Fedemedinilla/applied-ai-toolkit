@@ -38,7 +38,7 @@ Hardening:
   that drips one byte at a time ends with error "timeout".
 * Address pinning: every SITE, CONTROL and EXTERNAL request
   resolves the host first and connects only to a PUBLIC address (never
-  loopback, RFC 1918, 100.64/10, link-local, ULA, multicast or reserved), and
+  loopback, RFC 1918, 100.64/10, link-local, site-local, ULA, multicast or reserved), and
   then talks to THAT address (SNI and Host keep the name), so a DNS answer that
   changes between the check and the connection cannot reach the operator's network.
   A name without a public address ends with error "blocked-address".
@@ -130,6 +130,9 @@ MIB = 1024 * 1024
 MAX_HTML_BYTES = 5 * MIB
 MAX_IMAGE_BYTES = 256 * 1024
 MAX_API_BYTES = 20 * MIB
+# Longest Content-Encoding chain decode_body undoes ("identity" not counted). Each layer
+# is capped at max_bytes, but the work grows with the layers: a longer chain stays raw.
+MAX_CODINGS = 2
 
 REDIRECT_STATUSES: frozenset[int] = frozenset({301, 302, 303, 307, 308})
 PINNED_KINDS: frozenset[RequestKind] = frozenset({RequestKind.SITE, RequestKind.CONTROL, RequestKind.EXTERNAL})
@@ -282,7 +285,7 @@ class Response:
         Charset from Content-Type, else from a <meta charset> in the first 2 KiB,
         else UTF-8; errors="replace". The count feeds the evidence gate.
         """
-        charset = _charset_of(self.body, self.header("Content-Type"))
+        charset = charset_of(self.body, self.header("Content-Type"))
         try:
             text = self.body.decode(charset, errors="replace")
         except (LookupError, UnicodeError):
@@ -292,7 +295,8 @@ class Response:
         return text, text.count(_REPLACEMENT_CHAR)
 
 
-def _charset_of(body: bytes, content_type: str | None) -> str:
+def charset_of(body: bytes, content_type: str | None) -> str:
+    """The Python codec name ``Response.text`` decodes ``body`` with (its docstring says the order)."""
     if body.startswith(_UTF8_BOM):
         return "utf-8-sig"
     label = None
@@ -368,10 +372,14 @@ def decode_body(raw: bytes, content_encoding: str | None, max_bytes: int) -> tup
 
     Returns (decoded, undecodable_encoding, truncated). Supports identity, gzip,
     x-gzip, deflate (zlib-wrapped and raw), zstd (compression.zstd) and chains
-    like "gzip, zstd". Unknown encodings (br) are returned raw with their name.
+    of up to MAX_CODINGS like "gzip, zstd". Unknown encodings (br) are returned
+    raw with their name, and so is a longer chain ("chain of N codings").
     Decompression output is capped at ``max_bytes`` (decompression bomb guard).
     """
     codings = [c.strip().lower() for c in (content_encoding or "").split(",") if c.strip()]
+    applied = sum(1 for c in codings if c != "identity")
+    if applied > MAX_CODINGS:
+        return raw, f"chain of {applied} codings", False
     data = raw
     truncated = False
     # Codings are listed in the order they were applied: undo them in reverse.
@@ -411,12 +419,16 @@ _IPV4_TRANSLATED = ipaddress.IPv6Network("::ffff:0:0:0/96")
 
 
 def public_address(ip: str) -> bool:
-    """True for a global unicast address: never loopback, private, CGNAT, link-local, ULA or reserved."""
+    """True for a global unicast address: never loopback, private, CGNAT, link-local, site-local, ULA or reserved."""
     try:
         addr = ipaddress.ip_address(ip.split("%", 1)[0])
     except ValueError:
         return False
     if isinstance(addr, ipaddress.IPv6Address):
+        # fec0::/10, site-local: the private range before ULA (RFC 3879 deprecated it,
+        # old networks still route it). ipaddress counts it as global.
+        if addr.is_site_local:
+            return False
         # An IPv6 address that carries an IPv4 one reaches that IPv4 address:
         # ::ffff:a.b.c.d directly, 64:ff9b::/96 through a DNS64/NAT64 gateway
         # (RFC 6052), 2002::/16 through a 6to4 relay, and ::a.b.c.d and
@@ -964,10 +976,12 @@ class HttpClient:
         if not value:
             return None
         if value.isascii() and value.isdigit():
-            return float(int(value))
+            # float() of a digit string never raises (past 1.8e308 it is inf, which the
+            # wait cap bounds); int() raises past 4,300 digits and float(int) past about 1.8e308.
+            return float(value)
         try:
             moment = email.utils.parsedate_to_datetime(value)
-        except (TypeError, ValueError, IndexError):
+        except (TypeError, ValueError, IndexError, OverflowError):
             return None
         if moment is None:
             return None

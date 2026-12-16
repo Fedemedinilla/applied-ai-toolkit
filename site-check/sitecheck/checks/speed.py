@@ -608,16 +608,18 @@ _MAX_AGE_RE = re.compile(r"(?:^|[,\s])(s-maxage|max-age)\s*=\s*\"?(\d+)", re.IGN
 
 
 def _cache_evidence(resp: "Response") -> list[str]:
-    """The headers of one reload that show a cache at work ("name: value"); empty when none."""
+    """The headers of one reload that show a cache at work ("name: value"); empty when none.
+
+    The value is the site's text: it goes through fmt.sanitize_site_text (120 characters)."""
     found = []
     for name in CACHE_HEADERS:
         for value in resp.header_all(name):
             if "hit" in value.lower():
-                found.append(f"{name}: {value.strip()}")
+                found.append(f"{name}: {fmt.sanitize_site_text(value, 120)}")
     for value in resp.header_all("Age"):
         try:
             if int(value.strip()) > 0:
-                found.append(f"age: {value.strip()}")
+                found.append(f"age: {fmt.sanitize_site_text(value, 120)}")
         except ValueError:
             continue
     for value in resp.header_all("Cache-Control"):
@@ -625,7 +627,7 @@ def _cache_evidence(resp: "Response") -> list[str]:
         if "no-store" in low or "private" in low:
             continue
         if any(int(m.group(2)) > 0 for m in _MAX_AGE_RE.finditer(low)):
-            found.append(f"cache-control: {value.strip()}")
+            found.append(f"cache-control: {fmt.sanitize_site_text(value, 120)}")
     return found
 
 

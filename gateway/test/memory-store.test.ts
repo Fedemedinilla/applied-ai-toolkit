@@ -43,8 +43,9 @@ describe('MemoryUsageStore.totalsForCaps', () => {
   it('an open reservation counts in the bound at the highest price, but not as an unpriced call', async () => {
     const { usage } = stores();
     await usage.record(reservation());
-    // Highest fixture prices are Fable's: 1000 x 10 + 2000 x 50 = 110,000 per million.
-    expect(await usage.totalsForCaps(WINDOWS)).toMatchObject({ userDayUnpriced: 0, userDayBoundUsd: 0.11, monthUnpriced: 0, monthBoundUsd: 0.11 });
+    // Highest fixture prices are Fable's. The estimated input is at the dearest input rate, the
+    // 1-hour cache write: 1000 x 20 + 2000 x 50 = 120,000 per million.
+    expect(await usage.totalsForCaps(WINDOWS)).toMatchObject({ userDayUnpriced: 0, userDayBoundUsd: 0.12, monthUnpriced: 0, monthBoundUsd: 0.12 });
   });
 
   it('a closed reservation does not count: each call counts once', async () => {
@@ -71,7 +72,25 @@ describe('MemoryUsageStore.totalsForCaps', () => {
     expect(await usage.totalsForCaps(WINDOWS)).toMatchObject({ userDayBoundUsd: 1 });
   });
 
+  it('a registered model with no price in force counts at no less than its list price', async () => {
+    // Only Sonnet's fixture price (2/10) is in force; fable-5-1's built-in list price is 10/50.
+    const { usage } = stores(PRICES.filter((p) => p.model === 'claude-sonnet-5-5'));
+    await usage.record(earlierRow({ costUsd: null, modelRequested: 'claude-fable-5-1', modelResponded: 'claude-fable-5-1', inputTokens: 1000, outputTokens: 1000 }));
+    // 1000 x 10 + 1000 x 50 = 60,000 per million, against 12,000 at Sonnet's price.
+    expect(await usage.totalsForCaps(WINDOWS)).toMatchObject({ userDayUnpriced: 1, userDayBoundUsd: 0.06 });
+  });
+
+  it('a low list price does not lower the bound', async () => {
+    const low = { validFrom: '2026-10-01T00:00:00Z', input: 0.0001, output: 0.0001, cacheRead: 0.0001, cacheWrite5m: 0.0001, cacheWrite1h: 0.0001, source: 'test fixture' };
+    const models = { priceRows: () => ['claude-sonnet-5-5', 'claude-fable-5-1'].map((model) => ({ model, ...low })) };
+    const { usage } = createMemoryStores({ prices: PRICES.filter((p) => p.model === 'claude-sonnet-5-5'), models, clock });
+    await usage.record(earlierRow({ costUsd: null, modelRequested: 'claude-fable-5-1', modelResponded: 'claude-fable-5-1', inputTokens: 1000, outputTokens: 1000 }));
+    // Sonnet keeps its price in force, and fable-5-1's low list price only joins the maximum: 1000 x 2 + 1000 x 10.
+    expect(await usage.totalsForCaps(WINDOWS)).toMatchObject({ userDayBoundUsd: 0.012 });
+  });
+
   it('with unpriced rows and no price in force, the bound is null rather than zero', async () => {
+    // The built-in list prices are there, and alone they make no bound.
     const { usage } = stores([]);
     await usage.record(earlierRow({ costUsd: null, modelResponded: 'claude-sonnet-5', inputTokens: 10 }));
     expect(await usage.totalsForCaps(WINDOWS)).toMatchObject({ userDayBoundUsd: null, monthBoundUsd: null });
@@ -82,7 +101,7 @@ describe('MemoryUsageStore.totalsForCaps', () => {
     const own = reservation();
     await usage.record(own);
     await usage.record(reservation());
-    expect(await usage.totalsForCaps({ ...WINDOWS, excludeId: own.id })).toMatchObject({ userDayBoundUsd: 0.11, monthBoundUsd: 0.11 });
+    expect(await usage.totalsForCaps({ ...WINDOWS, excludeId: own.id })).toMatchObject({ userDayBoundUsd: 0.12, monthBoundUsd: 0.12 });
   });
 
   it('rows before the window start do not count for the day, and job rows count whatever their date', async () => {

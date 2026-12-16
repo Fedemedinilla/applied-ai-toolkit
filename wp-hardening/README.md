@@ -10,11 +10,11 @@ PHP 8.1 or newer and Composer. Composer is only for the tests; the plugin itself
 
 ```sh
 cd wp-hardening
-composer install          # PHPUnit 10.5.66, Brain Monkey 2.7.0, Mockery 1.6.15, from composer.lock
+composer install          # PHPUnit 10.5.66, Brain Monkey 2.8.0, Mockery 1.6.15, from composer.lock
 vendor/bin/phpunit        # offline; no WordPress, no database, no network
 ```
 
-The suite stubs WordPress functions with Brain Monkey and uses temporary directories for the file checks, so it needs neither a WordPress install nor a database. On 2026-11-15 it ran 192 tests with 724 assertions on PHP 8.3.6. That run was as root, so the one test that needs an unreadable directory was skipped; it runs under a normal user, as in CI.
+The suite stubs WordPress functions with Brain Monkey and uses temporary directories for the file checks, so it needs neither a WordPress install nor a database. On 2026-12-13 `npm run test:php` ran 194 tests with 735 assertions on PHP 8.3.6. That run was as root, so the one test that needs an unreadable directory was skipped. It runs under a normal user, as in CI, where the `wp-hardening (PHP)` job runs its steps only when `wp-hardening/` or the CI files change.
 
 To try it on a site, copy the folder (without `vendor/`) to `wp-content/plugins/wp-hardening` and activate it. Activation changes nothing. Then:
 
@@ -77,7 +77,7 @@ The file walks stop after 20,000 files, and a walk that stopped early, or hit a 
 
 **The plugin writes only its own option and the login counters.** Settings live in one option, saved only by the settings form and `wp harden apply`/`revert`; the login limiter keeps its counters in transients that expire on their own. A test reads every source file and fails if any file calls a write function outside three places: the settings save, the transients in the login limiter and `delete_option` in `uninstall.php`. The write functions include `file_put_contents`, `fopen`, `unlink`, `chmod`, `insert_with_markers`, `update_option`, `update_site_option`, `update_user_meta`, `wp_insert_post`, `wp_delete_file`, `set_transient`, `$wpdb->query` under any variable name and `WP_Filesystem` methods. The detector itself is tested against sample lines, `$wpdb->query(` among them. Another runs `report()`, `installed()` and the whole audit over a temporary site and checks that no file appeared or changed.
 
-**Settings are validated as header values.** The CSP and the report URI end up in a response header. A value with a line break or another control character is refused and reset to the default, so it never reaches `header()` as a second header. The proxy header must be one of four fixed names. The allowlist keeps valid addresses and ranges and reports each line it drops.
+**Settings are validated as header values.** The CSP and the report URI end up in a response header. A value with a line break or another control character is refused and reset to the default, so it never reaches `header()` as a second header. The proxy header must be empty, which reads `REMOTE_ADDR`, or one of three fixed names. The allowlist keeps valid addresses and ranges and reports each line it drops.
 
 **IPv6 is counted per /64, and mapped IPv4 as IPv4.** One host usually holds a whole /64 and can rotate addresses inside it, so counting per address would give it millions of fresh tries. An address in the `::ffff:a.b.c.d` form is turned back into IPv4 first. Lock keys are a hash of the address bucket, which keeps them under the transient name limit and keeps client addresses out of option names.
 

@@ -8,7 +8,7 @@ From the repository root:
 
 ```sh
 npm ci
-npx vitest run apps/chat-widget                          # offline, no API key, about 5 seconds
+npx vitest run apps/chat-widget                          # offline, no API key
 npx vite build --config apps/chat-widget/vite.config.ts  # writes dist/apps/chat-widget
 node apps/chat-widget/server/serve.ts                    # http://localhost:4331/, after the build
 ```
@@ -21,7 +21,7 @@ One opt-in script sends three questions to the demo tenant through the real hand
 ANTHROPIC_API_KEY=sk-ant-... node apps/chat-widget/server/live-check.ts
 ```
 
-The build writes the loader as `embed/chat.js`, 10.11 kB and 4.15 kB gzipped, with no hash in its name. The panel's script is 5.48 kB. [`csp-build-guard`](../../csp-build-guard/) checks the build against the policy `serve.ts` sends ([`csp-guard.config.json`](csp-guard.config.json)), with no inline script or style and a JavaScript budget per page:
+The build (Vite 8.4.0, measured on 2026-12-13) writes the loader as `embed/chat.js`, 10.11 kB and 4.16 kB gzipped, with no hash in its name. The panel's script is 5.45 kB. [`csp-build-guard`](../../csp-build-guard/) checks the build against the policy `serve.ts` sends ([`csp-guard.config.json`](csp-guard.config.json)), with no inline script or style and a JavaScript budget per page:
 
 ```sh
 node csp-build-guard/cli.ts --dir dist/apps/chat-widget --config apps/chat-widget/csp-guard.config.json
@@ -100,7 +100,7 @@ The two widget routes answer any origin (`Access-Control-Allow-Origin: *`) and r
 
 **Text only.** Every string from the tenant, the visitor or the model is set with `textContent`, and the icons are built with `createElementNS`. A test spies on the `innerHTML`, `outerHTML` and `insertAdjacentHTML` setters during a mount and a reply that both carry an `<img onerror>` payload. The source and the built bundle are also checked for any HTML-parsing call.
 
-**Shadow DOM, styles that pass a strict CSP.** The widget mounts one host element and everything else lives in its shadow root, so the site's CSS cannot restyle the widget and the widget's CSS cannot leak out. Styles are attached as a constructed stylesheet (`adoptedStyleSheets`), and the tenant's color is set through the CSSOM. A policy with no `'unsafe-inline'` in `style-src` blocks a `<style>` element and a `style` attribute, but neither of these. I loaded the demo page under such a policy in Chromium at 360 px wide, in light and dark. The console showed no policy violation, and the page had no horizontal scroll. jsdom has no constructed stylesheets, so the tests exercise the `<style>` fallback.
+**Shadow DOM, styles that pass a strict CSP.** The widget mounts one host element and everything else lives in its shadow root, so the site's CSS cannot restyle the widget and the widget's CSS cannot leak out. Styles are attached as a constructed stylesheet (`adoptedStyleSheets`), and the tenant's color is set through the CSSOM. A policy with no `'unsafe-inline'` in `style-src` blocks a `<style>` element and a `style` attribute, but neither of these. On 2026-12-13 I loaded the demo page from `serve.ts`, which sends such a policy, in headless Chrome 158 at 360 px wide, in light and dark. With the panel open, the console showed no policy violation, and the page had no horizontal scroll. The check ran from a local script that is not in the repository. jsdom has no constructed stylesheets, so the tests exercise the `<style>` fallback.
 
 **Requests a host page cannot turn against the visitor.** Both requests use `credentials: 'omit'`, so no cookie of the widget's origin ever travels. The chat POST is sent as `text/plain`, a CORS simple request with no preflight. The server never relies on a preflight for protection, so skipping it costs nothing and saves a round trip.
 
@@ -143,8 +143,9 @@ curl -u ops:"$CHAT_WIDGET_ADMIN_PASSWORD" -H 'content-type: application/json' \
 | `test/node-http.test.ts` | The Node server over a socket on 127.0.0.1: a request-target the URL parser rejects answers 400 and the server keeps serving |
 | `test/env.test.ts` | The default public URL uses the validated port |
 | `test/build.test.ts` | The production build: the loader adds no globals, has no HTML-parsing call, and uses relative URLs |
+| `test/csp-config.test.ts` | The policy in `csp-guard.config.json` equals the `CSP` that `server/node-http.ts` sends, so the guard and the header cannot drift apart |
 
-140 tests, all offline. [`test/fake-anthropic.ts`](test/fake-anthropic.ts) answers the gateway's real client with server-sent events in the API's format or with an error, and records each request.
+143 tests, all offline (`npx vitest run apps/chat-widget`, 2026-12-13). [`test/fake-anthropic.ts`](test/fake-anthropic.ts) answers the gateway's real client with server-sent events in the API's format or with an error, and records each request.
 
 ## Layout
 

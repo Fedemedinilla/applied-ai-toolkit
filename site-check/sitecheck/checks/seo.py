@@ -939,7 +939,8 @@ def evaluate_vis06(obs: "Observations", ctx: "EvalContext") -> "Finding":
         "twitter_card": bool(card),
         "duplicates": len(titles) > 1 or len(descriptions) > 1 or len(images) > 1,
         "image_status": resp.status if resp is not None else None,
-        "image_type": resp.content_type if resp is not None else None,
+        # The media type is the site's text: sanitized like every other measured value.
+        "image_type": fmt.sanitize_site_text(resp.content_type, 60) if resp is not None and resp.content_type else None,
         "image_width": image.width if image is not None else None,
         "image_height": image.height if image is not None else None,
     }
@@ -1206,10 +1207,10 @@ def evaluate_vis08(obs: "Observations", ctx: "EvalContext") -> "Finding":
         "x_default": has_default,
         "self_reference": has_self,
         "off_site": len(off_site),
-        "bad_status": bad_status,
-        "noindex": noindex,
-        "not_reciprocal": not_reciprocal,
-        "unreachable": unreachable,
+        "bad_status": [fmt.sanitize_site_text(c, 20) for c in bad_status],
+        "noindex": [fmt.sanitize_site_text(c, 20) for c in noindex],
+        "not_reciprocal": [fmt.sanitize_site_text(c, 20) for c in not_reciprocal],
+        "unreachable": [fmt.sanitize_site_text(c, 20) for c in unreachable],
     }
     evidence = [_home_evidence(obs)] + common.optional_evidence(ctx, artifacts.HREFLANG)
     consequence = "Google puede mostrar a cada visitante la versión equivocada"

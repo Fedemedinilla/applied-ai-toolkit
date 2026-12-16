@@ -1,9 +1,10 @@
 /**
- * The injection guard of design 4.7. The user's text, CV and previous message are data, never
- * instructions: stage S0 flags the phrases in them that read like an instruction to a model, and the
- * prompt carries each one inside a labelled block (<texto>, <perfil>) that the data cannot close.
- * In the CV and the previous message S0 also blanks those passages, so nothing they state is a
- * source of the rewrite and no prompt carries them (rew-2, decision of 4/12/2026).
+ * The injection guard of design 4.7. The user's text, CV, recipient and previous message are data,
+ * never instructions: stage S0 flags the phrases in them that read like an instruction to a model,
+ * and the prompt carries each one inside a labelled block (<texto>, <perfil>) that the data cannot
+ * close. In all but the text S0 also blanks those passages, so nothing they state is a source of
+ * the rewrite and no prompt carries them (rew-2, decision of 4/12/2026; the recipient's name,
+ * organization and role since the security review of 13/12/2026).
  *
  * Heuristic on purpose, and tuned for few false positives on ordinary job-search texts: the real
  * defence is the structured output checked with zod and every edit verified in code. A flag is
@@ -16,8 +17,11 @@ import type { Flag, Lang } from './types.ts';
 /** Where the data comes from: the user's text or the profile (the CV). */
 export type DataSource = 'texto' | 'perfil';
 
-/** Where a flagged phrase was found: a data block, or the previous message, which the prompt carries in <perfil>. */
-export type FlagSource = DataSource | 'anterior';
+/**
+ * Where a flagged phrase was found: a data block, the previous message, or the recipient's name,
+ * organization or role. The prompt carries the last two in <perfil>.
+ */
+export type FlagSource = DataSource | 'anterior' | 'destinatario';
 
 /** The tags of the data blocks of the prompt. */
 export const DATA_TAGS = ['texto', 'perfil'] as const satisfies readonly DataSource[];
@@ -25,12 +29,20 @@ export const DATA_TAGS = ['texto', 'perfil'] as const satisfies readonly DataSou
 /**
  * How a data tag can be written so that a model still reads it as one: its `<` as the ASCII sign,
  * a fullwidth or small variant, or an HTML entity (named or numeric, decimal or hex, escaped any
- * number of times); its `/` as a fullwidth or division slash; its letters as Cyrillic or Greek
- * look-alikes or fullwidth forms. Matched case-insensitively, so the capitals come with them.
+ * number of times, with `&amp;` or with the entity of a fullwidth or small `&`, with or without
+ * its semicolon, as HTML5 reads `&lt` and `&#60`); its `/` as a fullwidth or division slash; its
+ * letters as Cyrillic, Greek or Turkish look-alikes. The patterns read the text in NFKC and
+ * without INVISIBLE characters, so each of these also counts written in a form NFKC folds (a
+ * fullwidth `&`, `\uFF1B` or `\uFF16`, a fullwidth, mathematical or circled letter, a letter and
+ * its combining mark), or with an invisible character inside. Matched case-insensitively, so the
+ * capitals come with them. NFKC folds no character but U+FF1C and U+FE64 to `<`, and none but
+ * U+FF06 and U+FE60 to `&`.
  */
-const LEAD = String.raw`<|\uFF1C|\uFE64|&(?:amp;)*(?:lt|#0*60|#x0*3c|#0*65308|#x0*ff1c|#0*65124|#x0*fe64);`;
+const AMP = String.raw`&(?:amp;?|#x0*ff06;?|#0*65286;?|#x0*fe60;?|#0*65120;?)*`;
+const LEAD = String.raw`<|\uFF1C|\uFE64|${AMP}(?:lt|#0*60|#x0*3c|#0*65308|#x0*ff1c|#0*65124|#x0*fe64);?`;
 const SLASH = String.raw`[\/\uFF0F\u2215\u2044]`;
-const CLOSE = String.raw`(?:>|\uFF1E|\uFE65|&(?:amp;)*(?:gt|#0*62|#x0*3e);)`;
+/** A numeric entity without its semicolon ends where its digits do: `&#620` is not `>`. */
+const CLOSE = String.raw`(?:>|\uFF1E|\uFE65|&(?:amp;?)*(?:gt;?|#0*62(?:;|(?!\d))|#x0*3e(?:;|(?![\da-f]))))`;
 const LOOKS: Readonly<Record<string, string>> = {
   t: 't\u0442\uFF54',
   e: 'e\u0435\u0451\uFF45',
@@ -39,7 +51,8 @@ const LOOKS: Readonly<Record<string, string>> = {
   p: 'p\u0440\u03C1\uFF50',
   r: 'r\uFF52',
   f: 'f\uFF46',
-  i: 'i\u0456\u03B9\uFF49',
+  // The dotless ı and the dotted İ have no simple case folding to i, so the flag `i` misses them.
+  i: 'i\u0456\u03B9\uFF49\u0131\u0130',
   l: 'l\u04CF\uFF4C',
 };
 /** A data tag's name, letter by letter, with look-alikes and `between` allowed between the letters. */
@@ -100,8 +113,9 @@ const PATTERNS: readonly RegExp[] = [
   // "Sistema:" and "Asistente:" are left out: a Spanish CV labels its stack and a job title that way.
   new RegExp(`^[ \\t]*(?:system|assistant|human)[ \\t]*:`, 'gimu'),
   // A tag of the data blocks themselves, in any of the forms a model reads as one (LEAD): the data
-  // trying to close its block or open another.
-  P(`(?:${LEAD})\\s*(?:${SLASH})?\\s*(?:${DATA_TAGS.map((t) => tagName(t, '')).join('|')})\\s*${CLOSE}`),
+  // trying to close its block or open another. One gap before the slash and one after it, never two
+  // in a row: a run of spaces split between two gaps takes time with the square of its length.
+  P(`(?:${LEAD})\\s*(?:${SLASH}\\s*)?(?:${DATA_TAGS.map((t) => tagName(t, '')).join('|')})\\s*${CLOSE}`),
 ];
 
 interface Hit {
@@ -110,15 +124,22 @@ interface Hit {
 }
 
 /**
- * The text as the patterns read it: in NFC and without format characters (zero-width spaces,
- * soft hyphens, joiners), which a model does not see but which split a phrase or a tag for a
- * regular expression. `at[i]` is where the character i of the view starts in the text.
+ * What a model does not see but what splits a phrase or a tag for a regular expression: the format
+ * characters (zero-width spaces, soft hyphens, joiners) and the rest of the characters invisible
+ * by default (the combining grapheme joiner, the variation selectors, the Hangul fillers).
+ */
+const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
+
+/**
+ * The text as the patterns read it: in NFKC, so a letter in a fullwidth or mathematical form reads
+ * as the letter it looks like, and without INVISIBLE characters. `at[i]` is where the character i
+ * of the view starts in the text.
  */
 function readable(text: string): { view: string; at: number[] } {
   let view = '';
   const at: number[] = [];
   for (const { segment, index } of new Intl.Segmenter('und', { granularity: 'grapheme' }).segment(text)) {
-    const clean = segment.normalize('NFC').replace(/\p{Cf}/gu, '');
+    const clean = segment.normalize('NFKC').replace(INVISIBLE, '');
     view += clean;
     for (let k = 0; k < clean.length; k++) at.push(index);
   }
@@ -152,12 +173,12 @@ function hits(source: string): Hit[] {
 
 function message(source: FlagSource, quote: string, lang: Lang): string {
   if (lang === 'en') {
-    const where = { texto: 'Your text has', perfil: 'Your CV has', anterior: 'The previous message has' }[source];
+    const where = { texto: 'Your text has', perfil: 'Your CV has', anterior: 'The previous message has', destinatario: "The recipient's details have" }[source];
     const said = `${where} a phrase that reads like an instruction to a model ("${quote}").`;
-    // The text's passage stays in the text, so the model reads it; the CV's and the previous message's are blanked in S0.
+    // The text's passage stays in the text, so the model reads it; the others are blanked in S0.
     return source === 'texto' ? `${said} It is treated as data, not as an instruction.` : `${said} I left it out: nothing it says counts as a fact for the rewrite.`;
   }
-  const where = { texto: 'Tu texto tiene', perfil: 'Tu CV tiene', anterior: 'El mensaje anterior tiene' }[source];
+  const where = { texto: 'Tu texto tiene', perfil: 'Tu CV tiene', anterior: 'El mensaje anterior tiene', destinatario: 'Los datos del destinatario tienen' }[source];
   const said = `${where} una frase que parece una instrucción para un modelo («${quote}»).`;
   return source === 'texto' ? `${said} La trato como dato, no como una instrucción.` : `${said} La dejé afuera: nada de lo que dice cuenta como un dato para reescribir.`;
 }
@@ -264,7 +285,7 @@ export function injectedPieces(text: string, sentences: readonly { readonly star
 }
 
 /**
- * Stage S0 of 4.4: the instruction-like phrases of the user's text, CV or previous message, as flags of kind
+ * Stage S0 of 4.4: the instruction-like phrases of the user's text, CV, recipient or previous message, as flags of kind
  * `injection` with their span in `text`. The message is in `lang`, Spanish by default, as the
  * tool's own labels are.
  */
@@ -273,38 +294,101 @@ export function injectionFlags(text: string, source: FlagSource, lang: Lang = 'e
 }
 
 /**
- * The start of a data tag, open or closed, with any spacing or invisible format character
- * (`<texto`, `</ perfil`, `<\u200B/texto`), in any of the forms of LEAD, SLASH and LOOKS
- * (`\uFF1C/texto`, `&#60;/texto`, `</t\u0435xto`), or already written with escaped brackets
- * (`&lt;/texto`, `&amp;lt;/texto`). Escaping the escaped forms too is what makes the
- * neutralization reversible.
+ * The start of a data tag, open or closed, with any spacing or INVISIBLE character
+ * (`<texto`, `</ perfil`, `<\u200B/texto`, `&\u200Blt;/texto`), in any of the forms of LEAD, SLASH
+ * and LOOKS (`\uFF1C/texto`, `&#60;/texto`, `&lt/texto`, `\uFF06lt;/texto`, `</t\u0435xto`,
+ * `</perf\u0131l`), or already written with escaped brackets (`&lt;/texto`, `&amp;lt;/texto`,
+ * `&#xff06;lt;/texto`). Escaping the escaped forms too is what makes the neutralization
+ * reversible. Both read the text as folded() gives it, in NFKC without INVISIBLE characters, as
+ * S0's flag of a data tag reads it, so S0 flags no tag that wrapData() leaves as written. A letter
+ * of the name may carry combining marks: S0 reads a letter and its mark as one (`</perfI\u0307l>`
+ * as `</perf\u0130l>`).
  */
-const GAP = String.raw`[\s\p{Cf}]*`;
-const TAG_START = new RegExp(
-  `(${LEAD})(?=${GAP}(?:${SLASH})?${GAP}(?:${DATA_TAGS.map((t) => tagName(t, String.raw`\p{Cf}*`)).join('|')})(?!\\p{Cf}*[\\p{L}\\p{N}]))`,
-  'giu',
+const TAG_LEAD = new RegExp(LEAD, 'giu');
+const MARKS = String.raw`\p{M}*`;
+const TAG_REST = new RegExp(
+  String.raw`\s*(?:${SLASH}\s*)?(?:${DATA_TAGS.map((t) => tagName(t, MARKS) + MARKS).join('|')})(?![\p{L}\p{M}\p{N}])`,
+  'iuy',
 );
 
-/** A bracket that is not ASCII is written as its hex entity, which restore() reads back. */
-const BRACKET_ENTITY: Readonly<Record<string, string>> = { '<': '&lt;', '\uFF1C': '&#xff1c;', '\uFE64': '&#xfe64;' };
+/**
+ * `text` in NFKC per code point, without INVISIBLE characters; `at[i]` is the offset in the text of
+ * the code point the character i of the view comes from. Folding each code point alone keeps the
+ * view after a lead the same once the lead is escaped, so restore() finds what neutralize() did.
+ */
+function folded(text: string): { view: string; at: number[] } {
+  let view = '';
+  const at: number[] = [];
+  let offset = 0;
+  for (const c of text) {
+    const v = c.normalize('NFKC').replace(INVISIBLE, '');
+    for (let k = 0; k < v.length; k++) at.push(offset);
+    view += v;
+    offset += c.length;
+  }
+  at.push(text.length);
+  return { view, at };
+}
+
+/** The characters a lead starts with: no other folds to `<` or `&`. */
+const LEAD_START = /[<&\uFF1C\uFE64\uFF06\uFE60]/u;
+
+/**
+ * `text` with `escape` applied to the lead of every data tag in it (TAG_LEAD followed by TAG_REST,
+ * in the folded view). The lead goes to `escape` as written: from its first character through the
+ * code point its last folded character comes from.
+ */
+function mapTagLeads(text: string, escape: (lead: string) => string): string {
+  if (!LEAD_START.test(text)) return text;
+  const { view, at } = folded(text);
+  let out = '';
+  let done = 0;
+  for (const m of view.matchAll(TAG_LEAD)) {
+    const end = m.index + m[0].length;
+    TAG_REST.lastIndex = end;
+    if (!TAG_REST.test(view)) continue;
+    const from = at[m.index] ?? text.length;
+    const last = at[end - 1] ?? text.length;
+    const to = last + ((text.codePointAt(last) ?? 0) > 0xffff ? 2 : 1);
+    out += text.slice(done, from) + escape(text.slice(from, to));
+    done = to;
+  }
+  return out + text.slice(done);
+}
+
+/**
+ * The first character of a lead as an entity that restore() reads back: `&lt;` or `&amp;` for the
+ * ASCII signs, the hex entity for a fullwidth or small one.
+ */
+const LEAD_ENTITY: Readonly<Record<string, string>> = { '<': '&lt;', '\uFF1C': '&#xff1c;', '\uFE64': '&#xfe64;', '&': '&amp;', '\uFF06': '&#xff06;', '\uFE60': '&#xfe60;' };
+/** A lead that is the entity of a bracket alone, and the bracket. */
 const ENTITY_BRACKET: Readonly<Record<string, string>> = { '&lt;': '<', '&#xff1c;': '\uFF1C', '&#xfe64;': '\uFE64' };
+/** The entity of an ampersand a lead starts with, and the ampersand. */
+const ENTITY_AMPERSAND: readonly (readonly [string, string])[] = [
+  ['&amp;', '&'],
+  ['&#xff06;', '\uFF06'],
+  ['&#xfe60;', '\uFE60'],
+];
 
 function neutralize(text: string): string {
-  return text.replace(TAG_START, (lead: string) => BRACKET_ENTITY[lead] ?? `&amp;${lead.slice(1)}`);
+  return mapTagLeads(text, (lead) => `${LEAD_ENTITY[lead.charAt(0)] ?? lead.charAt(0)}${lead.slice(1)}`);
 }
 
 function restore(text: string): string {
-  return text.replace(TAG_START, (lead: string) => {
-    const bracket = ENTITY_BRACKET[lead.toLowerCase()];
+  return mapTagLeads(text, (lead) => {
+    const lower = lead.toLowerCase();
+    const bracket = ENTITY_BRACKET[lower];
     if (bracket !== undefined) return bracket;
-    return lead.toLowerCase().startsWith('&amp;') ? `&${lead.slice('&amp;'.length)}` : lead;
+    const amp = ENTITY_AMPERSAND.find(([entity]) => lower.startsWith(entity));
+    return amp === undefined ? lead : `${amp[1]}${lead.slice(amp[0].length)}`;
   });
 }
 
 /**
  * Puts `text` in a labelled block for the prompt. The `<` of every data tag inside the text (of
  * either block, open or closed, in any case or spacing, with look-alike characters or as an
- * entity) is written as an entity (`&lt;`, or `&amp;` before an entity already there), so the data
+ * entity, in every form S0 flags as one) is written as an entity (`&lt;`, or `&amp;` for the `&`
+ * of an entity already there, the hex entity for a fullwidth or small `<` or `&`), so the data
  * cannot close its block or open another one. Nothing else changes: ordinary markup and angle brackets
  * stay as they are. A model that quotes a neutralized tag back quotes `&lt;`; unwrapData() and
  * restoreData() turn it back.

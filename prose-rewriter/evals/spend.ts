@@ -15,9 +15,11 @@
  *   A reservation and a settlement each hold a lock file next to the ledger (created with O_EXCL)
  *   from the read to the rename, so two runs at once (two terminals, a run next to a CI job)
  *   neither pass the cap together nor overwrite each other's spend. A lock older than
- *   LOCK_STALE_MS was left by a run that died holding it and is taken over; a lock that stays
- *   fresh past LOCK_WAIT_MS refuses the call. A file it cannot parse is an error, never
- *   overwritten: the budget fails closed.
+ *   LOCK_STALE_MS whose process is gone is taken over; any other lock that stays past LOCK_WAIT_MS
+ *   refuses the call, and a run that lost its lock writes nothing. A stale lock whose PID the system
+ *   has since given to a process that runs (the new run's own included) looks held: it is never
+ *   taken over, and every run refuses until the lock file is deleted by hand. A file it cannot
+ *   parse is an error, never overwritten: the budget fails closed.
  * - budgetedGateway(): before every call it reserves the call's worst case (estimateInputTokens of
  *   the request at the highest input rate in force, plus maxTokens at the highest output rate in
  *   force, across every model, because a server-side fallback can answer on another one) and
@@ -33,7 +35,7 @@
  * first one instead of failing every later piece the same way.
  */
 import { randomUUID } from 'node:crypto';
-import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, linkSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { z } from 'zod';
@@ -114,7 +116,11 @@ interface LedgerFile {
   months: Record<string, MonthEntry>;
 }
 
-/** A lock this old was left by a process that died holding it: one ledger write takes milliseconds. */
+/**
+ * A lock this old whose process is gone was left by a run that died holding it: one ledger write
+ * takes milliseconds. A lock whose process still runs is never taken over, however old: that run
+ * may be paused (Ctrl-Z, a laptop asleep) between its read and its write.
+ */
 export const LOCK_STALE_MS = 10_000;
 /** How long a reservation or a settlement waits for another run's lock before it gives up. */
 export const LOCK_WAIT_MS = 5_000;
@@ -123,16 +129,71 @@ const sleep = (ms: number): void => {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 };
 
-/** Runs `fn` while holding `${path}.lock`. Synchronous, like the ledger operations it wraps. */
-function withLock<T>(path: string, fn: () => T): T {
+const missing = (error: unknown): boolean => (error as NodeJS.ErrnoException).code === 'ENOENT';
+
+/** Whether the process a lock names still runs. A lock that names none is judged by its age alone. */
+function holderAlive(content: string): boolean {
+  const pid = Number.parseInt(content, 10);
+  if (!(Number.isSafeInteger(pid) && pid > 0)) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM: the process exists and belongs to another user.
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/**
+ * Takes a stale lock out of the way by moving it to a name of its own, then reads what it moved.
+ * Of two runs that judged the same lock stale, the second moves the lock the first one has just
+ * taken: it sees the content differ from the one it judged and links the lock back, unless a third
+ * run has taken a new one meanwhile (that one then holds it, and the first writes nothing).
+ */
+function takeOver(lock: string, judged: string): void {
+  const aside = `${lock}.${randomUUID()}.stale`;
+  try {
+    renameSync(lock, aside);
+  } catch (error) {
+    if (missing(error)) return;
+    throw error;
+  }
+  try {
+    if (readFileSync(aside, 'utf8') !== judged) {
+      try {
+        linkSync(aside, lock);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      }
+    }
+  } finally {
+    rmSync(aside, { force: true });
+  }
+}
+
+/**
+ * Runs `fn` while holding `${path}.lock`. Synchronous, like the ledger operations it wraps. The lock
+ * holds this process's PID and a token of this call. `fn` gets `held`, which throws unless the lock
+ * still holds that token: the ledger calls it right before its rename, so a run whose lock was taken
+ * writes nothing. The lock is removed at the end only while it is still this call's own.
+ */
+function withLock<T>(path: string, fn: (held: () => void) => T): T {
   const lock = `${path}.lock`;
+  const own = `${process.pid} ${randomUUID()}\n`;
+  const mine = (): boolean => {
+    try {
+      return readFileSync(lock, 'utf8') === own;
+    } catch {
+      return false;
+    }
+  };
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const deadline = Date.now() + LOCK_WAIT_MS;
   for (;;) {
     try {
       const fd = openSync(lock, 'wx', 0o600);
       try {
-        writeSync(fd, `${process.pid}\n`);
+        writeSync(fd, own);
       } finally {
         closeSync(fd);
       }
@@ -141,23 +202,27 @@ function withLock<T>(path: string, fn: () => T): T {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
     }
     let age: number;
+    let content: string;
     try {
       age = Date.now() - statSync(lock).mtimeMs;
+      content = readFileSync(lock, 'utf8');
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+      if (missing(error)) continue;
       throw error;
     }
-    if (age > LOCK_STALE_MS) {
-      rmSync(lock, { force: true });
+    if (age > LOCK_STALE_MS && !holderAlive(content)) {
+      takeOver(lock, content);
       continue;
     }
     if (Date.now() > deadline) throw new Error(`spend ledger ${path} is locked by another run (${lock}); retry when it ends, or delete the lock file if no run is going`);
     sleep(2 + Math.floor(Math.random() * 8));
   }
   try {
-    return fn();
+    return fn(() => {
+      if (!mine()) throw new Error(`spend ledger ${path}: another run took this run's lock (${lock}) before it wrote; nothing was written, retry`);
+    });
   } finally {
-    rmSync(lock, { force: true });
+    if (mine()) rmSync(lock, { force: true });
   }
 }
 
@@ -247,11 +312,13 @@ export function openLedger(options: LedgerOptions): SpendLedger {
     }
     return parseLedger(raw, path);
   };
-  const write = (file: LedgerFile): void => {
+  /** `held` is withLock's: it throws, and nothing replaces the ledger, if the lock is no longer this run's. */
+  const write = (file: LedgerFile, held: () => void): void => {
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     const temp = `${path}.${process.pid}.${randomUUID()}.tmp`;
     try {
       writeFileSync(temp, `${JSON.stringify(file, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
+      held();
       renameSync(temp, path);
     } catch (error) {
       rmSync(temp, { force: true });
@@ -276,7 +343,7 @@ export function openLedger(options: LedgerOptions): SpendLedger {
     },
     reserve(worstUsd) {
       if (!(Number.isFinite(worstUsd) && worstUsd >= 0)) throw new Error(`a reservation is a US$ amount from 0 up, got ${worstUsd}`);
-      return withLock(path, () => {
+      return withLock(path, (held) => {
         const file = read();
         const month = spendMonth(clock.now(), zone);
         const e = entry(file, month);
@@ -287,19 +354,19 @@ export function openLedger(options: LedgerOptions): SpendLedger {
         }
         const id = randomUUID();
         e.open[id] = { micros: m, at: clock.now().toISOString() };
-        write(file);
+        write(file, held);
         return { id, month, micros: m };
       });
     },
     settle(r, cost) {
       if (!(Number.isFinite(cost) && cost >= 0)) throw new Error(`a settled cost is a US$ amount from 0 up, got ${cost}`);
-      withLock(path, () => {
+      withLock(path, (held) => {
         const file = read();
         const e = entry(file, r.month);
         delete e.open[r.id];
         e.settledMicros += micros(cost);
         e.calls += 1;
-        write(file);
+        write(file, held);
       });
     },
   };

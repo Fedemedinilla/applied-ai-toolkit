@@ -454,7 +454,7 @@ describe('caps: a reached cap does not call the API', () => {
 
       const error = await failure(gateway.structured(Triage, REQUEST));
       expect(error).toBeInstanceOf(CapError);
-      expect(error).toMatchObject({ code: 'cap_daily_user', spentUsd: 10.31, unpricedBoundUsd: 0.81, capUsd: 10 });
+      expect(error).toMatchObject({ code: 'cap_daily_user', spentUsd: 10.32, unpricedBoundUsd: 0.82, capUsd: 10 });
       expect(api.requests).toHaveLength(0);
       // Its own reservation is closed with a zero-usage row; only the other call's stays open.
       expect(harness.calls).toMatchObject([{ costUsd: 9.5 }, { costUsd: 0, errorCode: 'cap_daily_user', modelResponded: null }]);
@@ -946,11 +946,11 @@ describe('the ledger', () => {
     for (let i = 0; i < 20 && !(last instanceof CapError); i += 1) last = await failure(gateway.structured(Triage, REQUEST));
 
     expect(last).toBeInstanceOf(CapError);
-    // Each reservation is worth the estimated input at 10 and 16,000 output at 50 per million (the
-    // model that will answer is unknown, so the highest price): just over US$0.80, against the
-    // US$0.0064 the call really cost.
+    // Each reservation is worth the estimated input at 20 (the dearest input rate, a 1-hour cache
+    // write) and 16,000 output at 50 per million (the model that will answer is unknown, so the
+    // highest price): just over US$0.80, against the US$0.0064 the call really cost.
     const estimated = harness.ledger[0]?.estimatedInputTokens ?? 0;
-    const perReservation = (estimated * 10 + 16_000 * 50) / 1_000_000;
+    const perReservation = (estimated * 20 + 16_000 * 50) / 1_000_000;
     expect(requests).toHaveLength(Math.ceil(10 / perReservation));
     expect(harness.openReservations).toHaveLength(requests.length);
     expect(harness.calls).toEqual([]);
@@ -1114,7 +1114,7 @@ describe('cuts: what a cut call may have spent counts toward the caps', () => {
     expect(last).toBeInstanceOf(CapError);
     const estimated = harness.calls[0]?.estimatedInputTokens ?? 0;
     expect(estimated).toBeGreaterThan(0);
-    const perCut = (estimated * 10 + MAX_TOKENS_WITHOUT_STREAMING * 50) / 1_000_000;
+    const perCut = (estimated * 20 + MAX_TOKENS_WITHOUT_STREAMING * 50) / 1_000_000;
     expect(requests).toHaveLength(Math.ceil(10 / perCut));
     expect(harness.calls.every((row) => row.incomplete && row.costUsd === null && row.modelResponded === null)).toBe(true);
     expect(last).toMatchObject({ code: 'cap_daily_user', unpricedBoundUsd: Math.round(requests.length * perCut * 1_000_000) / 1_000_000 });

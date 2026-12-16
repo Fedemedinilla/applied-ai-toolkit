@@ -19,9 +19,9 @@ export interface ContractStores {
   readonly prices: PriceStore;
 }
 
-/** The fixtures of fake-stores.ts: its tasks, caps and accounts, with or without its prices. */
+/** The fixtures of fake-stores.ts: its tasks, caps and accounts, with all, some or none of its prices. */
 export interface ContractSeed {
-  readonly prices: typeof PRICES | readonly [];
+  readonly prices: readonly (typeof PRICES)[number][];
   readonly tasks: typeof TASKS | readonly [];
   readonly globalCaps: typeof GLOBAL_CAPS;
   readonly accounts: Readonly<Record<string, typeof NO_OWN_CAPS>>;
@@ -34,7 +34,7 @@ function row(partial: Partial<UsageRow> = {}): UsageRow {
   return rest;
 }
 
-/** A reservation worth 0.81 at the highest fixture prices: 1000 x 10 + 16000 x 50 per million. */
+/** A reservation worth 0.82 at the highest fixture prices: 1000 x 20 (the 1-hour cache write) + 16000 x 50 per million. */
 function reservation(partial: Partial<UsageRow> = {}): UsageRow {
   return row({ reservation: true, modelResponded: null, costUsd: null, stopReason: null, durationMs: null, incomplete: true, estimatedInputTokens: 1000, maxTokens: 16_000, ...partial });
 }
@@ -111,7 +111,7 @@ export function describeStoreContract(name: string, open: (seed: ContractSeed) =
       it('an open reservation counts in the bound at the highest price, and not as an unpriced call', async () => {
         const { usage } = await open(SEED);
         await usage.record(reservation());
-        expect(await totals(usage, windows())).toMatchObject({ userDayUsd: 0, userDayUnpriced: 0, userDayBoundUsd: 0.81, monthBoundUsd: 0.81 });
+        expect(await totals(usage, windows())).toMatchObject({ userDayUsd: 0, userDayUnpriced: 0, userDayBoundUsd: 0.82, monthBoundUsd: 0.82 });
       });
 
       it('a closed reservation does not count: the call counts once, at what its closing row says', async () => {
@@ -136,8 +136,26 @@ export function describeStoreContract(name: string, open: (seed: ContractSeed) =
         const mine = reservation();
         await usage.record(mine);
         await usage.record(reservation());
-        expect(await totals(usage, windows({ excludeId: mine.id }))).toMatchObject({ userDayBoundUsd: 0.81 });
-        expect(await totals(usage, windows())).toMatchObject({ userDayBoundUsd: 1.62 });
+        expect(await totals(usage, windows({ excludeId: mine.id }))).toMatchObject({ userDayBoundUsd: 0.82 });
+        expect(await totals(usage, windows())).toMatchObject({ userDayBoundUsd: 1.64 });
+      });
+
+      it('a registered model with no price in force counts at no less than its list price', async () => {
+        // Only Sonnet's fixture price (2/10) is in force, and no task uses another model.
+        const { usage } = await open({ ...SEED, prices: PRICES.filter((p) => p.model === 'claude-sonnet-5-5'), tasks: [] });
+        await usage.record(row({ costUsd: null, modelRequested: 'claude-fable-5-1', modelResponded: 'claude-fable-5-1', inputTokens: 1000, outputTokens: 1000 }));
+        // fable-5-1's built-in list price is 10/50: 1000 x 10 + 1000 x 50 = 60,000 per million.
+        // At the highest price in force alone it would be 1000 x 2 + 1000 x 10 = 12,000.
+        expect(await totals(usage, windows())).toMatchObject({ userDayUnpriced: 1, userDayBoundUsd: 0.06, monthBoundUsd: 0.06 });
+      });
+
+      it('an open reservation takes the dearest input rate of a list price too', async () => {
+        // Only Sonnet's fixture price (input 2, 1-hour cache write 4, output 10) is in force. The
+        // dearest input rate is fable-5-1's built-in list price for a 1-hour cache write, 20, and
+        // its output is 50: 1000 x 20 + 16000 x 50 = 820,000 per million.
+        const { usage } = await open({ ...SEED, prices: PRICES.filter((p) => p.model === 'claude-sonnet-5-5'), tasks: [] });
+        await usage.record(reservation());
+        expect(await totals(usage, windows())).toMatchObject({ userDayUnpriced: 0, userDayBoundUsd: 0.82, monthBoundUsd: 0.82 });
       });
 
       it('with unpriced rows and no price in force, the bound is null and never zero', async () => {
@@ -182,8 +200,8 @@ export function describeStoreContract(name: string, open: (seed: ContractSeed) =
         const reserve = reserveIn(usage);
         await usage.record(row({ costUsd: 2 }));
         expect(UsageTotals.parse(await reserve(reservation(), windows()))).toMatchObject({ userDayUsd: 2, userDayBoundUsd: 0 });
-        expect(UsageTotals.parse(await reserve(reservation(), windows()))).toMatchObject({ userDayUsd: 2, userDayBoundUsd: 0.81 });
-        expect(await totals(usage, windows())).toMatchObject({ userDayBoundUsd: 1.62 });
+        expect(UsageTotals.parse(await reserve(reservation(), windows()))).toMatchObject({ userDayUsd: 2, userDayBoundUsd: 0.82 });
+        expect(await totals(usage, windows())).toMatchObject({ userDayBoundUsd: 1.64 });
       });
 
       it('the same id twice writes one reservation and returns the totals both times', async () => {
@@ -192,14 +210,14 @@ export function describeStoreContract(name: string, open: (seed: ContractSeed) =
         const once = reservation();
         expect(UsageTotals.parse(await reserve(once, windows()))).toMatchObject({ userDayBoundUsd: 0 });
         expect(UsageTotals.parse(await reserve(once, windows()))).toMatchObject({ userDayBoundUsd: 0 });
-        expect(await totals(usage, windows())).toMatchObject({ userDayBoundUsd: 0.81 });
+        expect(await totals(usage, windows())).toMatchObject({ userDayBoundUsd: 0.82 });
       });
 
       it('reservations that race are put in order: each one sees a different number before it', async () => {
         const { usage } = await open(SEED);
         const reserve = reserveIn(usage);
         const seen = await Promise.all(Array.from({ length: 20 }, async () => UsageTotals.parse(await reserve(reservation(), windows())).userDayBoundUsd));
-        const before = seen.map((bound) => Math.round((bound ?? -1) / 0.81)).sort((a, b) => a - b);
+        const before = seen.map((bound) => Math.round((bound ?? -1) / 0.82)).sort((a, b) => a - b);
         // Without the ordering, calls that start together would all see the same count.
         expect(before).toEqual(Array.from({ length: 20 }, (_, index) => index));
       });
@@ -208,7 +226,7 @@ export function describeStoreContract(name: string, open: (seed: ContractSeed) =
         const { usage } = await open(SEED);
         const reserve = reserveIn(usage);
         await reserve(reservation({ jobId: JOB }), windows({ jobId: JOB }));
-        expect(UsageTotals.parse(await reserve(reservation({ jobId: JOB }), windows({ jobId: JOB })))).toMatchObject({ jobUsd: 0, jobBoundUsd: 0.81 });
+        expect(UsageTotals.parse(await reserve(reservation({ jobId: JOB }), windows({ jobId: JOB })))).toMatchObject({ jobUsd: 0, jobBoundUsd: 0.82 });
       });
     });
   });

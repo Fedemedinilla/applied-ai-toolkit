@@ -1,6 +1,7 @@
 // F6a step 3: the spend ledger, the budgeted gateway, the cost report and the eval CLI core,
 // offline, over the scripted gateway. No key, no network; every ledger lives in a temp folder.
 import { spawn } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -171,13 +172,24 @@ describe('the spend ledger', () => {
   it('takes over a lock left by a run that died holding it', () => {
     const path = tempLedger();
     mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(`${path}.lock`, '1\n');
+    // The PID of a process that has exited: a lock whose process still runs is never taken over.
+    writeFileSync(`${path}.lock`, `${spawnSync(process.execPath, ['-e', '']).pid}\n`);
     const old = new Date(Date.now() - LOCK_STALE_MS - 1000);
     utimesSync(`${path}.lock`, old, old);
     const ledger = openLedger({ path, monthlyCapUsd: 20, clock: fixed });
     ledger.settle(ledger.reserve(1), 1);
     expect(ledger.month()).toMatchObject({ spentUsd: 1, calls: 1 });
     expect(existsSync(`${path}.lock`)).toBe(false);
+  });
+
+  it('writes nothing, and leaves the lock alone, when another run took its lock before it wrote', () => {
+    const path = tempLedger();
+    const other = `${process.pid} another run\n`;
+    // The clock is read between the ledger's read and its write: there another run takes the lock.
+    const ledger = openLedger({ path, monthlyCapUsd: 20, clock: { now: () => (writeFileSync(`${path}.lock`, other), NOW) } });
+    expect(() => ledger.reserve(1)).toThrow(/took this run's lock/);
+    expect(readdirSync(dirname(path))).toEqual(['eval-spend.json.lock']);
+    expect(readFileSync(`${path}.lock`, 'utf8')).toBe(other);
   });
 
   it('fails closed on a file it cannot read, and never overwrites it', () => {

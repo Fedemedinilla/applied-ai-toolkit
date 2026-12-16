@@ -91,7 +91,15 @@ from .observations import (
 from .requestlog import utc_now_iso
 from .robots import RobotsState, classify_response, parse_robots
 from .scope import STANDARD_SITEMAP_PATHS, Purpose, ScopeError
-from .sitemapfeed import DocKind, looks_like_sitemap, parse_feed, parse_sitemap, sitemap_body, wordpress_version_from_generator
+from .sitemapfeed import (
+    GZIP_MAGIC,
+    DocKind,
+    looks_like_sitemap,
+    parse_feed,
+    parse_sitemap,
+    sitemap_body,
+    wordpress_version_from_generator,
+)
 from .wpapi import core_version_from_assets
 
 if TYPE_CHECKING:
@@ -160,7 +168,7 @@ def _store_response(services: "Services", resp: Response, body_name: str | None,
         if services.artifacts.put_text(headers_name, text):
             headers_written = headers_name
     if body_name and resp.body_read:
-        if services.artifacts.put_bytes(body_name, resp.body):
+        if services.artifacts.put_bytes(body_name, resp.body, content_type=resp.header("Content-Type")):
             body_written = body_name
     return body_written, headers_written
 
@@ -650,6 +658,17 @@ def _fetch_sitemap(services: "Services", obs: Observations, url: str, *, declare
     return sf
 
 
+def _put_sitemap(services: "Services", name: str, sf: SitemapFetch) -> bool:
+    """Store ``sf.evidence_body`` under ``name``, with the Content-Type that says how the tool read it.
+
+    A gunzipped .xml.gz is read as UTF-8 (_fetch_sitemap), so it gets none.
+    """
+    assert sf.response is not None and sf.evidence_body is not None
+    gzipped = bytes(sf.response.body[:2]) == GZIP_MAGIC
+    content_type = None if gzipped else sf.response.header("Content-Type")
+    return services.artifacts.put_bytes(name, sf.evidence_body, content_type=content_type)
+
+
 def _fetch_child(services: "Services", obs: Observations, parent: SitemapFetch) -> None:
     if not parent.valid or parent.doc is None or parent.doc.kind is not DocKind.SITEMAPINDEX or not parent.doc.locs:
         return
@@ -657,7 +676,7 @@ def _fetch_child(services: "Services", obs: Observations, parent: SitemapFetch) 
     if services.guard.admit_sitemap_child(child_url):
         parent.child = _fetch_sitemap(services, obs, child_url, declared=parent.declared, purpose=Purpose.SITEMAP_CHILD)
         if parent.child.response is not None and parent.child.evidence_body is not None:
-            services.artifacts.put_bytes(art.SITEMAP_CHILD, parent.child.evidence_body)
+            _put_sitemap(services, art.SITEMAP_CHILD, parent.child)
     else:
         _note_skip(obs, Purpose.SITEMAP_CHILD, child_url, "off-site")
 
@@ -674,7 +693,7 @@ def fetch_robots_and_sitemaps(services: "Services", obs: "Observations") -> None
     parsed = parse_robots(resp.text()[0]) if state is RobotsState.OK else None
     obs.robots = RobotsFetch(url=robots_url, response=resp, state=state, parsed=parsed)
     if resp.status is not None and resp.body_read:
-        services.artifacts.put_bytes(art.ROBOTS, resp.body)
+        services.artifacts.put_bytes(art.ROBOTS, resp.body, content_type=resp.header("Content-Type"))
 
     if state is not RobotsState.OK or parsed is None:
         _note_skip(obs, Purpose.SITEMAP, "", f"robots-{state.value}")
@@ -688,7 +707,7 @@ def fetch_robots_and_sitemaps(services: "Services", obs: "Observations") -> None
         sf = _fetch_sitemap(services, obs, admitted[0], declared=True, purpose=Purpose.SITEMAP)
         obs.sitemaps.append(sf)
         if sf.response is not None and sf.evidence_body is not None:
-            stored = services.artifacts.put_bytes(art.SITEMAP, sf.evidence_body)
+            stored = _put_sitemap(services, art.SITEMAP, sf)
         _fetch_child(services, obs, sf)
         return
 
@@ -700,7 +719,7 @@ def fetch_robots_and_sitemaps(services: "Services", obs: "Observations") -> None
             break
         if sf.valid:
             if sf.response is not None and sf.evidence_body is not None and not stored:
-                stored = services.artifacts.put_bytes(art.SITEMAP, sf.evidence_body)
+                stored = _put_sitemap(services, art.SITEMAP, sf)
             _fetch_child(services, obs, sf)
             break
 
@@ -724,7 +743,7 @@ def fetch_feed(services: "Services", obs: "Observations") -> None:
         doc = parse_feed(resp.text()[0])
         feed.doc = doc if doc.kind in (DocKind.RSS, DocKind.ATOM) else None
     if resp.status is not None and resp.body_read:
-        services.artifacts.put_bytes(art.FEED, resp.body)
+        services.artifacts.put_bytes(art.FEED, resp.body, content_type=resp.header("Content-Type"))
     obs.feed = feed
 
 

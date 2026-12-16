@@ -8,7 +8,7 @@ From the repository root:
 
 ```sh
 npm ci
-npx vitest run deterministic-sim                  # offline, about 2.5 seconds
+npx vitest run deterministic-sim                  # offline
 npm run check                                     # tsc --noEmit, strict
 node deterministic-sim/batch.ts --runs 10000      # batch report with the reference policy
 node deterministic-sim/batch.ts --runs 1000 --dice 5 --seed-prefix lab --json
@@ -61,7 +61,7 @@ After round twenty each chip left is worth one point. Every number above lives i
 
 **The syntax tree, not lines of text.** [`test/purity.test.ts`](test/purity.test.ts) parses every file in `src/` with the TypeScript compiler. It allows `Math` only as a direct access to an integer-safe member (`floor`, `max`, `imul` and a few more), so `Math.random`, `Math.pow`, the float transcendentals, an alias such as `const M = Math` and a computed `Math['random']` all fail. It also fails on `**`, `Date`, `performance`, timers, `crypto`, `process`, DOM globals, `fetch` and the other network globals, `import.meta`, `structuredClone`, `Intl` and the `toLocale*` and `localeCompare` methods. The same goes for `import()`, `eval` and `Function`, any import that is not a relative path or that leaves `src/`, fallback numbers, `any`, `as unknown as` (also parenthesised or written with angle brackets) and `@ts-` directives. The source matched regular expressions against lines. That flagged `**` inside a string or a comment, and it missed a call split across two lines. The test also runs the scanner on 48 snippets it must catch and 8 it must leave alone.
 
-**Batches are integers too.** `runBatch` reports min, max, nearest-rank percentiles, the mean times 100 rounded half to even, and a histogram. A float mean would be hashed with all its digits and printed rounded, so two reports could show the same figure under different hashes. With integers the hash covers exactly what is shown. The report is a function of its options, and `reportHash` makes that checkable. The 1,000-run reference batch below gave report hash `872e88eea3451bb8...` in Node 24 and in a Web Worker in headless Chromium.
+**Batches are integers too.** `runBatch` reports min, max, nearest-rank percentiles, the mean times 100 rounded half to even, and a histogram. A float mean would be hashed with all its digits and printed rounded, so two reports could show the same figure under different hashes. With integers the hash covers exactly what is shown. The report is a function of its options, and `reportHash` makes that checkable. On 2026-12-13 the 1,000-run batch with the reference policy (`node deterministic-sim/batch.ts --runs 1000`, seeds `batch-0` to `batch-999`) gave report hash `872e88eea3451bb8...` in Node 24 and in a Web Worker in headless Chrome 158.
 
 ## Batch figures
 
@@ -144,7 +144,7 @@ test/                Vitest suites, golden runs (protected)
 ## Limits
 
 - **The hashes detect changes, not forgery.** Anyone can edit a run file and recompute both hashes. They show that a file was changed or that the rules moved under it. Trusting a reported score means replaying its inputs on a machine you control, which `verifyRun` does in one call; signing files would need a key this folder does not have.
-- **Hashing costs time.** Each stream of each step runs one SHA-256, so a 21-step run computes 42. On this machine 10,000 runs took 4.8 seconds in Node 24 and 1,000 runs took 363 to 542 ms in a Chromium worker. A faster mixer would do for seeding; SHA-256 was kept so one primitive covers seeding and hashing.
+- **Hashing costs time.** Each step seeds the house stream and, on a roll, the dice stream, with one SHA-256 each. A 21-step run under dice-1 computes 21 to 39 of them, and 33 with the reference policy. On 2026-12-13, on 4 cores of a 2.10 GHz Xeon shared with other jobs, 10,000 runs took 3.0 to 3.5 seconds in Node 24.22.3. In a Web Worker in headless Chrome 158, 1,000 runs took 224 to 283 ms. A faster mixer would do for seeding; SHA-256 was kept so one primitive covers seeding and hashing.
 - **One player, one ruleset.** There is no opponent, no hidden information and no dice-2 yet. The versioning path is tested only by refusing unknown versions.
 - **Canonical JSON covers a subset.** No BigInt, no Date, no Map. That is enough for states and records, which are plain JSON by design.
 - **The reference policy is a baseline, not a solver.** It ignores the house mood and the round number.

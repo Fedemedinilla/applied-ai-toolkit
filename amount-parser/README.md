@@ -9,7 +9,7 @@ No model and no runtime dependencies, and `src/` is browser-safe. Extracted from
 From the repository root:
 
 ```sh
-npx vitest run amount-parser                                  # offline, about a second
+npx vitest run amount-parser                                  # offline
 echo "vendí 3 docenas a 12 mil la docena" | node amount-parser/cli.ts
 node amount-parser/cli.ts "vendí 5 tortas a 8000" "gasté 30 y pico de lucas"
 node amount-parser/bench.ts                                   # µs per phrase over the corpus
@@ -38,7 +38,7 @@ if (r?.ambiguous) askTheUser(r.reason, r.spans);
 
 ## Why this is not a model call
 
-- **Cost.** It runs on every sentence a user types or dictates, in the browser. About 27 µs per phrase on Node 24 (`node amount-parser/bench.ts`, three runs). A model call per entry costs money and a network round trip.
+- **Cost.** It runs on every sentence a user types or dictates, in the browser. On 2026-12-13, `node amount-parser/bench.ts` gave 23 to 41 µs per phrase over the 194 corpus phrases in 24 runs on Node 24.22.3. The 4 cores were shared with other jobs, at load averages from 1 to 17. A model call per entry costs money and a network round trip.
 - **Determinism.** The same sentence always gives the same number. A model gives a number that is right most of the time, and nobody knows which entries were the other times until the books do not add up.
 - **A person can audit it.** Every result says which words it came from (`spans`) and how it was computed (`literal`: "3 x 12 mil", "80 mil - 20%"). When it is wrong, the rule that fired can be found and fixed, and the fix is checked against every phrase in the corpus.
 
@@ -149,11 +149,11 @@ npm run bench:compare    # compares the run with test/bench/baseline.json; exit 
 
 | Bench | One iteration | Median |
 | --- | --- | --- |
-| `amount-parser/parse-corpus` | `parseAmount` over the 165 corpus phrases | 3.30 ms (20 µs per phrase) |
+| `amount-parser/parse-corpus` | `parseAmount` over the corpus (165 phrases when measured; 194 now) | 3.30 ms (20 µs per phrase) |
 
 Measured on 2026-11-14 with Node 24.22.1 on 4 cores of a shared cloud container (Intel Xeon at 2.30 GHz). The milliseconds are that machine's on that day; [`test/bench/README.md`](../test/bench/README.md) explains how a run is compared with the baseline on another machine, and the limits of that comparison.
 
-`test/parse.bench.ts` is the bench the comparison reads. `node amount-parser/bench.ts` is the older standalone script, kept for a number without Vitest; the 27 µs per phrase quoted above is its number, from an earlier run.
+`test/parse.bench.ts` is the bench the comparison reads. `node amount-parser/bench.ts` is the older standalone script, kept for a number without Vitest; the 23 to 41 µs per phrase quoted above are its numbers.
 
 ## Limits
 

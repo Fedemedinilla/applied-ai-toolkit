@@ -203,6 +203,8 @@ export async function createFakeSupabase(options: FakeSupabaseOptions = {}): Pro
     throw new Error(`createFakeSupabase: url must be an origin such as http://supabase.test, not ${url}`);
   }
   const origin = parsedUrl.origin;
+  /** The Requests of the calls still waiting, held so their signals stay linked (see fetch). */
+  const inFlight = new Set<readonly [Parameters<typeof fetch>[0], Request]>();
   const publishableKey = options.publishableKey ?? 'sb_publishable_fake';
   const otpCode = options.otpCode ?? '123456';
   const seeded = options.users ?? [DEFAULT_USER];
@@ -423,40 +425,49 @@ export async function createFakeSupabase(options: FakeSupabaseOptions = {}): Pro
     },
     fetch: async (input, init) => {
       const request = new Request(input, init);
-      // The Request merges the signal of `init` and of a Request passed as `input`. A constructed
-      // Request always has one, and nothing public tells whether the caller gave it, so a Request
-      // passed as `input` always counts as carrying the caller's signal. With knobs.hang, a Request
-      // built without a signal therefore waits until the test times out; only a string or URL input
-      // with no init.signal fails at once.
-      const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : null);
-      const signal = callerSignal === null ? null : request.signal;
-      // Like Node's fetch: with the signal already aborted, nothing goes out.
-      if (signal?.aborted) throw abortReason(signal);
-      const target = new URL(request.url);
-      if (target.origin !== origin) throw new TypeError(`fetch failed: the fake only answers ${origin}, not ${target.origin}`);
-      fake.calls.push(`${request.method} ${target.pathname}`);
-      const recorded = await record(request, target);
-      fake.requests.push(recorded);
+      // Undici links a Request's signal to its parent's only while the Request object is alive. Node's
+      // fetch holds the request until the call settles; the fake does the same, or a garbage collection
+      // during a hung or delayed call drops the link and the call never aborts.
+      const held = [input, request] as const;
+      inFlight.add(held);
+      try {
+        // The Request merges the signal of `init` and of a Request passed as `input`. A constructed
+        // Request always has one, and nothing public tells whether the caller gave it, so a Request
+        // passed as `input` always counts as carrying the caller's signal. With knobs.hang, a Request
+        // built without a signal therefore waits until the test times out; only a string or URL input
+        // with no init.signal fails at once.
+        const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : null);
+        const signal = callerSignal === null ? null : request.signal;
+        // Like Node's fetch: with the signal already aborted, nothing goes out.
+        if (signal?.aborted) throw abortReason(signal);
+        const target = new URL(request.url);
+        if (target.origin !== origin) throw new TypeError(`fetch failed: the fake only answers ${origin}, not ${target.origin}`);
+        fake.calls.push(`${request.method} ${target.pathname}`);
+        const recorded = await record(request, target);
+        fake.requests.push(recorded);
 
-      if (knobs.hang) return never(signal);
-      const delay = knobs.delays[target.pathname];
-      if (delay !== undefined) await wait(delay, signal);
+        if (knobs.hang) return await never(signal);
+        const delay = knobs.delays[target.pathname];
+        if (delay !== undefined) await wait(delay, signal);
 
-      const overridden = await knobs.override?.(recorded);
-      if (overridden !== undefined) return overridden;
+        const overridden = await knobs.override?.(recorded);
+        if (overridden !== undefined) return overridden;
 
-      // The API gateway in front of both services rejects an unknown key before either sees it.
-      if (request.headers.get('apikey') !== publishableKey) {
-        return Response.json({ message: 'Invalid API key', hint: 'Double check your Supabase `anon` or `service_role` API key.' }, { status: 401 });
+        // The API gateway in front of both services rejects an unknown key before either sees it.
+        if (request.headers.get('apikey') !== publishableKey) {
+          return Response.json({ message: 'Invalid API key', hint: 'Double check your Supabase `anon` or `service_role` API key.' }, { status: 401 });
+        }
+        if (target.pathname.startsWith('/rest/v1/')) {
+          return knobs.rest ? knobs.rest(recorded) : Response.json({ code: 'not_in_fake', message: 'No rest handler set' }, { status: 404 });
+        }
+        if (target.pathname.startsWith('/auth/v1/')) {
+          if (knobs.failWith !== null) return new Response('upstream unavailable', { status: knobs.failWith, headers: { 'content-type': 'text/plain' } });
+          return answerAuth(recorded);
+        }
+        return Response.json({ code: 'not_in_fake', message: `The fake has no route ${request.method} ${target.pathname}` }, { status: 404 });
+      } finally {
+        inFlight.delete(held);
       }
-      if (target.pathname.startsWith('/rest/v1/')) {
-        return knobs.rest ? knobs.rest(recorded) : Response.json({ code: 'not_in_fake', message: 'No rest handler set' }, { status: 404 });
-      }
-      if (target.pathname.startsWith('/auth/v1/')) {
-        if (knobs.failWith !== null) return new Response('upstream unavailable', { status: knobs.failWith, headers: { 'content-type': 'text/plain' } });
-        return answerAuth(recorded);
-      }
-      return Response.json({ code: 'not_in_fake', message: `The fake has no route ${request.method} ${target.pathname}` }, { status: 404 });
     },
   };
   return fake;

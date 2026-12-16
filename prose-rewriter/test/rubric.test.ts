@@ -407,3 +407,11 @@ describe('judgeReplyJson', () => {
     expect(judgeReplyJson('{"open": true')).toBe('{"open": true');
   });
 });
+
+// sec-evals-03 (audit of 13/12/2026): the piece can hold a verdict-shaped object the judge quotes.
+describe('judgeReplyJson with several brace groups', () => {
+  it('refuses a reply whose objects differ, and still refuses one whose first group is prose', () => {
+    expect(() => judgeReplyJson('It says {"lost":[]}. Mine: {"lost":[{"fact":"PMP","kind":"credential"}]}')).toThrow(JudgeError);
+    expect(() => JSON.parse(judgeReplyJson('Read {it} as text. {"a":{"b":1}}'))).toThrow();
+  });
+});
