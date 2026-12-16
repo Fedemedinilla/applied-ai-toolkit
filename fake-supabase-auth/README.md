@@ -66,7 +66,7 @@ supabase-js hands `global.fetch` to both the Auth client and PostgREST, so one o
 
 **Real signatures, real verification.** Tokens are signed with a fresh P-256 key or HMAC secret per fake, and the fake's `/user` and `/logout` verify them as Auth does. A fake that returned any string as a token would let a test pass while the app trusted a token without checking it. Here a tampered token fails in auth-js on the ES256 path, and on the HS256 path the fake's `/user` answers 403 `bad_jwt`. Both are tested.
 
-**A fresh `kid` per fake.** auth-js 2.119.2 caches the JWKS in a module-level object keyed by storage key, shared by every client in the process, for 10 minutes. Two fakes with the same URL and the same `kid` would let one test verify against another test's key. A random `kid` forces a fetch of the current key on first use.
+**A fresh `kid` per fake.** auth-js 2.120.0 caches the JWKS in a module-level object keyed by storage key, shared by every client in the process, for 10 minutes. Two fakes with the same URL and the same `kid` would let one test verify against another test's key. A random `kid` forces a fetch of the current key on first use.
 
 **Error bodies in Auth's shape.** Errors come back as `{ code, error_code, msg }` with the status Auth uses (403 `otp_expired`, 400 `refresh_token_not_found`, 403 `user_not_found`). auth-js turns `error_code` into `error.code` and picks the error class from the status. App code that branches on `AuthRetryableFetchError` versus `AuthApiError` is therefore tested against the classification it will see in production.
 
@@ -80,7 +80,7 @@ supabase-js hands `global.fetch` to both the Auth client and PostgREST, so one o
 
 ## What the installed client does
 
-The tests pin these behaviors of `@supabase/supabase-js` 2.119.2. Some differ from what the source app's tests assumed, and the tests here follow the installed version.
+The tests pin these behaviors of `@supabase/supabase-js` 2.120.0. Some differ from what the source app's tests assumed, and the tests here follow the installed version.
 
 - `getClaims` with an ES256 token fetches the JWKS once and never calls `/user`. With HS256 or no `kid` it calls `/user` on every call.
 - An expired access token is refreshed inside `getClaims` before the claims are read.
@@ -122,4 +122,4 @@ test/
 - The refresh token reuse interval of real Auth (a spent token accepted again for a few seconds) is not modeled, so reuse fails at once.
 - `restTables` only reads. Writes, RPC, `order`, embedded resources, counts and row level security need a hand-written `rest` handler.
 - Realtime, Storage and Edge Functions are not emulated.
-- The response shapes were taken from a local Auth server and the source app's tests. A newer Auth release can change them; the fake is pinned to what supabase-js 2.119.2 reads.
+- The response shapes were taken from a local Auth server and the source app's tests. A newer Auth release can change them; the fake is pinned to what supabase-js 2.120.0 reads.
