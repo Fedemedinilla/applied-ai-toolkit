@@ -486,7 +486,7 @@ export function toMarkdown(r: EvalResult): string {
       GENRES.map((t) => [t, ...GENRES.map((g) => `${r.confusion[t][g].all} (${r.confusion[t][g].high})`)]),
     ),
     '',
-    '"sure" counts a right guess with high confidence. "auto" counts a text that `--genre auto` lints as its true genre: it keeps a sure guess and a low whatsapp guess, and lints any other low guess as a cover letter (`autoGenre()`), so a right but low email or follow-up guess is lost. The short cut decides when a text can be a chat. The mail cut decides when a greeting and a sign-off make a mail, and when a follow-up without a subject line is still a sure guess.',
+    '"sure" counts a right guess with high confidence. "auto" counts a text that `--genre auto` lints as its true genre: it keeps a sure guess and a low whatsapp guess, and lints any other low guess as a cover letter (`autoGenre()`). So a right but low email or follow-up guess is lost. The short cut decides when a text can be a chat. The mail cut decides when a greeting and a sign-off make a mail, and when a follow-up without a subject line is still a sure guess.',
     '',
     ...table(
       ['short cut', 'mail cut', 'accuracy', 'sure', 'auto', ...GENRES.map((g) => `sure ${g}`)],

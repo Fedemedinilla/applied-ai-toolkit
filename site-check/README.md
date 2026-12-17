@@ -79,7 +79,7 @@ Inside the package the rules keep the Spanish names they were written with (`Sta
 - **Three mobile PageSpeed runs, and the median is used.** Lighthouse results vary between runs; the middle of three is steadier than any single run.
 - **Real-user data wins over lab data.** LCP, INP and CLS come from Chrome UX Report when Google has it; a lab-only result is labelled as such in the report.
 - **The three measurements that compare against something outside the site have a control.** TTFB is measured against a control site at the same moment, and the mail DNS answers are checked against a control domain that is known to publish SPF, DMARC and MX. Before it trusts a "not listed", the Spamhaus lookup also asks the documented test point (RFC 5782). If the control fails, the check is grey, because the instrument failed and not the site. RDAP, PageSpeed, TLS and the HTML reads have no control; their failures become grey with the reason.
-- **Grey is a first-class result.** `not_verified` lists why the check could not see (an anti-bot page, a truncated body, a refused DNS lookup), and the report has a section for it. A green without its evidence file is downgraded to grey by the evidence gate (`gate.py`).
+- **Grey is a first-class verdict.** `not_verified` lists why the check could not see (an anti-bot page, a truncated body, a refused DNS lookup), and the report has a section for it. A green without its evidence file is downgraded to grey by the evidence gate (`gate.py`).
 - **The evidence gate also guards against false failures.** A failure read from the HTML (no WhatsApp button, no viewport) needs a home that is really the home. That means status 200, an HTML body that arrived whole, and no challenge page, meta-refresh or JavaScript wrapper, or empty single-page-app shell. Otherwise it turns grey.
 - **The hack gate.** Spamhaus abuse codes or spam pages injected into the site set a flag, the exit code becomes 30 and the report leads with "check the site in depth before any other change". The spam detector needs strong terms or repeated signals, because words like "casino" or "apuestas" are ordinary Spanish.
 - **Speed failures are yellow, never red.** A slow site is worth fixing, not an emergency. Red is reserved for things that break the site or put its visitors at risk.
@@ -184,7 +184,7 @@ A run records its language in `meta.report_language`, and `--rerender` keeps it 
 
 `run.json` is described by [`schema/run.schema.json`](schema/run.schema.json) (JSON Schema 2020-12, `schema_version` 2). Its objects are closed, except `measured`, which has one set of keys per check. A test validates both example runs against the schema with a small validator in `tests/minischema.py`, since the tool takes no dependency. `--json` prints that same document on stdout.
 
-`--sarif FILE` writes SARIF 2.1.0 from the stored run, so the same run always gives the same bytes. Each rule that did not pass is one result, and its level comes from its colour:
+`--sarif FILE` writes SARIF 2.1.0 from the stored run, so the same run always gives the same bytes. Each rule that did not pass is one SARIF `result` object, and its level comes from its colour:
 
 | Colour in `run.json` | Report label | SARIF level |
 |---|---|---|

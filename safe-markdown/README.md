@@ -73,7 +73,7 @@ npm run bench:compare    # compares the run with test/bench/baseline.json; exit 
 
 Measured on 2026-11-14 with Node 24.22.1 on 4 cores of a shared cloud container (Intel Xeon at 2.30 GHz). The milliseconds are that machine's on that day; [`test/bench/README.md`](../test/bench/README.md) explains how a run is compared with the baseline on another machine, and the limits of that comparison.
 
-`test/render.bench.ts` builds the reply by repeating one section with every construct of the subset until it is just under the default cut of 20,000 characters, and checks that every table and code block of the input is in the output.
+`test/render.bench.ts` builds the reply by repeating one section with every construct of the subset until it is just under the default cut of 20,000 characters. It then checks that every table and code block of the input is in the output.
 
 ## Limits
 

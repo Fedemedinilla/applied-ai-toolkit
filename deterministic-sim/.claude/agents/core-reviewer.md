@@ -10,7 +10,7 @@ return findings, each with `path:line`, a severity (block, warn or nit) and the 
 Check, in this order:
 
 1. Randomness. Every draw goes through a `StepRng` created by `stepRng(seed, step, STREAMS)` inside
-   the reducer step that uses it, from the stream that belongs to the rule (`dice` for dice, `house`
+   the reducer step that uses it, on the stream of the rule it serves (`dice` for dice, `house`
    for the house mood). A new random rule gets its own stream rather than borrowing one. The number
    of draws from a stream must not depend on another stream's results unless the rule says so.
 2. State. The state stays plain JSON with every field required. No generator state, counters or

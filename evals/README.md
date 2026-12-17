@@ -8,7 +8,7 @@ Tools for measuring a prompt change on the real model before it ships, and for a
 - **Rubrics**: the judge's rubric is a value you can replace. Three are built in: `groundedness` (the judge above), and `classification` and `extraction`, which are scored in code with no judge model.
 - **Aggregation**: unblinds and prints a results table with 95% intervals and every missing piece counted.
 - **CI gate**: compares a baseline run with a candidate run and exits non-zero when the candidate is worse, with "inconclusive" as its own exit code.
-- **HTML report**: one self-contained file for a run or a comparison, failing cases first.
+- **HTML report**: one self-contained file for a run or a comparison. Failing cases come first.
 - **Red-team runner**: replays multi-turn and forged-history conversations against a chat handler.
 
 Everything in `example/` is fictional: the workshop, its fact sheet, the sample cases and the attacks.
@@ -217,7 +217,7 @@ node evals/scripts/gate.ts baseline.json candidate.json --markdown --summary "$G
 
 ## The HTML report
 
-`scripts/report.ts` writes one run, or a baseline and a candidate, as a single HTML file. It has the totals with their intervals, the metric means, the rubric's tables and one row per result. Failing results come first. In a comparison, the results that got worse come first and the gate's decision is at the top.
+`scripts/report.ts` writes one run, or a baseline and a candidate, as a single HTML file. It has the totals with their intervals, the metric means, the rubric's tables and one row per case and sample. Failing rows come first. In a comparison, the rows that got worse come first and the gate's decision is at the top.
 
 **One file, no script.** The stylesheet is inline and there is nothing to fetch, so the file reads the same from a CI artifact or from disk. Inputs and outputs fold with `<details>`.
 
@@ -303,7 +303,7 @@ The tests were checked by breaking the code on purpose, and each break turned it
 - The gate does not correct for running it many times. Run it on ten variants and the chance that one of them fails by luck is no longer small.
 - `classification` does not guess what an output meant. "Price." is not "price" unless you pass a `normalize` function.
 - `extraction` compares top-level fields exactly. It has no fuzzy match, no number tolerance and no per-path comparison inside a nested value, and it does not strip a code fence around the JSON.
-- A custom rubric's completeness check sees the piece, not the reference. A rubric whose units come from the reference (a checklist) has to carry them in the piece.
+- A custom rubric's completeness check sees the piece, not the reference. A rubric that takes its units out of the reference (a checklist) has to carry them in the piece.
 - The report shows numbers and rows, with no charts and no history across runs.
 - The judge is a model. The rubric and the multi-judge majority reduce noise but do not replace a person reading a sample of verdicts, starting with the split ones. There is no inter-rater statistic beyond the split count.
 - The judge and the writer are the same model, so self-preference is possible. A different judge model is one field away (`JUDGE_CALL.model`) and was not compared.

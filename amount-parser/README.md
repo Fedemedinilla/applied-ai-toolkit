@@ -128,7 +128,7 @@ Measured on 2026-11-14 with StrykerJS 10.1.1, on 4 cores of a shared cloud conta
 
 A timeout counts as detected: the mutant made a loop run forever. That run took 9 minutes with other jobs on the same cores; the first one, at 72.65% before the new cases below, took 6.6 minutes alone.
 
-The run showed four untested separator rules in `parseNumber`, each now a test: a comma at the start, a dot at the start before a comma, more than one dot, and three digits after a dot that is not the last group.
+The run showed four untested separator rules in `parseNumber`, and each is now a test. They are a comma at the start, a dot at the start before a comma, two or more dots, and three digits after a dot that is not the last group.
 
 The survivors are not claimed as equivalent. The corpus pins the reading of 194 sentences end to end (165 when this was measured), and a sentence checks the branches it goes through together, not one at a time. What that leaves open, by area:
 
