@@ -89,7 +89,7 @@ These are the pieces the model stages are built from. `src/index.ts` exports all
 
 ## Evals
 
-The harness in `evals/` runs the eval cases through the pipeline and its variants (`evals/pipeline.ts:96`), scores each piece with the code rubrics and the blind judges, and gates each pipeline variant against the single-call baseline (`evals/run.ts:359`). `single-call` makes the one call and applies its edits with no check. `single-guarded` is `rewrite()` with strategy `single`. It makes the same call, then runs S5, the judge, S6 and S7, so the two differ only in the guards. The CLI is `node prose-rewriter/evals/cli.ts`. Its testable core is `runEvalCli()` (`evals/run.ts:400`), which the tests run over the scripted gateway. Only `evals/cli.ts` reads `ANTHROPIC_API_KEY` and builds the live gateway (`evals/cli.ts:26`).
+The harness in `evals/` runs the eval cases through the pipeline and its variants (`evals/pipeline.ts:100`), scores each piece with the code rubrics and the blind judges, and gates each pipeline variant against the single-call baseline (`evals/run.ts:359`). `single-call` makes the one call and applies its edits with no check. `single-guarded` is `rewrite()` with strategy `single`. It makes the same call, then runs S5, the judge, S6 and S7, so the two differ only in the guards. The CLI is `node prose-rewriter/evals/cli.ts`. Its testable core is `runEvalCli()` (`evals/run.ts:400`), which the tests run over the scripted gateway. Only `evals/cli.ts` reads `ANTHROPIC_API_KEY` and builds the live gateway (`evals/cli.ts:26`).
 
 **The budget.** Every real-model eval run spends from one monthly budget, decision D14 of the design. The default is US$20 (`MONTHLY_BUDGET_USD`, `evals/spend.ts:61`).
 
@@ -258,7 +258,9 @@ Version 4 puts the message in a `<texto>` block, so a line in it that speaks to 
 
 ## Provisional limits
 
-Six limits of the rewriter are marked `PROVISIONAL` in the code. None was set from a measurement. The runs in "Measured" cannot settle four of them, because each piece records its calls, its summed tokens, its cost and whether S3 ran an extra round (`PieceUsage`, `evals/pipeline.ts:158`). It does not record the tokens of each stage, the edits a cap dropped or why an edit was refused.
+Six limits of the rewriter are marked `PROVISIONAL` in the code. None was set from a measurement. The runs in "Measured" cannot settle four of them. Their pieces record the calls, the summed tokens, the cost and whether S3 ran an extra round, but not each stage on its own.
+
+Since 2026-12-17 a piece also records what those four need (`PieceUsage`, `evals/pipeline.ts:181`). For each task it keeps the calls, the tokens, the largest output of one call and the replies the gateway refused by code, where `truncated` is a reply cut at the stage's budget. It counts the S3 edits past `editCap()` and the S4 replies that reach `STYLE_MAX_EDITS` (`CapCounts`). The reason for each refused edit was already in a pipeline piece's `changes`, and the single-call baseline now gives its own in `refusals`. No paid run has used these fields yet. S3's extra round keeps one edit per finding it was given, and that cut is not counted, because the gateway sees the round's reply but not how many findings it was given.
 
 | Limit | Value | Where | Which strategy it binds | What would settle it |
 |---|---|---|---|---|
