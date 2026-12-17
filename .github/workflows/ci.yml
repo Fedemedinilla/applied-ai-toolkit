@@ -154,7 +154,7 @@ jobs:
 
       - run: npm ci
 
-      # The same files as npm run lint:docs.
+      # The same files and genre as npm run lint:docs.
       - id: slop
         name: slop-lint action over the docs
         uses: ./slop-lint
@@ -166,6 +166,7 @@ jobs:
             apps/checklist/data/source/*.md slop-lint/research/*.md .changeset/README.md
             test/bench/README.md docs-site/pages/*.md n8n-templates/diagrams/*.md
           lang: en
+          genre: doc
           format: markdown
           sarif-file: ${{ runner.temp }}/sarif/slop-lint.sarif
           fail: true
