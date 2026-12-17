@@ -1,6 +1,6 @@
 # Benchmarks
 
-Six benches over four folders, run with `vitest bench`, and a script that compares a run with a committed baseline and exits non-zero when a bench got slower beyond a tolerance. The benches are not part of `npm test`: they take about 15 seconds and their numbers depend on the machine.
+Six benches in four folders, run with `vitest bench`, and a script that compares a run with a committed baseline and exits non-zero when a bench got slower beyond a tolerance. The benches are not part of `npm test`: they take about 15 seconds and their numbers depend on the machine.
 
 ## Run it
 

@@ -33,7 +33,7 @@ The variants:
 | 2 | the same, with two new lines in the school's context and a clearer brief | current **47%**, V3 15%, **V4 3%** (robotic 2%) |
 | 3 | the 16 example briefs, 2 samples, 2 languages | Spanish 25% to **6%**, English 16% to 13%; quality 3.8 to 4.2 of 5; V4 voices still told apart **24/24 per language** |
 
-Round 1 was 240 pieces and round 2 was 180. Round 1 also shows the cost of fixing only the rules. V3 brought invention down, but almost one piece in four answered unknowns in the voice of a system talking about its data. V4 fixed that without giving back the invention rate. The "24/24" is a blind voice test. The four businesses answered the same briefs, the pieces were shuffled without labels, and each one had to be matched to the business that wrote it, against a 25% chance baseline. With the same brief for all four, the content could not give the answer away.
+Round 1 was 240 pieces and round 2 was 180. Round 1 also shows the cost of fixing only the rules. V3 brought invention down, but 23% of its round 1 pieces answered unknowns in the voice of a system talking about its data. V4 fixed that without giving back the invention rate. The "24/24" is a blind voice test. The four businesses answered the same briefs, the pieces were shuffled without labels, and each one had to be matched to the business that wrote it, against a 25% chance baseline. With the same brief for all four, the content could not give the answer away.
 
 V4 shipped. A `--dump` of the prompts confirmed that the new production prompt was byte for byte the variant that was measured. The whole experiment cost about 5 dollars of API calls.
 

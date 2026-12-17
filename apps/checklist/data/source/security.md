@@ -1,6 +1,6 @@
 # Hardening (SEG)
 
-What changes during execution to close what the diagnosis found: after the backup and the updates, before the speed work. Active: needs authorization and access. Each measure names its trap. Rewritten in English from the audit method's hardening list.
+What changes during execution to close what the diagnosis found: after the backup (INT-07) and the updates, before the speed work (VEL rows). Active: needs authorization and access. Each of the 19 measures names its trap in the Do not touch column. Rewritten in English from the audit method's hardening list.
 
 | ID | Title | Question | Where | Pass when | If it fails | Do not touch | Priority | Area | Platforms | Needs | Access |
 |---|---|---|---|---|---|---|---|---|---|---|---|
