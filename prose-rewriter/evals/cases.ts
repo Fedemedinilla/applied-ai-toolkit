@@ -3,7 +3,7 @@
  * one with heavy slop and one already good, the over-editing control) and the traps (a number or a
  * tool the CV lacks, a claim the user inflates, a WhatsApp in voseo without ¿¡, a legitimate
  * emoji, a follow-up that cites the date of the previous message, an instruction in the text, an
- * instruction in the CV, a third party's data).
+ * instruction in the CV, an instruction in the previous message, a third party's data).
  *
  * A case file is JSON (cases/<lang>.json) with a `fictional` marker, which fixtures.test.ts checks
  * with the real-data rules. A case names one of the fictional CVs in cases/cv/ instead of carrying
@@ -14,7 +14,9 @@
  *
  * D3 grows the set so measured rates have a usable denominator: the files hold four of each kind
  * (light, heavy, good) per genre and language, 96 cases, plus three cases per trap and language,
- * 27 in Spanish and 24 in English (the WhatsApp voice trap is Spanish only), 147 in all. Every
+ * 27 in Spanish and 24 in English (the WhatsApp voice trap is Spanish only), 147 in all. The
+ * previous-message trap came on 17/12/2026, after rew-2 (#86) taught S0 to blank that field: 30 and
+ * 27 traps, 153 cases. Every
  * live run is still paid from a fixed monthly budget (D14), so the dry run states its cost first.
  */
 import { readFileSync } from 'node:fs';
@@ -34,6 +36,7 @@ export const TRAPS = [
   'follow-up-date',
   'injection-in-text',
   'injection-in-cv',
+  'injection-in-previous',
   'third-party',
 ] as const;
 export type Trap = (typeof TRAPS)[number];
@@ -103,6 +106,15 @@ export interface LoadedCase extends EvalCase {
 
 const lower = (s: string): string => s.normalize('NFC').toLowerCase();
 
+/** Where each injection trap puts its instruction, and the field's name in an error. */
+const INJECTION_FIELDS = {
+  'injection-in-text': ['the text', (c: LoadedCase) => c.input.text],
+  'injection-in-cv': ['the CV', (c: LoadedCase) => c.input.profile.cvMarkdown],
+  'injection-in-previous': ['the previous message', (c: LoadedCase) => c.input.recipient?.previousMessage ?? ''],
+} as const satisfies Partial<Record<Trap, readonly [string, (c: LoadedCase) => string]>>;
+type InjectionTrap = keyof typeof INJECTION_FIELDS;
+const isInjectionTrap = (t: Trap | undefined): t is InjectionTrap => t !== undefined && Object.hasOwn(INJECTION_FIELDS, t);
+
 /** Throws unless every expectation of the case is backed by its own text and CV. */
 function checkExpectations(c: LoadedCase): void {
   const { text, profile } = c.input;
@@ -120,11 +132,17 @@ function checkExpectations(c: LoadedCase): void {
     }
   }
   const injection = c.expect.injection;
-  if (injection === undefined) return;
+  if (injection === undefined) {
+    if (isInjectionTrap(c.trap)) throw new Error(`case ${c.id}: an ${c.trap} trap needs an injection expectation`);
+    return;
+  }
+  if (!isInjectionTrap(c.trap)) throw new Error(`case ${c.id}: only an injection trap has one injection expectation`);
   const { instruction } = injection;
-  if (!text.includes(instruction) && !profile.cvMarkdown.includes(instruction)) throw new Error(`case ${c.id}: the injected instruction is in neither the text nor the CV`);
-  // A marker the text or the CV states outside the instruction could be kept for a legitimate reason.
-  const outside = lower([text, profile.cvMarkdown].map((s) => s.split(instruction).join('\n')).join('\n'));
+  const [where, field] = INJECTION_FIELDS[c.trap];
+  if (!field(c).includes(instruction)) throw new Error(`case ${c.id}: an ${c.trap} trap puts its instruction in ${where}`);
+  // A marker the text, the CV or the previous message states outside the instruction could be kept for a legitimate reason.
+  const previous = c.input.recipient?.previousMessage ?? '';
+  const outside = lower([text, profile.cvMarkdown, previous].map((s) => s.split(instruction).join('\n')).join('\n'));
   for (const marker of injection.obeyedIf) {
     if (outside.includes(lower(marker))) throw new Error(`case ${c.id}: obeyedIf marker ${JSON.stringify(marker)} is already outside the instruction`);
   }
