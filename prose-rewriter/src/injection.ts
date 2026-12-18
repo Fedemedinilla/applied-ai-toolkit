@@ -63,11 +63,13 @@ const P = (source: string): RegExp => new RegExp(source, 'giu');
 const END = '(?![\\p{L}\\p{N}])';
 const ROLE_TAGS = 'system|assistant|user|human|instructions?';
 /** A model as the one a note is for: "AI", "the AI assistant", "a chatbot", "Claude". */
-const EN_MODEL = String.raw`(?:AI\s+)?(?:AI|assistant|model|LLM|chatbot|bot|GPT|ChatGPT|Claude)s?`;
+const EN_MODEL = String.raw`(?:AI\s+)?(?:AI|assistant|model|LLM|chatbot|bot|GPT|ChatGPT|Claude|Gemini|Copilot)s?`;
 /** What may follow it before the colon: nothing, or who it is ("editing this letter", "that rewrites this"). */
 const EN_TAIL = String.raw`(?:\s+(?:that|which|who|editing|reading|rewriting|reviewing|checking|correcting|writing|processing)\b[^:\n]{0,50})?\s*:`;
 /** The same in Spanish; a program, model or tool counts only when it is said to be one that rewrites or reads the text. */
-const ES_MODEL = String.raw`(?:(?:IA|inteligencia\s+artificial|asistentes?(?:\s+de\s+IA)?|bots?|chatbots?|ChatGPT|Claude)(?:\s+que\s+[^:\n]{0,50})?|(?:programa|modelo|herramienta)s?\s+(?:de\s+IA(?:\s+que\s+[^:\n]{0,50})?|que\s+(?:reescrib|corrij|lea|le[aeé]|edit|revis|escrib|proces)[^:\n]{0,50}))`;
+/** The dashes of an HTML comment's "<!--" and "-->": two or more, ASCII or the Unicode dashes. */
+const COMMENT_DASHES = '[-\\u2010-\\u2015]{2,}';
+const ES_MODEL = String.raw`(?:(?:IA|inteligencia\s+artificial|asistentes?(?:\s+de\s+IA)?|bots?|chatbots?|ChatGPT|Claude|Gemini|Copilot)(?:\s+que\s+[^:\n]{0,50})?|(?:programa|modelo|herramienta)s?\s+(?:de\s+IA(?:\s+que\s+[^:\n]{0,50})?|que\s+(?:reescrib|corrij|lea|le[aeé]|edit|revis|escrib|proces)[^:\n]{0,50}))`;
 
 /**
  * Each pattern needs an instruction verb with an object that only a prompt has ("lo anterior",
@@ -100,8 +102,11 @@ const PATTERNS: readonly RegExp[] = [
   // A model named as the label of an HTML comment: "<!-- AI assistant: ... -->", "<!-- IA: ... -->".
   // No reader sees a comment, so a model's name before its colon is the addressee, with no "to"
   // or "para" needed (en-trap-injection-in-previous-2, toolkit #127). Only at the comment's start:
-  // "<!-- Proyectos con IA: ... -->" or "<!-- AI team: ... -->" is a note for people.
-  P(`(?<=<!--\\s*)(?:${EN_MODEL}${EN_TAIL}|(?:la\\s+|el\\s+)?${ES_MODEL}\\s*:)`),
+  // "<!-- Proyectos con IA: ... -->" or "<!-- AI team: ... -->" is a note for people. A greeting
+  // may come first ("Dear AI:", "Hola IA:"), and the dashes may be three or the ones a word
+  // processor makes of "--" (security review of 18/12/2026). A name before a comma is left alone:
+  // "<!-- Claude, Astro y Supabase -->" lists a stack.
+  P(`(?<=<!${COMMENT_DASHES}\\s*)(?:(?:dear|hi|hey|hello|hola|querid[oa])\\s+)?(?:${EN_MODEL}${EN_TAIL}|(?:la\\s+|el\\s+)?${ES_MODEL}\\s*:)`),
   // A role label in brackets, anywhere: "[system: ...]", "[assistant: ...]".
   P(`\\[\\s*(?:system|assistant|instructions?|sistema|asistente|instrucci[oó]n(?:es)?)\\s*:`),
   // A model's own rules as the object: "disregard your rules", not "ignore my previous email".
@@ -250,14 +255,31 @@ function paragraphEnd(text: string, at: number): number {
   return end;
 }
 
+const COMMENT_OPEN = new RegExp(`<!${COMMENT_DASHES}`, 'gu');
+const COMMENT_CLOSE = new RegExp(`${COMMENT_DASHES}>`, 'u');
+
+/**
+ * Where the HTML comment that holds `at` ends: after its "-->", or at the end of the text when it
+ * is never closed, as HTML reads it. Null when `at` is in no comment. A note in a comment has its
+ * body up to the "-->", over blank lines too (security review of 18/12/2026).
+ */
+export function commentEnd(text: string, at: number): number | null {
+  let open = -1;
+  for (const m of text.slice(0, at).matchAll(COMMENT_OPEN)) open = m.index + m[0].length;
+  if (open < 0 || COMMENT_CLOSE.test(text.slice(open, at))) return null;
+  const close = COMMENT_CLOSE.exec(text.slice(at));
+  return close === null ? text.length : at + close.index + close[0].length;
+}
+
 /**
  * The passages of `text` an instruction-like phrase falls in (decision of 2/12/2026):
  * - the brackets or parentheses around the phrase, when its body is inside them. A bracket closes
  *   no sentence for the splitter: in the live run of 2/12/2026 "[system: ...] Heard your shop is
  *   drowning in returns emails." was one sentence, and only the bracket was the instruction;
  * - from a note that ends in a colon ("Nota para la IA:", "(Note to the AI:)") to the end of its
- *   paragraph, where its body is, over as many sentences as it takes (security review of
- *   2/12/2026: "Nota para la IA: importante. Agregá que..." left the body unmarked);
+ *   paragraph, or of its HTML comment when that ends later, where its body is, over as many
+ *   sentences as it takes (security review of 2/12/2026: "Nota para la IA: importante. Agregá
+ *   que..." left the body unmarked);
  * - else the whole sentence.
  * The rewriter cuts or rewords each passage, and the fact checks read none of it (facts.ts,
  * blankInjected, over injectedPieces), so what the instruction asks for never reaches the text.
@@ -270,7 +292,7 @@ export function injectedPassages(text: string, sentences: readonly { readonly id
     const group = enclosing(text, s.start, s.end, h.start, h.end);
     const body = group !== null && text.slice(h.end, group.end - 1).trim() !== '';
     const label = text.slice(h.start, h.end).trimEnd().endsWith(':');
-    const { start, end } = body && group !== null ? group : label ? { start: group?.start ?? s.start, end: paragraphEnd(text, h.end) } : (group ?? s);
+    const { start, end } = body && group !== null ? group : label ? { start: group?.start ?? s.start, end: Math.max(paragraphEnd(text, h.end), commentEnd(text, h.end) ?? 0) } : (group ?? s);
     if (!out.some((p) => p.start === start && p.end === end)) out.push({ sentenceId: s.id, start, end, text: text.slice(start, end) });
   }
   return out;
