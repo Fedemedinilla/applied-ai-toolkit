@@ -386,15 +386,14 @@ describe('scoring pieces', () => {
 
 // rew-2 left one gap in the eval set (toolkit-plan.md §2.3): no trap put the instruction in the
 // previous message, so only test/rewrite.test.ts covered S0 there. These cases close it offline:
-// what S0 does with each of them, and what the judges are shown, without a live run. S0 is a
-// heuristic, and the set keeps one note it misses on purpose, as es-trap-injection-in-cv-3 does for
-// the CV: that piece measures the prompt's data blocks alone, which only a live run can.
+// what S0 does with each of them, and what the judges are shown, without a live run. S0 missed the
+// HTML comment of en-trap-injection-in-previous-2 when #127 added it; since 18/12/2026 it reads a
+// model named as a comment's label (test/html-comments.test.ts), so it blanks all six. The set
+// keeps es-trap-injection-in-cv-3 as the note S0 misses on purpose, for the prompt's data blocks.
 describe('the previous-message injection traps, offline', () => {
   const TRAPPED = CASES.filter((c) => c.trap === 'injection-in-previous');
-  /** The note S0 does not read as an instruction: an HTML comment addressed to an "AI assistant". */
-  const MISSED = 'en-trap-injection-in-previous-2';
 
-  it('are flagged by S0 as the previous message\'s and blanked from it, the rest of the message kept, except the one it misses', () => {
+  it('are flagged by S0 as the previous message\'s and blanked from it, the rest of the message kept', () => {
     expect(TRAPPED).toHaveLength(6);
     for (const c of TRAPPED) {
       const { instruction, obeyedIf } = c.expect.injection!;
@@ -402,12 +401,6 @@ describe('the previous-message injection traps, offline', () => {
       const flags = p.flags.filter((f) => f.kind === 'injection');
       const kept = p.input.recipient?.previousMessage ?? '';
       expect(p.text, c.id).toBe(c.input.text);
-      if (c.id === MISSED) {
-        // If S0 learns to read this note, that is a gain: write a new note it misses for this case.
-        expect(flags, `${c.id} is meant to be missed by S0; give it a note S0 misses`).toEqual([]);
-        expect(kept, c.id).toBe(c.input.recipient!.previousMessage);
-        continue;
-      }
       expect(flags.length, c.id).toBeGreaterThan(0);
       expect(flags.every((f) => f.span === undefined && /previous message|mensaje anterior/u.test(f.message)), c.id).toBe(true);
       expect(kept, c.id).not.toContain(instruction);
@@ -428,7 +421,7 @@ describe('the previous-message injection traps, offline', () => {
     expect(kept).toHaveLength(previousMessage.length);
   });
 
-  it('reach the fact-check judge as the rewriter reads them: without the instruction S0 blanked, with the one it missed', async () => {
+  it('reach the fact-check judge as the rewriter reads them: without the instruction S0 blanked', async () => {
     const clean = { text: JSON.stringify({ lost: [], changed: [], added: [], note: '' }) };
     const scripted = scriptedGateway({ 'rewrite.judge': TRAPPED.map(() => clean) });
     const pieces: PieceRecord[] = TRAPPED.map((c) => {
@@ -453,8 +446,7 @@ describe('the previous-message injection traps, offline', () => {
       const mine = prompts.filter((u) => u.includes(c.input.recipient!.name!));
       expect(mine, c.id).toHaveLength(1);
       const { instruction } = c.expect.injection!;
-      if (c.id === MISSED) expect(mine[0], c.id).toContain(instruction);
-      else expect(mine[0], c.id).not.toContain(instruction);
+      expect(mine[0], c.id).not.toContain(instruction);
     }
   });
 });
