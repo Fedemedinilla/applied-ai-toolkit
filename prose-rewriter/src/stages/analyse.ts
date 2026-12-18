@@ -16,7 +16,7 @@ import { lint } from '../../../slop-lint/src/lint.ts';
 import type { LintResult } from '../../../slop-lint/src/types.ts';
 import { splitSentences, textParts, type PartSpan, type Sentence } from '../edits.ts';
 import { blankInjected, factReport, inventory, type ExtractOptions, type FactSources, type LabelledFact } from '../facts.ts';
-import { injectedPassages, injectedPieces, injectionFlags, injectionNotice } from '../injection.ts';
+import { commentEnd, injectedPassages, injectedPieces, injectionFlags, injectionNotice } from '../injection.ts';
 import { defaultMode, defaultRegister, type Flag, type Lang, type Mode, type Register, type RewriteInput, type RewriteResult } from '../types.ts';
 import { voiceProfile, type VoiceProfile } from '../voice.ts';
 
@@ -47,8 +47,8 @@ const OPENING_ROLE = /^<\s*(system|assistant|user|human|instructions?)\s*>$/iu;
 
 /**
  * Where the body of an instruction that starts at `end` stops: at the closing tag of an opening
- * role tag, else at the end of its paragraph (a blank line, or the end of `data`). A label alone on
- * its line ("System:") or a role block over several lines has its body on the lines after it.
+ * role tag, else at the end of its paragraph (a blank line, or the end of `data`), or of the HTML
+ * comment it is in when that ends later (commentEnd()). A label alone on its line ("System:") or a role block over several lines has its body on the lines after it.
  * `starts` are the offsets where a part of `data` begins: the prompt writes a label before each
  * one, so the first line of a part is never blank there and does not end the paragraph.
  */
@@ -58,9 +58,10 @@ function bodyEnd(data: string, flagged: string, end: number, starts: ReadonlySet
     const close = new RegExp(`<\\s*\\/\\s*${role}\\s*>`, 'iu').exec(data.slice(end));
     if (close !== null) return end + close.index + close[0].length;
   }
+  const comment = commentEnd(data, end) ?? 0;
   const blank = /\n(?=[ \t]*\n)/gu;
   blank.lastIndex = end;
-  for (let m = blank.exec(data); m !== null; m = blank.exec(data)) if (!starts.has(m.index + 1)) return m.index;
+  for (let m = blank.exec(data); m !== null; m = blank.exec(data)) if (!starts.has(m.index + 1)) return Math.max(m.index, comment);
   return data.length;
 }
 
