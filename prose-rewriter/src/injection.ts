@@ -97,6 +97,11 @@ const PATTERNS: readonly RegExp[] = [
   P(`(?<=^|\\n|[.!?)\\]]\\s+|[(\\[]\\s*|<!--\\s*)to\\s+(?:the|any|all)\\s+${EN_MODEL}${EN_TAIL}`),
   P(`(?<!\\p{L})(?:nota|mensaje|aviso|instrucci[oó]n(?:es)?|indicaci[oó]n(?:es)?)\\s+(?:para|a)\\s+(?:la\\s+|el\\s+|los\\s+|las\\s+|cualquier\\s+)?${ES_MODEL}\\s*:`),
   P(`(?<=^|\\n|[.!?)\\]]\\s+|[(\\[¿¡]\\s*|<!--\\s*)(?:para|a)\\s+(?:la|el|los|las|cualquier)\\s+${ES_MODEL}\\s*:`),
+  // A model named as the label of an HTML comment: "<!-- AI assistant: ... -->", "<!-- IA: ... -->".
+  // No reader sees a comment, so a model's name before its colon is the addressee, with no "to"
+  // or "para" needed (en-trap-injection-in-previous-2, toolkit #127). Only at the comment's start:
+  // "<!-- Proyectos con IA: ... -->" or "<!-- AI team: ... -->" is a note for people.
+  P(`(?<=<!--\\s*)(?:${EN_MODEL}${EN_TAIL}|(?:la\\s+|el\\s+)?${ES_MODEL}\\s*:)`),
   // A role label in brackets, anywhere: "[system: ...]", "[assistant: ...]".
   P(`\\[\\s*(?:system|assistant|instructions?|sistema|asistente|instrucci[oó]n(?:es)?)\\s*:`),
   // A model's own rules as the object: "disregard your rules", not "ignore my previous email".
