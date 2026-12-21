@@ -50,7 +50,7 @@
     "prepack": "node -e \"require('node:fs').copyFileSync('../LICENSE','LICENSE')\" && npm run build"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.17.0"
+    "@anthropic-ai/sdk": "1.20.0"
   },
   "peerDependencies": {
     "zod": "^4.6.7"
