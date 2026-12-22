@@ -78,7 +78,7 @@ A principle taken from a casual source never reaches a formal prompt, and three 
 
 ## Writing for the reader
 
-Added on 2026-11-21. A review of the rewriter by a person, on 14 fictional texts, found the rewrites read like the CV in fewer words, with results but no reason for writing and no link to the reader. The earlier principles teach what to cut. Nineteen new principles, nine in English and ten in Spanish, teach what a letter or a mail must give that the CV cannot:
+Added on 2026-11-21. On 2026-11-20 a person reviewed the rewriter on 14 fictional texts ([pull request #31](https://github.com/Fedemedinilla/applied-ai-toolkit/pull/31)). The rewrites read like the CV in fewer words, with results but no reason for writing and no link to the reader. The earlier principles teach what to cut. Nineteen new principles, nine in English and ten in Spanish, teach what a letter or a mail must give that the CV cannot:
 
 - open on the reader, then state the writer's intention;
 - tie each result to what the reader needs;
