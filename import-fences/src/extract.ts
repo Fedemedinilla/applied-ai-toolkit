@@ -266,22 +266,19 @@ export function moduleRefs(file: ts.SourceFile): ModuleRef[] {
   return refs;
 }
 
-/** The leftmost identifier of `a`, `a.b.c` or `a['b']`; undefined for anything else. */
-function rootIdentifier(node: ts.Expression | undefined): string | undefined {
-  let current = node;
-  while (current !== undefined && (ts.isPropertyAccessExpression(current) || ts.isElementAccessExpression(current))) current = current.expression;
-  return current !== undefined && ts.isIdentifier(current) ? current.text : undefined;
+/** What a chain of member accesses starts from: `a` in `a.b.c`, `a['b']` or `(await a).b`. */
+function accessRoot(node: ts.Expression): ts.Expression {
+  let current = unwrap(node);
+  while (ts.isPropertyAccessExpression(current) || ts.isElementAccessExpression(current) || ts.isAwaitExpression(current)) current = unwrap(current.expression);
+  return current;
 }
 
 const isExported = (node: ts.Node) =>
   ts.canHaveModifiers(node) && (ts.getModifiers(node)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) ?? false);
 
-/** `require('x')`, possibly behind a member access: `require('x').Client`. */
-function requiredSpecifier(node: ts.Expression | undefined, isRequire: (callee: ts.Expression) => boolean): string | null {
-  let current = node;
-  while (current !== undefined && (ts.isPropertyAccessExpression(current) || ts.isElementAccessExpression(current))) current = current.expression;
-  if (current === undefined || !ts.isCallExpression(current) || !isRequire(current.expression)) return null;
-  return literalText(current.arguments[0]);
+/** The specifier of `require('x')` or `import('x')`; null for anything else. */
+function loadedSpecifier(node: ts.Expression, isRequire: (callee: ts.Expression) => boolean): string | null {
+  return isImportCall(node) || (ts.isCallExpression(node) && isRequire(node.expression)) ? literalText(node.arguments[0]) : null;
 }
 
 /** The expression a class extends, if any. */
@@ -290,12 +287,14 @@ function superclass(node: ts.ClassLikeDeclaration): ts.Expression | undefined {
   return clause?.types[0]?.expression;
 }
 
-/** `module.exports`, `module.exports.x`, `exports.x`. */
-function isCommonJsExport(node: ts.Expression): boolean {
+/** `module.exports`, `module['exports']`, `module.exports.x`, `exports.x`. */
+function isCommonJsExport(expression: ts.Expression): boolean {
+  const node = unwrap(expression);
   if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
-    const object = node.expression;
+    const object = unwrap(node.expression);
     if (ts.isIdentifier(object) && object.text === 'exports') return true;
-    if (ts.isIdentifier(object) && object.text === 'module' && ts.isPropertyAccessExpression(node) && node.name.text === 'exports') return true;
+    const member = ts.isPropertyAccessExpression(node) ? node.name.text : literalText(node.argumentExpression);
+    if (ts.isIdentifier(object) && object.text === 'module' && member === 'exports') return true;
     return isCommonJsExport(object);
   }
   return false;
@@ -303,8 +302,8 @@ function isCommonJsExport(node: ts.Expression): boolean {
 
 /**
  * Where the file hands values of a target module to its own importers. Re-export statements:
- * `export * from`, `export * as ns from`, `export { x } from`. A value bound from the target
- * (by `import`, `import x = require()` or `const x = require()` at the top level), or a top-level
+ * `export * from`, `export * as ns from`, `export { x } from`. A value bound from the target (by
+ * `import`, `import x = require()`, `const x = require()` or `await import()` at the top level), or a top-level
  * alias of one (`const k = x`, `import k = x.Client`, `class K extends x {}`, followed to any depth),
  * that leaves through `export { }`, `export default`, `export =`, `export import`, an exported
  * `const`, an exported class that extends it, or `module.exports` / `exports.y`. Member access
@@ -331,53 +330,64 @@ export function reexports(file: ts.SourceFile, isTarget: (specifier: string) => 
       bound.add(node.name.text);
     }
   }
-  const leaks = (expression: ts.Expression | undefined): boolean => {
-    if (expression !== undefined && ts.isParenthesizedExpression(expression)) return leaks(expression.expression);
+  type Holds = (name: string) => boolean;
+  const isBound: Holds = (name) => bound.has(name);
+  /** Whether the expression carries a value of the target, given which local names hold one. */
+  const leaks = (value: ts.Expression | undefined, holds: Holds = isBound): boolean => {
+    if (value === undefined) return false;
+    const expression = unwrap(value);
+    if (ts.isClassExpression(expression)) return leaks(superclass(expression), holds);
     // `{ Client }`, `{ make: sdk.Client }`, `{ ...sdk }`, `[Client]`: the literal carries the value out.
-    if (expression !== undefined && ts.isObjectLiteralExpression(expression)) {
+    if (ts.isObjectLiteralExpression(expression)) {
       return expression.properties.some((p) =>
-        ts.isShorthandPropertyAssignment(p) ? bound.has(p.name.text) : ts.isPropertyAssignment(p) ? leaks(p.initializer) : ts.isSpreadAssignment(p) && leaks(p.expression),
+        ts.isShorthandPropertyAssignment(p) ? holds(p.name.text) : ts.isPropertyAssignment(p) ? leaks(p.initializer, holds) : ts.isSpreadAssignment(p) && leaks(p.expression, holds),
       );
     }
-    if (expression !== undefined && ts.isArrayLiteralExpression(expression)) {
-      return expression.elements.some((e) => leaks(ts.isSpreadElement(e) ? e.expression : e));
+    if (ts.isArrayLiteralExpression(expression)) {
+      return expression.elements.some((e) => leaks(ts.isSpreadElement(e) ? e.expression : e, holds));
     }
-    const required = requiredSpecifier(expression, isRequire);
-    if (required !== null) return isTarget(required);
-    const root = rootIdentifier(expression);
-    return root !== undefined && bound.has(root);
+    const root = accessRoot(expression);
+    const loaded = loadedSpecifier(root, isRequire);
+    return loaded !== null ? isTarget(loaded) : ts.isIdentifier(root) && holds(root.text);
   };
   /** `import C = sdk.Client`: the leftmost name of the entity, `sdk`. */
   const entityRoot = (name: ts.EntityName): string => (ts.isIdentifier(name) ? name.text : entityRoot(name.left));
   /** `import x = require('target')`, or `import C = sdk.Client` with `sdk` bound. */
-  const importEqualsLeaks = (node: ts.ImportEqualsDeclaration): boolean =>
+  const importEqualsLeaks = (node: ts.ImportEqualsDeclaration, holds: Holds = isBound): boolean =>
     !node.isTypeOnly &&
     (ts.isExternalModuleReference(node.moduleReference)
       ? isTarget(literalText(node.moduleReference.expression) ?? '')
-      : bound.has(entityRoot(node.moduleReference)));
-  // Local aliases, until nothing new is bound: `const k = Client`, `class K extends Client {}`.
-  for (let grew = true; grew; ) {
-    grew = false;
-    const bind = (name: string) => {
-      if (!bound.has(name)) {
-        bound.add(name);
-        grew = true;
+      : holds(entityRoot(node.moduleReference)));
+  // Local aliases, to any depth: `const k = Client`, `class K extends Client {}`. Each declaration is read
+  // once and filed under the names it takes its value from, so a chain costs the same in any order.
+  const declaredFrom = new Map<string, string[][]>();
+  const declare = (names: string[], carries: (holds: Holds) => boolean) => {
+    const sources = new Set<string>();
+    const direct = carries((name) => {
+      sources.add(name);
+      return bound.has(name);
+    });
+    if (direct) for (const name of names) bound.add(name);
+    else for (const source of sources) {
+      const declared = declaredFrom.get(source);
+      if (declared === undefined) declaredFrom.set(source, [names]);
+      else declared.push(names);
+    }
+  };
+  for (const node of file.statements) {
+    if (ts.isVariableStatement(node)) {
+      for (const d of node.declarationList.declarations) {
+        const names = ts.isIdentifier(d.name) ? [d.name.text] : d.name.elements.flatMap((e) => (ts.isBindingElement(e) && ts.isIdentifier(e.name) ? [e.name.text] : []));
+        declare(names, (holds) => leaks(d.initializer, holds));
       }
-    };
-    for (const node of file.statements) {
-      if (ts.isVariableStatement(node)) {
-        for (const d of node.declarationList.declarations) {
-          if (!leaks(d.initializer)) continue;
-          if (ts.isIdentifier(d.name)) bind(d.name.text);
-          else for (const element of d.name.elements) if (ts.isBindingElement(element) && ts.isIdentifier(element.name)) bind(element.name.text);
-        }
-      } else if (ts.isClassDeclaration(node) && node.name !== undefined && leaks(superclass(node))) {
-        bind(node.name.text);
-      } else if (ts.isImportEqualsDeclaration(node) && importEqualsLeaks(node)) {
-        bind(node.name.text);
-      }
+    } else if (ts.isClassDeclaration(node) && node.name !== undefined) {
+      declare([node.name.text], (holds) => leaks(superclass(node), holds));
+    } else if (ts.isImportEqualsDeclaration(node)) {
+      declare([node.name.text], (holds) => importEqualsLeaks(node, holds));
     }
   }
+  // The loop also visits the names it adds. splice() empties a declaration once its names are bound.
+  for (const name of bound) for (const names of declaredFrom.get(name) ?? []) for (const declared of names.splice(0)) bound.add(declared);
   const found: Located[] = [];
   const at = (node: ts.Node) => ({ ...position(file, node), text: excerpt(file, node) });
   for (const node of file.statements) {
@@ -389,7 +399,7 @@ export function reexports(file: ts.SourceFile, isTarget: (specifier: string) => 
           if (!e.isTypeOnly && bound.has((e.propertyName ?? e.name).getText(file))) found.push(at(e));
         }
       }
-    } else if (ts.isExportAssignment(node) && (leaks(node.expression) || (ts.isClassExpression(node.expression) && leaks(superclass(node.expression))))) {
+    } else if (ts.isExportAssignment(node) && leaks(node.expression)) {
       found.push(at(node));
     } else if (ts.isVariableStatement(node) && isExported(node)) {
       for (const declaration of node.declarationList.declarations) if (leaks(declaration.initializer)) found.push(at(declaration));
@@ -397,14 +407,15 @@ export function reexports(file: ts.SourceFile, isTarget: (specifier: string) => 
       found.push(at(node));
     } else if (ts.isImportEqualsDeclaration(node) && isExported(node) && importEqualsLeaks(node)) {
       found.push(at(node));
-    } else if (
-      ts.isExpressionStatement(node) &&
-      ts.isBinaryExpression(node.expression) &&
-      node.expression.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-      isCommonJsExport(node.expression.left) &&
-      leaks(node.expression.right)
-    ) {
-      found.push(at(node));
+    } else if (ts.isExpressionStatement(node)) {
+      // `module.exports = exports = x`: every link of the chain takes the value at its end.
+      let value = unwrap(node.expression);
+      let exported = false;
+      while (ts.isBinaryExpression(value) && value.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+        exported ||= isCommonJsExport(value.left);
+        value = unwrap(value.right);
+      }
+      if (exported && leaks(value)) found.push(at(node));
     }
   }
   return found;
