@@ -74,6 +74,13 @@ export function createStaticServer(options: StaticServerOptions): Server {
       res.writeHead(400, { connection: 'close' }).end();
       return;
     }
+    // A page whose domain resolves to 127.0.0.1 is same-origin with this server, so it could spend
+    // the key and read the replies. It still sends its own name in Host.
+    const port = req.socket.localPort;
+    if (req.headers.host !== `127.0.0.1:${port}` && req.headers.host !== `localhost:${port}`) {
+      res.writeHead(403, { connection: 'close' }).end();
+      return;
+    }
     if (url.pathname.startsWith('/api/')) {
       api(options.app, req, res, url).catch((e: unknown) => {
         if (res.headersSent) return void res.end();

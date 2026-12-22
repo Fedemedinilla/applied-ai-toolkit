@@ -2,6 +2,7 @@
 // without a key it answers 503 with no model call. Framework-free, so serve.ts and the tests drive
 // the same function.
 
+import { isIPv6 } from 'node:net';
 import { createAssistantHandler, type TurnLimit } from '../../../grounded-assistant/src/index.ts';
 import { createSalonModel, type ModelOptions } from './model.ts';
 
@@ -27,8 +28,9 @@ export function perMinuteLimiter(max: number, now: () => number): TurnLimit {
   const hits = new Map<string, number[]>();
   const recent = (ip: string, t: number) => (hits.get(ip) ?? []).filter((x) => t - x < 60_000);
   return {
-    over: (ip) => recent(ip, now()).length >= max,
-    take: (ip) => {
+    over: (address) => recent(lineOf(address), now()).length >= max,
+    take: (address) => {
+      const ip = lineOf(address);
       const t = now();
       const kept = recent(ip, t);
       const over = kept.length >= max;
@@ -41,6 +43,21 @@ export function perMinuteLimiter(max: number, now: () => number): TurnLimit {
       return !over;
     },
   };
+}
+
+/**
+ * The key an address is counted under. One home or phone line usually holds a whole IPv6 /64 and can
+ * send each request from a new address in it, so IPv6 is counted by its /64. An IPv4-mapped address
+ * (::ffff:192.0.2.1) is its IPv4. Anything else is its own key.
+ */
+function lineOf(address: string): string {
+  if (!isIPv6(address)) return address;
+  // The URL parser writes every form of an address one way: hexadecimal, lowercase, "::" for zeros.
+  const ip = new URL(`http://[${address.replace(/%.*/, '')}]`).hostname.slice(1, -1);
+  const v4 = /^::ffff:([0-9a-f]+):([0-9a-f]+)$/.exec(ip)?.slice(1).map((g) => Number.parseInt(g, 16));
+  if (v4) return v4.map((g) => `${g >> 8}.${g & 255}`).join('.');
+  const [head = [], tail = []] = ip.split('::').map((part) => (part ? part.split(':') : []));
+  return `${[...head, ...Array<string>(8 - head.length - tail.length).fill('0'), ...tail].slice(0, 4).join(':')}::/64`;
 }
 
 export function createApp(options: AppOptions): (request: Request, clientAddress: string) => Promise<Response> {
