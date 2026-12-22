@@ -185,6 +185,9 @@ function isAttachment(value: object): boolean {
   return 'type' in value.source && ATTACHMENT_SOURCES.has(value.source.type);
 }
 
+/** The field with the input of a tool_use block: free-form JSON, so whatever it looks like, it is text. */
+const TOOL_INPUT = 'input';
+
 /**
  * Attachments in the messages: blocks (an image, a PDF) with a base64, url or file source, also
  * nested in another block. Their tokens depend on pages and pixels, not on request size, so
@@ -193,17 +196,21 @@ function isAttachment(value: object): boolean {
 export function countAttachments(value: unknown): number {
   if (typeof value !== 'object' || value === null) return 0;
   let total = isAttachment(value) ? 1 : 0;
-  // Object.values walks objects and arrays alike.
-  for (const child of Object.values(value)) total += countAttachments(child);
+  // Object.entries walks objects and arrays alike.
+  for (const [key, child] of Object.entries(value)) if (key !== TOOL_INPUT) total += countAttachments(child);
   return total;
 }
 
-/** Only under `source`, where countAttachments counts it: the same shape in a tool_use input is text. */
-function withoutBinary(key: string, value: unknown): unknown {
-  if (key === 'source' && typeof value === 'object' && value !== null && 'type' in value && value.type === 'base64' && 'data' in value) {
-    return { ...value, data: '' };
-  }
-  return value;
+/** A copy without the base64 data of the attachments that countAttachments counts. */
+function withoutBinary(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutBinary);
+  if (typeof value !== 'object' || value === null) return value;
+  const copy = Object.entries(value).map(([key, child]: [string, unknown]) => {
+    if (key === TOOL_INPUT) return [key, child];
+    const isBinary = key === 'source' && typeof child === 'object' && child !== null && 'type' in child && child.type === 'base64' && 'data' in child;
+    return [key, isBinary ? { ...child, data: '' } : withoutBinary(child)];
+  });
+  return Object.fromEntries(copy);
 }
 
 /**
@@ -214,6 +221,6 @@ function withoutBinary(key: string, value: unknown): unknown {
  * they would count thousands of times over. Their bound comes with the request.
  */
 export function estimateInputTokens(parts: InputParts): number {
-  const json = JSON.stringify({ system: parts.system ?? null, messages: parts.messages, format: parts.output_config?.format ?? null }, withoutBinary);
+  const json = JSON.stringify({ system: parts.system ?? null, messages: withoutBinary(parts.messages), format: parts.output_config?.format ?? null });
   return new TextEncoder().encode(json).length;
 }
