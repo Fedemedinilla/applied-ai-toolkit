@@ -57,6 +57,54 @@ describe('a <meta> policy that the browser never applies does not count as deliv
   });
 });
 
+// Text that is not whitespace opens the body, so a character typed by accident before the policy turns it off.
+describe('text before the <meta> policy', () => {
+  it.each([
+    ['a letter', `x${META}`],
+    ['a no-break space, which is not whitespace in HTML', `\u00a0${META}`],
+    ['a "<" that opens no tag', `<title>t</title>< ${META}`],
+    ['text after </head>', `</head>x${META}`],
+  ])('ends the head: %s', (_name, head) => {
+    const report = guard({ 'index.html': page(head) }, CONFIG);
+    expect(messages(report, 'policy')).toEqual(['index.html: a <meta> policy outside <head>, which the browser ignores', 'index.html: no Content-Security-Policy']);
+  });
+
+  it.each([
+    ['whitespace', page(`\n\t${META}`)],
+    ['whitespace written as an entity', page(`&#32;${META}`)],
+    ['comments', page(`<!-- a -->\n<!x>${META}`)],
+    ['text inside a <title> or a <template>', page(`<title>t</title><template>x</template>${META}`)],
+    ['a byte order mark at the start of the file', `\uFEFF${page(META)}`],
+  ])('does not end the head: %s', (_name, html) => {
+    expect(messages(guard({ 'index.html': html }, CONFIG), 'policy')).toEqual([]);
+  });
+});
+
+// After <col>, or inside <svg>, <math> and (before customizable selects) <select>, the browser reads <title>
+// or <![CDATA[ in another way, and </template> then closes the template at another place. The guard builds no
+// tree, so it counts no policy after such a template. On 2026-12-22, headless Chrome 159 ran the early script
+// of the <col>, <svg> and <math> pages, and applied no policy on the CDATA page.
+describe('a <meta> policy after a <template> that the guard cannot follow does not count as delivered', () => {
+  it.each([
+    ['a script after <col><title>', `<template><col><title></template>${EARLY}</title></template>${META}`],
+    ['a script after <svg><title>', `<template><svg><title></template>${EARLY}</title></template>${META}`],
+    ['a script after <math><title>', `<template><math><title></template>${EARLY}</title></template>${META}`],
+    ['a script after <select><title>', `<template><select><title></template>${EARLY}</title></template>${META}`],
+    ['a policy still inside it after a CDATA section', `<template><svg><![CDATA[></template>]]>${META}</svg></template>`],
+  ])('%s', (_name, head) => {
+    const report = guard({ 'index.html': page(head) }, CONFIG);
+    expect(messages(report, 'policy')).toEqual([
+      expect.stringMatching(/^index\.html: a <meta> policy after a <template> that holds .*move the policy before it$/),
+      'index.html: no Content-Security-Policy',
+    ]);
+  });
+
+  it('counts a policy before such a template, and one after a <template> with other content', () => {
+    expect(guard({ 'index.html': page(`${META}<template><svg></svg></template>`) }, CONFIG).ok).toBe(true);
+    expect(guard({ 'index.html': page(`<template><div><title>t</title></div></template>${META}`) }, CONFIG).ok).toBe(true);
+  });
+});
+
 describe('the time to read a page', () => {
   // A regex read a tag that never closes again from every "<": 1.6 s of CPU or more for each of these on 2026-12-22.
   it.each([
