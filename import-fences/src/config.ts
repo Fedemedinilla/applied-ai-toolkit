@@ -19,11 +19,11 @@ export class ConfigError extends Error {
 
 /**
  * Node's built-in modules in both spellings, `node:fs` and `fs`, for a forbidden-import rule.
- * Subpaths (`node:fs/promises`) match their parent.
+ * Subpaths (`node:fs/promises`) match their parent. Names such as `_http_client` are in it: Node loads them.
  */
 export const NODE_BUILTINS: readonly string[] = [
   'node:*',
-  ...builtinModules.filter((m) => !m.startsWith('node:') && !m.startsWith('_') && !m.includes('/')),
+  ...builtinModules.filter((m) => !m.startsWith('node:') && !m.includes('/')),
 ];
 
 const text = z.string().min(1);

@@ -32,7 +32,8 @@ export function globToRegExp(glob: string): RegExp {
     else out += c.replace(/[.+^$()|[\]\\]/g, '\\$&');
   }
   if (depth !== 0) throw new Error(`unbalanced braces in glob ${JSON.stringify(glob)}`);
-  return new RegExp(`^${out}$`);
+  // With the s flag `.` also matches the line breaks a file name may hold.
+  return new RegExp(`^${out}$`, 's');
 }
 
 /** Compiles a list of globs once into one predicate. An empty list matches nothing. */
