@@ -5,10 +5,11 @@
 //   RESEND_API_KEY=re_... CONTACT_TO=you@your.domain CONTACT_FROM="Site <hello@your.domain>" \
 //     node safe-contact-form/examples/serve.ts             sends through Resend
 //
-// The destination comes from CONTACT_TO, never from the code.
+// The destination comes from CONTACT_TO, never from the code. PORT changes the port; 0 takes a free one.
 
 import { readFileSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { createContactHandler, resendTransport, type MailTransport } from '../src/index.ts';
 
 const here = new URL('./', import.meta.url);
@@ -44,7 +45,18 @@ function failed(res: ServerResponse, status: number): void {
 }
 
 const server = createServer((req, res) => {
-  const url = new URL(req.url ?? '/', 'http://127.0.0.1:8790');
+  const port = req.socket.localPort;
+  // Node accepts targets such as `//[` that `new URL` throws on. This listener is not inside any
+  // promise, so a throw here would end the process.
+  let url: URL;
+  try {
+    url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
+  } catch {
+    return failed(res, 400);
+  }
+  // A page whose domain resolves to 127.0.0.1 is same-origin with this server, so it could send mail
+  // with the key above. It still sends its own name in Host.
+  if (req.headers.host !== `127.0.0.1:${port}` && req.headers.host !== `localhost:${port}`) return failed(res, 403);
   if (url.pathname === '/api/contact') {
     const method = req.method ?? 'GET';
     if (!METHODS.has(method)) {
@@ -82,7 +94,7 @@ const server = createServer((req, res) => {
   res.end(readFileSync(new URL(file, here)));
 });
 
-server.listen(8790, '127.0.0.1', () => {
+server.listen(Number(process.env['PORT'] ?? 8790), '127.0.0.1', () => {
   const mode = key ? 'sending through Resend' : printMail ? 'printing mail to stdout' : 'no transport, sends answer 503';
-  process.stdout.write(`http://127.0.0.1:8790 (${mode})\n`);
+  process.stdout.write(`http://127.0.0.1:${(server.address() as AddressInfo).port} (${mode})\n`);
 });
