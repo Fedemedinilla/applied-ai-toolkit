@@ -59,6 +59,18 @@ final class AnonymousRequestsTest extends TestCase
         self::assertSame(0, $query->post_count);
     }
 
+    /**
+     * /wp-blog-header.php?author=2&feed=rss2 runs WordPress without the theme. The template loader
+     * then skips template_redirect and still sends the feed. The "wp" action fires in both cases.
+     */
+    public function testTheAuthorQueryIsAlsoRefusedWhenNoThemeIsLoaded(): void
+    {
+        $control = new UserEnumeration();
+        $control->register();
+        self::assertNotFalse(has_action('wp', [$control, 'blockAuthorQuery']));
+        self::assertNotFalse(has_action('template_redirect', [$control, 'blockAuthorQuery']));
+    }
+
     public function testTheFeedOfTheSiteIsLeftAlone(): void
     {
         $_GET = ['feed' => 'rss2'];
