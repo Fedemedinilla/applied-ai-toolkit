@@ -15,7 +15,9 @@ import { type CheckResult, type Context, type Failure, pagesLabel, plural } from
 // `export*from"./c.js"`, matched outside comments and literals (see maskNonCode). Any quoted specifier is taken, so one without .js or with a query
 // (`./x.js?v=1`) still reaches resolveUrl and fails as not in the build or bare instead of being
 // dropped. Dynamic `import("./d.js")` does not match: a "(" is not allowed after `import`.
-const STATIC_IMPORT = /(?:^|[;\s}])(?:import|export)\s*(?:[\w$*{}\s,]*?\s*from\s*)?["']([^"'\n]+)["']/g;
+// The names before `from` stop at the next `import` or `export`, which starts a match of its own, so
+// each character is read once or twice and the time is linear in the length of the code.
+const STATIC_IMPORT = /(?:^|[;\s}])(?:import|export)(?:\s*|(?:(?![\s}](?:import|export))[\w$*{}\s,])*?from\s*)["']([^"'\n]+)["']/g;
 
 // After one of these a "/" starts a regex literal; after a name, a number, ")" or "]" it divides.
 const REGEX_AFTER_PUNCTUATOR = new Set([...'(,=:[!&|?{};+-*%<>~^']);
