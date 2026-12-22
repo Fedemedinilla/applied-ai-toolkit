@@ -364,8 +364,23 @@ class ScopeGuard:
         """
         self._excluded = excluded
 
+    # One label of a domain name, as the exclusion list accepts it.
+    _LABEL_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
     def _is_excluded(self, host: str) -> bool:
-        return self._excluded is not None and bool(self._excluded(host))
+        """Whether the list closes ``host``.
+
+        The list answers for well-formed names only, and the site can name
+        a_b.campus.example.org. An entry holds well-formed labels, so what comes
+        before the last label that is not one cannot matter, and it is left out.
+        """
+        if self._excluded is None:
+            return False
+        labels = host.split(".")
+        start = len(labels)
+        while start and self._LABEL_RE.fullmatch(labels[start - 1]):
+            start -= 1
+        return bool(self._excluded(".".join(labels[start:]) or host))
 
     def set_canonical(self, final_url: str) -> None:
         """Record H, the final URL of the input chain. Must be on D, else ScopeError."""
