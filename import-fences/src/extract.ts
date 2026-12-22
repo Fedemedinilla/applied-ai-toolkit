@@ -109,6 +109,11 @@ function isImportMeta(expression: ts.Expression): boolean {
   return ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword && node.name.text === 'meta';
 }
 
+function isUrlClass(expression: ts.Expression): boolean {
+  const node = unwrap(expression);
+  return ts.isIdentifier(node) && node.text === 'URL';
+}
+
 function isImportMetaUrl(expression: ts.Expression): boolean {
   const node = unwrap(expression);
   return ts.isPropertyAccessExpression(node) && isImportMeta(node.expression) && node.name.text === 'url';
@@ -188,7 +193,8 @@ function requireCallee(file: ts.SourceFile): (callee: ts.Expression) => boolean 
   const isCreator = (callee: ts.Expression): boolean => {
     const c = unwrap(callee);
     if (ts.isIdentifier(c)) return creators.has(c.text);
-    return ts.isPropertyAccessExpression(c) && c.name.text === 'createRequire' && ts.isIdentifier(c.expression) && namespaces.has(c.expression.text);
+    const object = ts.isPropertyAccessExpression(c) && c.name.text === 'createRequire' ? unwrap(c.expression) : null;
+    return object !== null && ts.isIdentifier(object) && namespaces.has(object.text);
   };
   const isRequire = (callee: ts.Expression): boolean => {
     const c = unwrap(callee);
@@ -251,8 +257,7 @@ export function moduleRefs(file: ts.SourceFile): ModuleRef[] {
       add('require', node, node.arguments[0], false);
     } else if (
       ts.isNewExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === 'URL' &&
+      isUrlClass(node.expression) &&
       node.arguments?.[1] !== undefined &&
       isImportMetaUrl(node.arguments[1])
     ) {
