@@ -129,6 +129,30 @@ describe('changed.sh on a pull request', () => {
   });
 });
 
+// Without -z, git prints such a name in double quotes with octal escapes
+// ("wp-hardening/src/a\303\261o.php"), and a name that starts with a quote is under no folder.
+describe('changed.sh with a file name git would quote', () => {
+  it.each(['año.php', 'a"b.php', 'a\\b.php', 'a\tb.php', 'a\nb.php', '\n.php'])('runs when the pull request adds %j to a listed folder', (name) => {
+    expect(run(pullRequest({ [`wp-hardening/src/${name}`]: '<?php' }), { EVENT: 'pull_request' })).toEqual({ output: 'run=true\n', status: 0 });
+  });
+
+  it('runs when a push adds one', () => {
+    const { clone, before } = push({ 'wp-hardening/src/año.php': '<?php' });
+    expect(run(clone, { EVENT: 'push', BEFORE: before }).output).toBe('run=true\n');
+  });
+
+  it('still skips when the name is in another folder', () => {
+    expect(run(pullRequest({ 'docs/año.md': '1', 'docs/a"b.md': '1' }), { EVENT: 'pull_request' }).output).toBe('run=false\n');
+  });
+
+  it('prints the name on one line of the job log, so it cannot start a workflow command there', () => {
+    const clone = pullRequest({ 'wp-hardening/a\r::warning::forged': '1' });
+    const log = spawnSync('bash', [SCRIPT, ...PATHS], { cwd: clone, env: { ...ENV, EVENT: 'pull_request', GITHUB_OUTPUT: join(tempDir(), 'output') }, encoding: 'utf8' }).stdout;
+    expect(log).toContain('run=true');
+    expect(log.split(/[\r\n]/).filter((line) => line.startsWith('::'))).toEqual([]);
+  });
+});
+
 describe('changed.sh on a push', () => {
   it('fetches the previous commit and skips when nothing listed changed', () => {
     const { clone, before } = push({ 'gateway/src/index.ts': '3' });
