@@ -12,7 +12,7 @@ const templates = loadTemplates();
 const readme = readFileSync(README_PATH, 'utf8');
 const TEST_DIR = join(ROOT, 'test');
 /** Test files in test/ that are not about one workflow. */
-const SHARED_TESTS = ['docs.test.ts', 'structure.test.ts'];
+const SHARED_TESTS = ['behaviour-requests.test.ts', 'docs.test.ts', 'structure.test.ts'];
 
 describe('README tables', () => {
   it.each(BLOCKS)('the generated "%s" table matches the workflow files', (name) => {
