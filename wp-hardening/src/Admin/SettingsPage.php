@@ -47,7 +47,8 @@ final class SettingsPage
     {
         $result = Settings::sanitize($input);
         foreach ($result['errors'] as $i => $message) {
-            add_settings_error(Settings::OPTION, 'wp_hardening_' . $i, $message, 'warning');
+            // settings_errors() prints the message as HTML, and it quotes what was typed in the form.
+            add_settings_error(Settings::OPTION, 'wp_hardening_' . $i, esc_html($message), 'warning');
         }
         return $result['values'];
     }

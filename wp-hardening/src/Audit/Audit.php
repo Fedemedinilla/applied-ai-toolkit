@@ -41,6 +41,9 @@ final class Audit
     /** In uploads/ a PHP extension anywhere in the chain counts, as in ServerRules::uploadsBlock(). */
     private const PHP_IN_EXTENSIONS = '/\.(?:php\d?|phtml|pht|phps|phar)(?:\.|$)/i';
 
+    /** Image and text extensions that no rule should hand to PHP. */
+    private const NOT_PHP = 'jpe\?g|jpe?g|png|gif|ico|txt|svg|webp|bmp';
+
     private const IMAGE_EXTENSION = '/\.(?:ico|png|jpe?g|gif|webp|bmp|svg)$/i';
 
     /** Labels for the Site Health list, shown before each test has run. */
@@ -481,13 +484,20 @@ final class Audit
     public static function suspiciousLines(string $text, bool $inUploads): array
     {
         $out = [];
+        $images = false; // inside a <Files> or <FilesMatch> section that names one of those extensions
         foreach (preg_split('/\r\n|\r|\n/', $text) ?: [] as $index => $line) {
+            if (preg_match('#^\s*<(/?)Files(?:Match)?\b(.*)#i', $line, $section) === 1) {
+                $images = $section[1] === '' && preg_match('/\b(?:' . self::NOT_PHP . ')\b/i', $section[2]) === 1;
+            }
             $kind = match (true) {
-                preg_match('#^\s*RewriteRule\s+\S+\s+https?://#i', $line) === 1 => 'rewrite to another host',
+                preg_match('#^\s*RewriteRule\s+(?:"[^"]*"|\S+)\s+["\']?https?://#i', $line) === 1 => 'rewrite to another host',
                 preg_match('/HTTP_USER_AGENT/i', $line) === 1 => 'condition on the user agent',
                 preg_match('/auto_(?:prepend|append)_file/i', $line) === 1 => 'PHP prepend or append file',
                 preg_match('/^\s*(?:AddHandler|AddType|SetHandler)\b.*\.(?:jpe?g|png|gif|ico|txt|svg)\b/i', $line) === 1 => 'PHP handler for an image or text extension',
-                $inUploads && preg_match('/^\s*(?:AddHandler|AddType|SetHandler)\b.*php/i', $line) === 1 => 'PHP handler inside uploads',
+                // Apache takes the extension without its dot as well, and a section can name it instead.
+                preg_match('/^\s*Add(?:Handler|Type)\s+\S*php\S*\s(?:.*\s)?(?:' . self::NOT_PHP . ')\b/i', $line) === 1,
+                $images && preg_match('/^\s*(?:SetHandler|ForceType)\b.*php/i', $line) === 1 => 'PHP handler for an image or text extension',
+                $inUploads && preg_match('/^\s*(?:AddHandler|AddType|SetHandler|ForceType)\b.*php/i', $line) === 1 => 'PHP handler inside uploads',
                 default => null,
             };
             if ($kind !== null) {
