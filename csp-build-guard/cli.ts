@@ -9,7 +9,7 @@
 import { existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { ConfigError, loadConfig } from './src/config.ts';
-import { formatReport } from './src/report.ts';
+import { formatReport, printable } from './src/report.ts';
 import { runGuard } from './src/run.ts';
 import { toSarif } from './src/sarif.ts';
 import { InputError } from './src/site.ts';
@@ -67,7 +67,9 @@ async function main(): Promise<number> {
     return report.ok ? 0 : 1;
   } catch (error) {
     const known = error instanceof ConfigError || error instanceof InputError;
-    process.stderr.write(`${known ? '' : 'error: '}${(error as Error).message}\n`);
+    const { message } = error as Error;
+    // A ConfigError may hold one issue per line; the other messages can quote a file name of the build.
+    process.stderr.write(`${known ? '' : 'error: '}${error instanceof ConfigError ? message : printable(message)}\n`);
     return 2;
   }
 }
