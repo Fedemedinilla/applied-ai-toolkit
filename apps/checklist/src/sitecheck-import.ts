@@ -185,7 +185,9 @@ export function importSiteCheck(catalogue: Catalogue, run: Run, text: string, no
       continue;
     }
     const id = str(check.id);
-    const state = names.states[str(check[names.state])];
+    // Object.hasOwn, because "constructor" and the other inherited names are not states.
+    const word = str(check[names.state]);
+    const state = Object.hasOwn(names.states, word) ? names.states[word] : undefined;
     if (!id || !state || seen.has(id)) {
       invalid++;
       continue;
