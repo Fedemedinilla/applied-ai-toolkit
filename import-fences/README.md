@@ -177,7 +177,7 @@ With `fail: false` the action reports exit code 1 instead of failing, so the upl
 | Input | Meaning |
 |---|---|
 | `config` | Required. The config file, `.json` or `.ts`, relative to the workspace. |
-| `sarif-file` | Where to write the SARIF log. Default: `import-fences.sarif` in the runner's temporary folder. A path that names a folder or a symbolic link, or a log that cannot be written, is exit code 2. |
+| `sarif-file` | Where to write the SARIF log. Default: `import-fences.sarif` in the runner's temporary folder. A path that names a folder, a path through a symbolic link of the workspace, or a log that cannot be written is exit code 2. |
 | `fail` | `true` (default) fails the step when a fence is broken. `false` only sets `exit-code`. |
 
 | Output | Meaning |
@@ -188,7 +188,7 @@ With `fail: false` the action reports exit code 1 instead of failing, so the upl
 How it behaves, and why:
 
 - **Inputs are data, never code.** They reach the shell only as quoted environment variables, never as `${{ inputs.* }}` inside a `run:` script, so a value such as `$(...)` is a file name and nothing else. `test/action.test.ts` reads `action.yml` and fails if that changes, and runs its shell step with hostile inputs.
-- **What a pull request writes is data too.** A specifier or a file name with a line break or an escape code is printed as `\u000a` or `\u001b`, so it cannot start a line that the runner reads as a workflow command. The SARIF log is never written through a symbolic link.
+- **What a pull request writes is data too.** A specifier or a file name with a line break or an escape code is printed as `\u000a` or `\u001b`, so it cannot start a line that the runner reads as a workflow command. A path that starts with `::` is printed with `./` before it, and `##[` as `##\u005b`. The SARIF log is not written when `sarif-file`, or a folder of its path inside the workspace, is a symbolic link. A link outside the workspace is followed, because the repository does not hold it.
 - **Exit code 2 always fails the step.** A config that does not load means no fence was checked. `fail: false` is for violations; a broken config that passed would hide every violation from then on.
 - **The config is the only input.** Which files are read comes from the config's `root`, groups and `ignore`, so the action and a local run check the same set.
 - **`npm ci` is needed only for `unresolved-import`.** A `forbidden-import` rule reports a bare specifier that is neither a built-in nor a package under `node_modules`. Without an install step every package import of the group is reported that way. The lookup climbs past the config root to the filesystem root, as Node's does, so a workspace package whose dependencies are hoisted to the repository root passes. The other rules read source files alone.
@@ -207,7 +207,7 @@ How it behaves, and why:
 
 **A walk that cannot follow says so.** A computed `import()`, a path that names no file and an alias such as `~/lib/x` are places where the walk would otherwise stop silently and pass. They are reported as `unresolved-import`. The error goes toward reporting too much, so a virtual module that the bundler provides has to be declared in `external`.
 
-**What a specifier loads, not how it is written.** `../node_modules/sdk/index.js`, `sdk?url` and `plain/../sdk/index.js` all load `sdk`, and all match a rule on `sdk`. The first argument of `new URL(x, import.meta.url)` is a URL, so `server/db.ts` is a relative path there and `%2e%2e` is `..`. Two files can answer to one specifier, and the tools disagree on which. With `x.ts` next to `x.js`, `./x.js` is `x.js` for Node and `x.ts` for tsc, and `./x` is `x.js` for Vite. The walk reads both, so it depends on no build setup.
+**What a specifier loads, not how it is written.** `../node_modules/sdk/index.js`, `sdk?url` and `plain/../sdk/index.js` all load `sdk`, and all match a rule on `sdk`. An import cuts the `?` or `#` and decodes `%2e`, while `require()` reads each character as part of the path, so a specifier is compared in both readings. The first argument of `new URL(x, import.meta.url)` is a URL, so `server/db.ts` is a relative path there and `%2e%2e` is `..`. Several files can answer to one specifier, and the tools disagree on which. With `x.ts` next to `x.js`, `./x.js` is `x.js` for Node and `x.ts` for tsc, and `./x` is `x.js` for Vite. With `x.ts` next to `x/index.js`, `./x` is `x.ts` for tsc and the index file for `require()`. The walk reads each of them, so it depends on no build setup. `./x.ts` names a single file for all of them.
 
 **Computed imports are reported on their own.** Vite turns ``import(`../server/${name}.ts`)`` into a glob and bundles every file that matches, and the build gives no warning. `dynamic-import` flags every computed `import()`, `require()` and `new URL(..., import.meta.url)`, and every `import.meta.glob()`, in the group it is given. It is a separate rule because server code loads computed paths on purpose. The CLI of this folder loads its config that way.
 
@@ -251,10 +251,10 @@ The same test removes `gateway/src/client.ts` from the SDK exception and checks 
 | `test/files.test.ts` | The disk and in-memory sources list the same files for the same ignore list; a package installed above the root counts as installed; a glob that matches a folder's name drops only the files it matches; a folder named with or without `/**` is dropped whole |
 | `test/glob.test.ts` | `**`, `*`, `?`, alternation, escaping and the folder matched by a trailing `/**` |
 | `test/security-import-forms.test.ts` | Imports behind a type assertion, `import.defer()` and `import.source()` |
-| `test/security-specifier-spelling.test.ts` | `new URL()` resolved as a URL, packages and files named through another path, specifiers that two files answer to, `?` and `#`, and the time a specifier full of `#` takes |
-| `test/security-reexports.test.ts` | Values that leave through an assertion, a chain of CommonJS assignments, a class expression or `await import()`, and the time a file with 3,000 aliases takes |
+| `test/security-specifier-spelling.test.ts` | `new URL()` resolved as a URL, packages and files named through another path, specifiers that several files answer to, the index file of the root, `?`, `#` and `%`, and the time a specifier full of `#` takes |
+| `test/security-reexports.test.ts` | Values that leave through an assertion, a chain of CommonJS assignments, a class expression or `await import()`, and the time a file with 3,000 or 10,000 aliases takes |
 | `test/security-source-reading.test.ts` | Sources in UTF-16, file names with a line break, and every built-in in `NODE_BUILTINS` |
-| `test/security-report-output.test.ts` | Control characters in the text report, and the action's step with a symbolic link at `sarif-file` |
+| `test/security-report-output.test.ts` | Control characters in the text report, paths and specifiers that hold a workflow command, and the action's step with a symbolic link at `sarif-file` or at a folder of its path |
 | `test/repo.test.ts` | This repository's fences, the witness and the folder-fence tree described above |
 
 ## Adopting it
