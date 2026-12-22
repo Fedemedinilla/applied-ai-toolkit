@@ -110,8 +110,8 @@ _SCHEME_RE = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*):(.*)$", re.DOTALL)
 _TAB_NEWLINE_RE = re.compile(r"[\t\n\r]")
 _IDNA_DOT_RE = re.compile("[.\u3002\uff0e\uff61]")
 # Characters of resolved addresses kept for one page. A page of 5 MiB with a <base> of 30 KB
-# would otherwise keep that base once per link.
-MAX_RESOLVED_CHARS = 15_000_000
+# would otherwise keep that base once per link. The caches of urllib hold up to 256 more of them.
+MAX_RESOLVED_CHARS = 10_000_000
 
 
 # Characters that IDNA 2003 (Python's "idna" codec) maps to something else
