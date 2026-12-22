@@ -12,8 +12,9 @@
 //   3. applyCorrections    "gaste veinte, no, treinta mil" keeps what follows the correction
 //   4. sentenceAmbiguity   ranges, tax added on, net or gross, mixed directions, discounts by %,
 //                          "sin interes" instalments
-//   5. classifyNumbers     drops numbers that are not money (references, dates, percentages),
-//                          separates counts from prices, scores the prices, picks the best one
+//   5. classifyNumbers     drops numbers that are not money (references, dates, hours,
+//                          percentages), separates counts from prices, scores the prices, picks
+//                          the best one
 //   6. openRemainder       "un palo y pico": the unknown part is too large to store a floor
 //   7. quantityTimesUnitPrice   "3 docenas a 12 mil la docena" -> 36000
 //   8. instalments         "18 cuotas fijas de 40 mil" -> 720000
@@ -267,6 +268,8 @@ function applyCorrections(s: Sentence): Sentence {
 
 // ── 4. Whole-sentence shapes that make the amount undeterminable ─────────────────────────────
 
+const looksLikeMoney = (t: Token | undefined) => t?.value !== undefined && (t.scaled === true || t.value >= 100);
+
 function sentenceAmbiguity(s: Sentence): ParsedAmount | undefined {
   const { tokens, words, numeric, clean } = s;
 
@@ -275,8 +278,8 @@ function sentenceAmbiguity(s: Sentence): ParsedAmount | undefined {
 
   // "de 80 mil a 100 mil": the same range with the other pair of prepositions. Both figures have to
   // sit right against their preposition, so "3 cuotas de 40 mil a partir de marzo" stays a
-  // purchase. At least one end has to look like money: "de 8 a 12" is a shift, not a budget.
-  const looksLikeMoney = (t: Token | undefined) => t?.value !== undefined && (t.scaled === true || t.value >= 100);
+  // purchase. At least one end has to look like money: "de 8 a 12" is a shift, not a budget, and
+  // classifyNumbers() keeps its hours out of the amount.
   const fromTo = tokens.some(
     (t, i) =>
       t.text === 'de' &&
@@ -428,8 +431,11 @@ function isNotMoney(s: Sentence, i: number): boolean {
   return next === '%' || (next === 'por' && next2 === 'ciento');
 }
 
+/** The words around an hour, written "#": "a las #", "de # a 12", "desde 8 hasta #". */
+const AROUND_AN_HOUR = /\blas? #|\bde(sde)? (# (a|hasta)\b|\S+ (a|hasta) #)/;
+
 function classifyNumbers(s: Sentence): Reading | null {
-  const { tokens } = s;
+  const { tokens, words } = s;
   const candidates: Candidate[] = [];
   const quantities: Quantity[] = [];
 
@@ -482,8 +488,17 @@ function classifyNumbers(s: Sentence): Reading | null {
     });
   }
 
+  // An hour is not an amount beside a figure that looks like money: "trabaje de 8 a 12 y cobre 40
+  // mil" is 40 mil, not 40.012. With no such figure the hour stays, and the sentence asks as before.
+  const hasMoney = candidates.some((c) => looksLikeMoney(c.token));
+  const isHour = ({ index, token, perUnit }: Candidate) =>
+    hasMoney &&
+    !perUnit &&
+    !looksLikeMoney(token) &&
+    token.value! <= 24 &&
+    AROUND_AN_HOUR.test([...words.slice(Math.max(0, index - 3), index), '#', words[index + 1]].join(' '));
   // A lone "un"/"una" is not an amount: "vendi una mesa" has no money in it.
-  const pool = candidates.filter((c) => !(c.token.fromWords && c.token.value === 1 && !c.token.scaled));
+  const pool = candidates.filter((c) => !(c.token.fromWords && c.token.value === 1 && !c.token.scaled) && !isHour(c));
 
   // "gaste 3500 ayer", "pague 8000 efectivo": the word after the figure made it look like a count,
   // and it was the only figure. Right after a verb whose object is money, it is the amount. Not
