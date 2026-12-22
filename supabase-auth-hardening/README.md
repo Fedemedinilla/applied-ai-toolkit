@@ -1,6 +1,6 @@
 # Supabase Auth hardening
 
-SQL migrations that close four gaps Supabase Auth leaves open in an app that signs in by email code. They are open sign-ups (including `auth.admin.createUser`, which skips the sign-up hook), passwords a stranger can pre-register, email changes, and unlimited guesses at a code. Supabase has no setting for any of them, so the database enforces them with a hook, triggers on `auth.users` and one function. I extracted them from a production app with invitation-only accounts. There, each gap was reproduced against Supabase Auth v2.197.0 (local stack, Supabase CLI 2.121.0) before the fix and checked again after it. The tests run the real SQL in PGlite against Supabase's default grants, with a test per control that reproduces the gap without it.
+SQL migrations that close four gaps Supabase Auth leaves open in an app that signs in by email code. They are open sign-ups (including `auth.admin.createUser`, which skips the sign-up hook), passwords a stranger can pre-register, email changes, and unlimited guesses at a code. Supabase has no setting for any of them, so the database enforces them with a hook, triggers on `auth.users` and one function. I extracted them from a production app with invitation-only accounts. There, each gap was reproduced against Supabase Auth v2.197.0 on a local stack before the fix and checked again after it (see [Limits](#limits)). The tests run the real SQL in PGlite against Supabase's default grants, with a test per control that reproduces the gap without it.
 
 ## Run it
 
@@ -49,7 +49,7 @@ The tests load `test/helpers/auth-stub.sql` into [PGlite](https://pglite.dev), a
 
 ### OTP attempt cap
 
-**The threat.** On Auth v2.197.0, the correct code still signed in after 120 failed verifications of the same code. The only brake is Auth's per-IP limit on token verifications. When sign-in runs on a server, every request reaches Auth from the host's IPs, so that limit is shared by all users. At 30 verifications per 5 minutes, that is 8,640 guesses a day against any listed address for which someone requested a code.
+**The threat.** On Auth v2.197.0, the correct code still signed in after repeated failed verifications of the same code. The only brake is Auth's per-IP limit on token verifications. When sign-in runs on a server, every request reaches Auth from the host's IPs, so that limit is shared by all users. At the [default of 30 verifications per 5 minutes](https://github.com/supabase/cli/blob/v2.121.0/apps/cli-go/pkg/config/templates/config.toml) (`token_verifications`), that is 8,640 guesses a day against any listed address for which someone requested a code.
 
 **What the SQL does.** The server calls `reserve_otp_attempt(email)` with the secret key before `verifyOtp` and acts on one of three outcomes:
 
@@ -80,7 +80,7 @@ switch (data) {
 
 **Addresses are normalized once, and the list rejects anything else.** A check constraint keeps `allowed_emails.email` lowercase and trimmed. The hook, the trigger and the attempt cap lowercase and trim the incoming address before comparing it. `auth.users` does not require a normalized address, so the cap compares `lower(u.email)` there.
 
-**Every name is qualified and every function sets `search_path = ''`.** A definer function with a mutable search path can be redirected to a table someone else created. Qualified names also avoid a trap the source app hit. The "Allow by Domain" example in Supabase's hook documentation failed with `column reference "domain" is ambiguous` on PostgreSQL 16.
+**Every name is qualified and every function sets `search_path = ''`.** A definer function with a mutable search path can be redirected to a table someone else created. Qualified names also avoid a trap the source app hit. The "Allow by Domain" example in Supabase's hook documentation failed with `column reference "domain" is ambiguous` on PostgreSQL 16.16 on 2026-12-22.
 
 **Error messages carry the user id, never the address.** A raise from a trigger ends up in the Auth logs. A test checks that the refusal message contains the id and not the address.
 
@@ -133,7 +133,7 @@ The source's pgTAP tests ran as `postgres`, which cannot take the `supabase_auth
 
 ## What the tests cover
 
-87 tests, all offline.
+All the tests run offline.
 
 `test/closed-signups.test.ts`
 - The list's normalization constraint and default role.
@@ -192,13 +192,13 @@ test/
 ## Limits
 
 - **A direct call to `/auth/v1/verify` is bounded only by the code length.** Anyone with the publishable key can verify codes against Auth without going through the server, so `reserve_otp_attempt` never sees those attempts. Against that path the defense is `otp_length` (6 to 10 digits; the source app uses 8) and Auth's per-IP limit, which an attacker spreads over as many IPs as they control.
-- **Per-IP limits are shared behind a serverless host.** Requests that do reach Auth through the server all come from the host's IPs, so `sign_in_sign_ups` and `token_verifications` are one limit for every user. Thirty anonymous code requests can stop everyone from requesting a code for five minutes. The documented fix is to send the client IP in the `Sb-Forwarded-For` header with the secret key and turn on IP address forwarding in the project. It is not part of this folder and cannot be tested locally.
+- **Per-IP limits are shared behind a serverless host.** Requests that do reach Auth through the server all come from the host's IPs, so `sign_in_sign_ups` and `token_verifications` are one limit for every user. Auth lets through [a burst of 30](https://github.com/supabase/auth/blob/v2.197.0/internal/api/apilimiter/apilimiter.go) code requests per IP and then, at the [default of 30 per five minutes](https://github.com/supabase/cli/blob/v2.121.0/apps/cli-go/pkg/config/templates/config.toml), one every ten seconds. Anonymous requests can use up both, and then nobody else can request a code. The documented fix is to send the client IP in the `Sb-Forwarded-For` header with the secret key and turn on IP address forwarding in the project. It is not part of this folder and cannot be tested locally.
 - **The cap tells whether an address can sign in.** An address with no possible code never reaches `exhausted`, and `no_code` answers without waiting for Auth. With Auth returning 429, the two branches answer differently. A per-IP limit in the application, before the reservation and with the same answer for both branches, narrows this; it is not here.
 - **Anyone can lock a listed address out for 24 hours.** The cap counts per address and does not check that a code was requested. Twenty requests to the application's verify endpoint with any code use up the address's attempts, and the owner then gets `exhausted` until they age out. Narrow it with a per-IP or per-session limit in the application before the reservation, and keep another sign-in method for admins. To lift it by hand, delete that address's rows as `postgres` with `delete from public.otp_attempts where email_hash = sha256(convert_to('<address>', 'UTF8'));` with the address lowercase and trimmed.
 - **Removing an address from the list does not lock out its user.** The list gates sign-ups. Revoking access means deleting the user or adding a check in the app.
 - **A stranger's sign-up still writes `raw_user_meta_data`.** The password is discarded, the metadata is not. Do not trust it for anything.
 - **The tests cannot race.** PGlite has one backend, so the advisory lock is checked by its presence in `pg_locks`, not by two sessions waiting on it.
 - **The cap's lookup in `auth.users` scans the table.** `lower(email)` does not use Auth's index on `email`. It runs only when the address is not on the list.
-- **The stub is not Auth.** It reproduces the roles, grants and columns the SQL depends on, on PostgreSQL 19.0 in PGlite 0.6.1; Supabase runs 17. The Auth behaviour in this README was observed on v2.197.0 and can change in a later version.
-- **The pgTAP files have run on PostgreSQL, not on Supabase.** All five pass (102 assertions) on PostgreSQL 17.11 with pgTAP 1.3.3, loaded with `test/helpers/auth-stub.sql`, the migrations, and a schema `extensions` that `anon`, `authenticated` and `service_role` can use, as on Supabase. A Supabase stack has more in `auth` and `public` than the stub; on a project with objects of its own, adjust `tables_are`, `functions_are` and `enums_are` in file 00. `audit.sql` returns no rows on the same database. On 2026-12-13 it also returned no rows on PostgreSQL 16.15, with the stub and the migrations loaded.
+- **The stub is not Auth.** It reproduces the roles, grants and columns the SQL depends on, on PostgreSQL 19.0 in PGlite (`select version()` on 2026-12-22); Supabase runs 17. The Auth behaviour in this README was observed on v2.197.0 in the source app, in a run with no dated record, and can change in a later version.
+- **The pgTAP files have run on PostgreSQL, not on Supabase.** On 2026-12-22 all five passed (102 assertions) on PostgreSQL 19.0 in PGlite 0.6.3 with pgTAP 1.3.5, loaded with `test/helpers/auth-stub.sql`, the migrations, and a schema `extensions` that `anon`, `authenticated` and `service_role` can use, as on Supabase. A Supabase stack has more in `auth` and `public` than the stub; on a project with objects of its own, adjust `tables_are`, `functions_are` and `enums_are` in file 00. `audit.sql` returns no rows on the same database. On 2026-12-13 it also returned no rows on PostgreSQL 16.15, with the stub and the migrations loaded.
 - **OAuth linking is not covered.** Whether a user created by email code who later signs in with Google is linked without calling the hook was not verified in the source app.
