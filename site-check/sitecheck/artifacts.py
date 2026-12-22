@@ -13,12 +13,14 @@ subdirectories, no path separators.
 Personal data: the
 evidence keeps what was measured, not the people on the page. Before writing,
 every HTML, XML and text file, and every string of a JSON file, is masked with
-mask_personal_data: e-mail addresses (also mailto:, %40, and HTML character
-references such as &#64;, &commat; or a fully encoded address) become
-"[correo]", phone-like numbers of 8 or more digits (also tel:, wa.me/ and
-phone=) become "[numero]", user names in /author/<name> and ?author= become
-"[usuario]", and the content of <dc:creator> and <author> becomes "[autor]".
-Dates, year ranges and version numbers are kept. A body that starts with a
+mask_personal_data: e-mail addresses (also mailto:, %40, accented letters, HTML
+character references such as &#64;, &commat; or a fully encoded address, and
+JSON escapes such as \\u0040) become "[correo]", phone-like numbers of 8 or more
+digits (also tel:, sms:, wa.me/ and phone=, and with &nbsp; or a dash between
+the digits) become "[numero]", user names in /author/<name>, ?author= and
+?author_name= become "[usuario]", and the content of <dc:creator> and <author>
+becomes "[autor]". The "\\/" of inline JSON reads as "/". Dates, year ranges and
+version numbers are kept. A body that starts with a
 UTF-16 byte order mark is read as UTF-16. A body whose charset is UTF-16 as
 Response.text reads it (its Content-Type, else a <meta charset>) is masked both
 as UTF-16 and as UTF-8, and the reading that masks more values is kept; a tie
@@ -90,27 +92,37 @@ _MASK_EXTENSIONS: tuple[str, ...] = (".html", ".xml", ".txt")
 # same, and a long run without "@" (a percent-encoded SVG in a data: URI) is
 # scanned once instead of once per character (audit: 50 KiB took
 # minutes). It runs over _email_view(text), where &#64; is already "@".
-_EMAIL_RE = re.compile(
-    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+(?:@|%40)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+",
-    re.IGNORECASE,
-)
+_LATIN = "A-Za-z0-9\u00c0-\u024f\u0300-\u036f"  # with the accented letters, also in two characters
+_EMAIL_RE = re.compile(rf"(?<![{_LATIN}._%+-])[{_LATIN}._%+-]+(?:@|%40)[{_LATIN}-]+(?:\.[{_LATIN}-]+)+")
 # An HTML character reference as a browser reads it: numeric (the ";" may be
 # missing) or named. WordPress antispambot() writes an address as a random mix of
-# &#N; and plain characters, with "@" always as &#64;.
-_CHARREF_RE = re.compile(r"&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));?|&([A-Za-z][A-Za-z0-9]{1,31});")
-_EMAIL_CHARS = frozenset(string.ascii_letters + string.digits + "._%+-@")
+# &#N; and plain characters, with "@" always as &#64;. In the JSON of a script the same
+# character is \u0040.
+_CHARREF_RE = re.compile(r"&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));?|&([A-Za-z][A-Za-z0-9]{1,31});|\\u([0-9a-fA-F]{4})")
+_EMAIL_CHARS = frozenset(
+    string.ascii_letters + string.digits + "._%+-@" + "".join(map(chr, [*range(0xC0, 0x250), *range(0x300, 0x370)]))
+)
 # &commat;, &period;, &lowbar;... : the named references that stand for one of them.
 _NAMED_EMAIL_CHARS: dict[str, str] = {
     name[:-1]: ch for name, ch in html.entities.html5.items() if name.endswith(";") and ch in _EMAIL_CHARS
 }
-# Numbers inside a link: tel:, wa.me/, api.whatsapp.com/send?phone=, phone=.
-_LINK_PHONE_RE = re.compile(r"((?:tel:|wa\.me/|[?&](?:amp;)?phone=)\s*)(\+?[\d\s().%20-]{8,40}\d)", re.IGNORECASE)
+# Numbers inside a link: tel:, wa.me/, api.whatsapp.com/send?phone=, phone=. The "+" may be %2B.
+_LINK_PHONE_RE = re.compile(
+    r"((?:tel:|callto:|sms:|wa\.me\\?/|[?&](?:amp;|#0?38;)?phone=)\s*)((?:\+|%2B)?[\d\s().%20-]{8,40}\d)", re.IGNORECASE
+)
+# The no-break space and the dashes that an editor puts between digits (WordPress turns " - "
+# into &#8211;), and what each one reads as.
+_PHONE_SPACE = r"[\u00a0\u2009\u202f]|&nbsp;|&#160;"
+_PHONE_DASH = r"[\u2010-\u2015]|&ndash;|&#8211;"
+_PHONE_SEPARATOR_RE = re.compile(rf"({_PHONE_SPACE})|{_PHONE_DASH}")
 # A phone written as text: digits with spaces, dots, dashes or parentheses.
-_TEXT_PHONE_RE = re.compile(r"(?<![\w/.:#=%&+-])\+?\(?\d[\d \t.()-]{6,40}\d(?![\w/])")
+_TEXT_PHONE_RE = re.compile(
+    rf"(?<![\w/.:#=%&+-])\+?\(?\d(?:[\d \t.()-]|{_PHONE_SPACE}|{_PHONE_DASH}){{6,40}}\d(?![\w/])"
+)
 _YEAR_RANGE_RE = re.compile(r"(?:19|20)\d\d\s*[-/]\s*(?:19|20)\d\d")
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}")
-_AUTHOR_PATH_RE = re.compile(r"(/author/)([^/?#\"'\s<>]+)", re.IGNORECASE)
-_AUTHOR_QUERY_RE = re.compile(r"([?&](?:amp;)?author=)([^&#\"'\s<>]+)", re.IGNORECASE)
+_AUTHOR_PATH_RE = re.compile(r"(/author\\?/)([^/?#\"'\s<>\\]+)", re.IGNORECASE)
+_AUTHOR_QUERY_RE = re.compile(r"([?&](?:amp;|#0?38;)?author(?:_name)?=)([^&#\"'\s<>\\]+)", re.IGNORECASE)
 _PERSON_TAGS: tuple[str, ...] = ("dc:creator", "author")
 
 
@@ -130,10 +142,11 @@ def _is_ipv4(text: str) -> bool:
 
 def _mask_text_phone(m: re.Match[str], counts: dict[str, int]) -> str:
     raw = m.group(0)
-    digits = sum(ch.isdigit() for ch in raw)
-    if digits < 8 or _YEAR_RANGE_RE.fullmatch(raw.strip()) or _DATE_RE.fullmatch(raw.strip()):
+    plain = _PHONE_SEPARATOR_RE.sub(lambda s: " " if s.group(1) else "-", raw).strip()
+    digits = sum(ch.isdigit() for ch in plain)
+    if digits < 8 or _YEAR_RANGE_RE.fullmatch(plain) or _DATE_RE.fullmatch(plain):
         return raw
-    if _is_ipv4(raw.strip()):
+    if _is_ipv4(plain):
         return raw  # 127.0.1.102 in dbl.json is the EXT-23 evidence
     if _GEOMETRY_ATTR_RE.search(m.string[max(0, m.start() - 400) : m.start()]):
         return raw
@@ -164,13 +177,13 @@ def _mask_tag_contents(text: str, tag: str, counts: dict[str, int]) -> str:
 
 def _email_char(m: re.Match[str]) -> str | None:
     """The character a reference stands for, when it is one of _EMAIL_CHARS; else None."""
-    hex_digits, dec_digits, name = m.groups()
+    hex_digits, dec_digits, name, escape = m.groups()
     if name is not None:
         return _NAMED_EMAIL_CHARS.get(name)
-    digits = (hex_digits if hex_digits is not None else dec_digits).lstrip("0")
-    if len(digits) > 3:  # every e-mail character is below 128
+    digits = (hex_digits or escape or dec_digits).lstrip("0")
+    if len(digits) > 3:  # every character of _EMAIL_CHARS is below 1000
         return None
-    ch = chr(int(digits or "0", 16 if hex_digits is not None else 10))
+    ch = chr(int(digits or "0", 10 if dec_digits is not None else 16))
     return ch if ch in _EMAIL_CHARS else None
 
 
@@ -180,10 +193,10 @@ def _email_view(text: str) -> tuple[str, list[int], list[int]]:
     ``view_at[i]`` in the view is ``raw_at[i]`` in ``text``; between two anchors
     both advance together. A reference to any other character (&amp;, &lt;, &#58;)
     stays as written, so the view differs from ``text`` only where an address
-    could be hidden.
+    could be hidden. A JSON escape (\\u0040) is read as a reference too.
     """
     view_at, raw_at = [0], [0]
-    if "&" not in text:
+    if "&" not in text and "\\u" not in text:
         return text, view_at, raw_at
     parts: list[str] = []
     pos = size = 0
