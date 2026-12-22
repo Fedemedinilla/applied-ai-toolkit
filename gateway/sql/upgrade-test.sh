@@ -16,7 +16,10 @@
 #   8. without -v app_role, the run fails and says so;
 #   9. upgrade.sql leaves usage_for_caps and reserve_usage as a fresh schema.sql defines them:
 #      the old signatures are gone, the role can still run both, the comments are schema.sql's,
-#      a second run changes nothing, not even their oids, and a failed run leaves the old ones.
+#      a second run changes nothing, not even their oids, and a failed run leaves the old ones;
+#  10. on a database with the default grants of a Supabase project, anon and authenticated lose
+#      every privilege, and an application role that is one of the two keeps its reads, INSERT on
+#      llm_usage and EXECUTE.
 # Connection through the libpq variables, with a role that can create databases and roles. From
 # the repository root:
 #
@@ -30,6 +33,7 @@ old="gateway_upgrade_old_$$"
 role="gateway_upgrade_app_$$"
 grantor="gateway_upgrade_grantor_$$"
 group="gateway_upgrade_group_$$"
+api_roles="" # anon and authenticated, when this script created them
 tables="model_prices llm_global_caps llm_task_config llm_account_caps llm_usage"
 checks="model_prices_input_positive model_prices_output_positive model_prices_cache_read_positive
 model_prices_cache_write_5m_positive model_prices_cache_write_1h_positive
@@ -41,7 +45,7 @@ cleanup() {
   for db in "$fresh" "$old"; do
     psql -X -q -d postgres -c "drop database if exists $db" >/dev/null || echo "upgrade-test.sh: could not drop $db" >&2
   done
-  for r in "$role" "$grantor" "$group"; do
+  for r in "$role" "$grantor" "$group" $api_roles; do
     psql -X -q -d postgres -c "drop role if exists $r" >/dev/null || echo "upgrade-test.sh: could not drop role $r" >&2
   done
 }
@@ -53,11 +57,15 @@ defs() { # table, name, definition and oid of each *_positive check, sorted
     from pg_constraint where connamespace = 'public'::regnamespace and conname like '%\_positive' order by conname"
 }
 shape() { sed 's/ [0-9]*$//' <<<"$1"; } # defs without the oid
-privs() { # every privilege the role holds on the five tables, inherited ones included
+privs() { # every privilege a role (the application role by default) holds on the five tables, inherited ones included
   q -d "$old" -c "select string_agg(t || ':' || p, ' ' order by t, p) from
     unnest(string_to_array('$tables', ' ')) t,
     unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
-    where has_table_privilege('$role', 'public.' || t, p)"
+    where has_table_privilege('${1:-$role}', 'public.' || t, p)"
+}
+runs() { # the functions of the gateway a role can run
+  q -d "$old" -c "select string_agg(proname, ' ' order by proname) from pg_proc
+    where pronamespace = 'public'::regnamespace and has_function_privilege('$1', oid, 'EXECUTE')"
 }
 all_tables() { echo "$tables" | sed 's/[a-z_]*/public.&/g; s/ /, /g'; }
 caps="public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid, jsonb)"
@@ -212,3 +220,31 @@ q -d "$old" -c "set role $role" -c "select month_bound_usd from public.usage_for
 upgrade || fail "a second run of upgrade.sql failed"
 [ "$(fns "$old")" = "$after" ] || fail "a second run changed usage_for_caps or reserve_usage (oids included)"
 echo "upgrade-test.sh: usage_for_caps and reserve_usage become the ones in schema.sql, the role keeps EXECUTE, and a failed run leaves the old ones"
+
+# 10
+for r in anon authenticated; do
+  if [ -z "$(q -d postgres -c "select 1 from pg_roles where rolname = '$r'")" ]; then
+    q -d postgres -c "create role $r nologin"
+    api_roles="$api_roles $r"
+  fi
+done
+supabase_grants() { # what the default privileges of a Supabase project leave, on the old objects and on new ones
+  q -d "$old" -c "grant all on $(all_tables) to anon, authenticated" \
+    -c "grant execute on function public.require_current_price(), $old_caps, $old_reserve to anon, authenticated" \
+    -c "alter default privileges in schema public grant execute on functions to anon, authenticated"
+}
+build_old
+supabase_grants
+upgrade || fail "upgrade.sql failed on a database with the default grants of Supabase"
+for r in anon authenticated; do
+  [ -z "$(privs "$r")$(runs "$r")" ] || fail "$r after upgrade.sql still has: $(privs "$r") $(runs "$r")"
+done
+[ "$(privs)" = "$read_only" ] || fail "role privileges after upgrade.sql on a database with the default grants of Supabase: $(privs)"
+build_old
+supabase_grants
+upgrade authenticated || fail "upgrade.sql failed with authenticated as the application role"
+[ -z "$(privs anon)$(runs anon)" ] || fail "anon after upgrade.sql still has: $(privs anon) $(runs anon)"
+[ "$(privs authenticated)" = "$read_only" ] || fail "authenticated as the application role, after upgrade.sql: $(privs authenticated)"
+[ "$(runs authenticated)" = "require_current_price reserve_usage usage_for_caps" ] ||
+  fail "authenticated as the application role can run: $(runs authenticated)"
+echo "upgrade-test.sh: anon and authenticated lose everything, unless one is the application role, which keeps its reads and INSERT on the ledger"
