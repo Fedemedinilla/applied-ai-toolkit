@@ -4,7 +4,7 @@
 // is on CPU time, not wall time, so a busy machine does not fail it.
 
 import { describe, expect, it } from 'vitest';
-import { createAssistantHandler, decide, findServices, moneyVerdict, plainText, quantityMentioned, SALON_SERVICES, serviceName, type Lang } from '../src/index.ts';
+import { createAssistantHandler, decide, findServices, moneyToEn, moneyVerdict, plainText, quantityMentioned, SALON_SERVICES, serviceName, type Lang } from '../src/index.ts';
 
 const LIMIT_MS = 1000;
 
@@ -97,4 +97,41 @@ it('a long run of open brackets in the link pass', () => {
   const { value, ms } = timed(() => plainText('['.repeat(60_000)));
   expect(value).toBe('['.repeat(60_000));
   expect(ms).toBeLessThan(LIMIT_MS);
+});
+
+describe('the money guard, by the length of the reply', () => {
+  it('10,000 loose digits', () => {
+    const { value, ms } = timed(() => moneyVerdict(`a${' 2'.repeat(10_000)} $1`, null));
+    expect(value).toBe('apology');
+    expect(ms).toBeLessThan(LIMIT_MS);
+  });
+
+  it('every price on the list written 200 times, next to a figure no sum reaches', () => {
+    const prices = SALON_SERVICES.map((s) => `$${s.price}`).join(' ');
+    const { value, ms } = timed(() => moneyVerdict(`${`${prices} `.repeat(200)}$999999999`, null));
+    expect(value).toBe('apology');
+    expect(ms).toBeLessThan(LIMIT_MS);
+  });
+
+  it('a long run of spaces before a digit hides no hour and no quantity', () => {
+    const gap = ' '.repeat(500);
+    expect(quantityMentioned(`a${gap}las${gap}3${gap}cortes`)).toBe(1);
+    expect(quantityMentioned(`las${gap}3${gap}chicas`)).toBe(3);
+  });
+});
+
+describe('a long run of dots inside an English figure', () => {
+  const figure = `$${'.'.repeat(30_000)}500`;
+
+  it('the guard', () => {
+    const { value, ms } = timed(() => moneyVerdict(figure, null, 'en'));
+    expect(value).toBe('apology');
+    expect(ms).toBeLessThan(LIMIT_MS);
+  });
+
+  it('the rewriting of its figures', () => {
+    const { value, ms } = timed(() => moneyToEn(figure));
+    expect(value).toBe('$500');
+    expect(ms).toBeLessThan(LIMIT_MS);
+  });
 });
