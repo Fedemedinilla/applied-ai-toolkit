@@ -11,6 +11,9 @@
 //
 // CURRENCY_BEFORE_MARKER: a currency word between the price and its per-unit or total marker. Found
 // on the site's copy of the parser on 2026-11-30 and fixed there first.
+//
+// HOURS: an hour of the day beside an amount. Found by the tests audit of 2026-12-22: the hour was
+// added to the money.
 
 import { describe, expect, it } from 'vitest';
 import { parseAmount } from '../src/index.ts';
@@ -138,6 +141,39 @@ const CURRENCY_BEFORE_MARKER: Array<[string, Expected]> = [
   ['compré jamón a 18 mil pesos el kilo y medio', 'ask'],
 ];
 
+// "de 8 a 12" is a shift and "las 9" is a time of day. The hour used to be added to the amount.
+const HOURS: Array<[string, Expected]> = [
+  ['trabajé de 8 a 12 y cobré 40 mil', 40_000], // returned 40012
+  ['trabajé de 9 a 18, cobré 40 mil', 40_000], // returned 40018
+  ['atendí de 8 a 12 y gasté 5 mil en nafta', 5_000], // returned 5012
+  ['trabajé de ocho a doce y cobré 40 mil', 40_000],
+  ['trabajé de 22 a 6 y cobré 40 mil', 40_000], // the night shift ends on a smaller number
+  ['trabajé de 8 a 12 de la noche y cobré 40 mil', 40_000],
+  ['trabajé de 8 a 12 en el bar y cobré 40 mil', 40_000],
+  ['trabajé de 8 a 12 y de 14 a 18 y cobré 40 mil', 40_000], // returned 40030
+  ['trabajé desde las 8 hasta las 12 y cobré 40 mil', 40_000], // returned 40012
+  ['llegué a las 9 y gasté 40 mil', 40_000], // returned 40009
+  ['llegué a las 9.30 y gasté 40 mil', 40_000], // returned 40009.3
+  ['llegué 9:30 y gasté 40 mil', 40_000], // returned 40030
+  ['gasté 40 mil, son las 18:30', 40_000], // returned 40030
+  ['trabajé de 9:30 a 18:30 y cobré 40 mil', 40_000], // returned 40030
+  ['trabajé de 8 a 12 y cobré 8500', 8_500], // asked unit_or_total
+  // Controls: these already read right, or ask, and have to keep doing it.
+  ['trabajé de 9.30 a 18.30 y cobré 40 mil', 40_000],
+  ['trabajé de 9 y media a 18 y cobré 40 mil', 40_000],
+  ['abrimos de 10 a 20, vendí 3 tortas a 8000 cada una', 'ask'],
+  ['me pidió de 8 a 12 lucas', 'ask'],
+  ['me pidió de 80 a 100', 'ask'],
+  ['trabajé de 8 a 12', 'ask'], // no other figure to be the amount, so the question stays
+  ['compré de 2 a 3 kilos a 5 mil el kilo', 'ask'],
+  ['vendí de 10 a 12 a 8000', 'ask'], // a count and its price
+  ['compré una caja de 6 a 1200 y 3 mil de flete', 'ask'],
+  ['gasté de 3 a 5 pesos', 'ask'],
+  ['vendí las 3 a 5 mil', 'ask'], // "las 3" is three of something here
+  ['pagué las 3 cuotas de 5 mil', 15_000],
+  ['cobré 40 mil por trabajar de 8 a 12', 40_000],
+];
+
 describe('hand cases', () => {
   it.each(HAND_CASES)('%j -> %s', (phrase, expected) => {
     const r = parseAmount(phrase);
@@ -176,6 +212,14 @@ describe('a currency word before the marker, field by field', () => {
       ['7', 'quantity'],
       ['50', 'unit_price'],
     ]);
+  });
+});
+
+describe('an hour of the day is not money', () => {
+  it.each(HOURS)('%j -> %s', (phrase, expected) => {
+    const r = parseAmount(phrase);
+    expect(r?.ambiguous).toBe(expected === 'ask');
+    expect(r?.value).toBe(expected === 'ask' ? null : expected);
   });
 });
 
