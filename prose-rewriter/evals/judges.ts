@@ -650,7 +650,7 @@ export function factCheckReport(judges: readonly JudgeRecord[], code: readonly C
  * `\u001b`, `\u202e`), so the text can neither start a line of its own in report.md, nor send a
  * terminal escape to stdout, nor reorder how the rest of its line displays (audit of 13/12/2026).
  */
-function oneLine(text: string): string {
+export function oneLine(text: string): string {
   const named: Readonly<Record<string, string>> = { '\n': '\\n', '\r': '\\r', '\t': '\\t' };
   return text.replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, (ch) => {
     const code = ch.codePointAt(0)!;
