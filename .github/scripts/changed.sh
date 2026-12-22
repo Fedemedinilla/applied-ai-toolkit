@@ -45,12 +45,15 @@ case "${EVENT:-}" in
 esac
 
 # --no-renames lists both paths of a move, so a file leaving a listed folder counts.
-files=$(git diff --name-only --no-renames "$base" HEAD) || decide true "cannot diff $base"
+# -z keeps git from quoting a name with a non-ASCII letter or a quote, which would hide its folder.
+# A name with a line break splits in two, and its first part still starts with the folder.
+files=$(git diff --name-only --no-renames -z "$base" HEAD | tr '\0' '\n') || decide true "cannot diff $base"
 while IFS= read -r file; do
   [ -n "$file" ] || continue
   for path in "$@"; do
     if [[ "$path" == */ && "$file" == "$path"* ]] || [ "$file" = "$path" ]; then
-      decide true "$file changed"
+      # %q escapes control characters, so a file name cannot write a line of its own in the log.
+      decide true "$(printf '%q' "$file") changed"
     fi
   done
 done <<< "$files"
