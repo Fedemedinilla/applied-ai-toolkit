@@ -22,8 +22,11 @@
 --      you gave on purpose goes too, such as a SELECT that shows users their own rows under row
 --      level security: give it again after the run. service_role, the role of the secret key,
 --      keeps its grants.
---   5. Fails if the role can still write, through a grant made by another role or one it
---      inherits. A revoke only removes grants made by the role that runs it.
+--   5. Fails if the role can still write, through a grant made by another role or one held by a
+--      role it belongs to, also when the grant covers some columns only or the role has to SET
+--      ROLE first. A revoke only removes grants made by the role that runs it.
+--      It cannot hold back the owner of the tables, which can grant itself the writes again: give
+--      the gateway a role of its own.
 -- One transaction: on any error nothing changes. Adding a check scans its table under an
 -- ACCESS EXCLUSIVE lock, so the gateway's writes wait until the commit; run it when traffic is
 -- low. PostgreSQL 17's MAINTAIN privilege is not checked. From the repository root:
@@ -325,7 +328,9 @@ begin
 end;
 $$;
 
--- What the revokes above could not remove: a grant made by another role, or one inherited.
+-- What the revokes above could not remove: a grant made by another role, or one of a role it
+-- belongs to. INSERT, UPDATE and REFERENCES can be granted on single columns, which
+-- has_table_privilege does not see.
 do $$
 declare
   r text := current_setting('upgrade.app_role');
@@ -334,10 +339,16 @@ begin
   select string_agg(t || ' ' || p, ', ' order by t, p) into left_over
     from unnest(array['model_prices', 'llm_global_caps', 'llm_task_config', 'llm_account_caps', 'llm_usage']) t,
          unnest(array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
-   where pg_catalog.has_table_privilege(r, 'public.' || t, p)
-     and not (t = 'llm_usage' and p = 'INSERT');
+   where not (t = 'llm_usage' and p = 'INSERT')
+     and exists (
+       select 1 from pg_catalog.pg_roles as m
+        where pg_catalog.pg_has_role(r, m.oid, 'MEMBER')
+          and case when p in ('INSERT', 'UPDATE', 'REFERENCES')
+                   then pg_catalog.has_any_column_privilege(m.oid, 'public.' || t, p)
+                   else pg_catalog.has_table_privilege(m.oid, 'public.' || t, p) end
+     );
   if left_over is not null then
-    raise exception 'upgrade.sql: % can still %; revoke it as the role that granted it, or from the role it inherits it from',
+    raise exception 'upgrade.sql: % can still %; revoke it as the role that granted it, or from the role it belongs to',
       r, left_over;
   end if;
 end;
