@@ -63,7 +63,7 @@ Exports: `renderMarkdown`, `renderInline` (one line, no blocks), `linkTag` (one 
 ## Benchmarks
 
 ```sh
-npm run bench            # every bench of the repository, about 15 seconds; writes reports/bench/result.json
+npm run bench            # every bench of the repository; writes reports/bench/result.json
 npm run bench:compare    # compares the run with test/bench/baseline.json; exit 1 on a regression beyond 50%
 ```
 
