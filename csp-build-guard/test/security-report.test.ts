@@ -1,3 +1,7 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { formatReport } from '../src/report.ts';
 import { toSarif } from '../src/sarif.ts';
@@ -31,6 +35,23 @@ describe('a leaked value stays out of every report, whichever check quotes the t
     const report = guard({ 'index.html': `<script src="https://cdn.example/l.js?c=${blob}"></script>` }, { ...BUDGET, secrets: { env: ['K'] } }, { K: SECRET });
     expect(messages(report, 'secrets')).toEqual([expect.stringContaining('the value of K is in index.html (base64')]);
     for (const text of outputs(report)) expect(text).not.toContain(blob);
+  });
+
+  it('in the name of a folder, which every failure about a page there carries', () => {
+    const page = `preview/${SECRET}/index.html`;
+    const report = guard({ 'index.html': '<p></p>', [page]: '<script src="https://cdn.example/a.js"></script><script>/(?<=a)b/</script>' }, { ...BUDGET, secrets: { env: ['TOKEN'] } }, { TOKEN: SECRET });
+    expect(report.checks.flatMap((c) => c.failures.map((f) => f.file))).toEqual(['preview/<TOKEN>/index.html', 'preview/<TOKEN>/index.html']);
+    for (const text of outputs(report)) expect(text).not.toContain(SECRET);
+  });
+
+  // The parser cuts a policy at semicolons, commas and spaces, and lowercases the names of directives.
+  it('in the pieces that the policy parser makes of it', () => {
+    const value = 'Server=db.example;Password=Zx9fictional,Pool=FixtureMain more-fixture-text';
+    const page = `<meta http-equiv="Content-Security-Policy" content="script-src 'self' ${value}">`;
+    const report = guard({ 'index.html': page }, { csp: { from: 'meta' }, policy: { 'script-src': ["'self'"] }, secrets: { env: ['DB'] } }, { DB: value });
+    expect(messages(report, 'secrets')).toEqual(['the value of DB is in index.html']);
+    expect(messages(report, 'policy').join('\n')).toContain('unexpected <DB>');
+    for (const text of outputs(report)) expect(text).not.toMatch(/db\.example|zx9fictional|fixturemain|more-fixture-text/i);
   });
 
   it('when a second value contains the first one', () => {
@@ -67,6 +88,18 @@ describe('text from the build cannot start a line of the text report', () => {
     const lines = text.trimEnd().split('\n');
     expect(lines.filter((l) => /^\s*::|^OK: |##\[/.test(l))).toEqual([]);
     expect(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/.test(text)).toBe(false);
+  });
+
+  // The runner looks for "##[" inside a line, so a JSON string in the job log can carry a command too.
+  it.each(['--json', '--sarif'])('nor put a command inside a line of the %s output, which still parses to the same text', (format) => {
+    const dir = mkdtempSync(join(tmpdir(), 'csp-guard-'));
+    writeFileSync(join(dir, 'index.html'), '<script src="https://bad host/##[add-mask]FAIL"></script>');
+    writeFileSync(join(dir, 'csp-guard.config.json'), JSON.stringify(BUDGET));
+    const cli = join(import.meta.dirname, '..', 'cli.ts');
+    const run = spawnSync(process.execPath, [cli, '--dir', dir, '--config', join(dir, 'csp-guard.config.json'), format], { encoding: 'utf8' });
+    expect(run.status).toBe(1);
+    expect(run.stdout).not.toContain('##[');
+    expect(JSON.stringify(JSON.parse(run.stdout))).toContain('cannot measure https://bad host/##[add-mask]FAIL (not a valid URL)');
   });
 
   it('nor of the error for a deploy rule that the guard cannot read', () => {
