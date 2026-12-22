@@ -58,6 +58,11 @@ slop-lint/fixtures/cover-letters/en-before.txt:2:28   L1 high       LEX-03    Ba
 
 Input is plain text by default, the way a portal's text field receives it. A file whose name ends in `.md` is read as Markdown instead, and `--format text` or `--format markdown` overrides that choice. Standard input is always text unless `--format` says otherwise. See Markdown mode below.
 
+Two habits for files that someone else wrote:
+
+- **Start a glob with `./`.** The shell passes the name of a file as it is, so with `*.md` a file named `--config=notes.md` is an option and its neighbour becomes the config. `./*.md` makes every name a path. The action does this on its own.
+- **The output quotes the file and stays text.** Control characters, the marks that reorder text and the `[` of `##[` are printed as `\u` escapes, in every format and on stderr, and a name that opens with `::` gets `./` in front. An escape sequence in a document cannot erase the findings above it on a terminal, and a line of it cannot be a GitHub workflow command in a job log.
+
 From code, `lint` is a pure function:
 
 ```ts
@@ -178,6 +183,7 @@ How it behaves, and why:
 - **Exit 2 always fails the step.** A pattern that matches nothing, a bad `lang` or `format`, or an unreadable file means the lint did not run. `fail: false` is for findings, and a broken configuration that passes would hide every finding from then on.
 - **Paths are relative to the workspace.** The step runs in the checkout, so the uris in the log match the repository. A checkout into a subfolder (`path:` on actions/checkout) would need the patterns and the uris to start from that folder, which this action does not do.
 - **A path that starts with `-` gets `./` in front**, so the CLI reads it as a file and not as an option.
+- **The log cannot give orders to the runner.** The script stops GitHub's workflow commands (`::stop-commands::`) while it runs, with a random token, and turns them on again when it ends. A pull request that adds a file named `::error title=Blocked::a.md` gets a line of text and no annotation.
 - **setup-node stays set up.** The composite step changes the job's Node to 24 for the steps after it too.
 
 ## Markdown mode
@@ -393,7 +399,7 @@ The rules, with the reason for each:
 
 SUP-01, SUP-02 and SUP-03 are directive problems, not prose rules. They are printed after the findings in the text output, listed under `directiveProblems` in `--json`, and are warnings in `--sarif`. They are not in `findings`, cost no points and are not in `--list-rules`. They do not change the exit code unless the config sets `"suppressions": { "failOnProblems": true }`, which makes the CLI exit 1 on any of them. The keys `suppressed` and `directiveProblems` are present in `--json` only when they hold something, so the report of a file without directives has the shape it always had.
 
-The directives without a rule id, described under Markdown mode, are a different tool. They are a mask. The span is hidden from every rule, as code is, and nothing is recorded. This file uses them around the banned phrases it quotes. A mask also hides a placeholder from FMT-04. To have every exception named, set `"suppressions": { "mask": false }`. Each mask is then refused as SUP-02 and its text is linted.
+The directives without a rule id, described under Markdown mode, are a different tool. They are a mask. The span is hidden from every rule, as code is, and nothing is recorded. This file uses them around the banned phrases it quotes. A mask also hides a placeholder from FMT-04. To have every exception named, set `"suppressions": { "mask": false }`. Each mask is then refused as SUP-02 and its text is linted. What Markdown mode never lints stays out either way: code, tables, comments, image descriptions and link addresses. A reviewer sees those in the diff, not in the report.
 
 ## What it does not do
 
@@ -472,7 +478,7 @@ A rule can hold alternatives whose source is weaker than its own, reported at a 
 
 ## What the tests cover
 
-On 2026-12-13, at commit ca3aa70, `npx vitest run slop-lint` ran 733 tests in 31 files, all offline and without an API key:
+On 2026-12-22, `npx vitest run slop-lint` ran 798 tests in 35 files, all offline and without an API key:
 
 - `rules.test.ts`: catalog integrity (unique ids, every regex compiles with `giu` and with its flags, no `i` on FMT-03 and FMT-04, a pattern per declared language, level 1 only for high or disqualifying rules, a source and section on every rule, its own source and a lower severity for a rule's weaker alternatives, one structural check per structural rule, every id listed in this README), and the positive and near-miss example of every rule.
 - `lint.test.ts`: the shared Tier 2 budget and the no-repeat rule, Tier 3 words with and without anchors, caller anchors, overlap resolution, quote exemption and stray quote marks, closers by position, language filtering, the Unicode boundary, offsets, line and column, score weights, disqualification, purity, empty input, and the structural checks (register mixing, em dash and raya budgets, opening signs per sentence, openers at every sentence start).
@@ -505,6 +511,10 @@ On 2026-12-13, at commit ca3aa70, `npx vitest run slop-lint` ran 733 tests in 31
 - `whatsapp-real-chat.test.ts`: the MultiWOZ sentences the whatsapp profile used to report. SIN-EN-06 and SIN-EN-01 off in whatsapp and reported in a cover letter; EST-07 leaving routes between named places and trips alone in every genre, and still reporting abstract ranges.
 - `multiwoz-sample.test.ts`: the MultiWOZ sampler's seeded order, its stop at the sentence count, one turn per dialogue, and the replacement of venues, towns, streets, phone numbers, postcodes and car makes.
 - `cli-config.test.ts`: the CLI in temporary folders. Discovery in the folder, in a parent and not past `.git`; `--config` and `--no-config`; the same bytes with an empty config in text, JSON and SARIF; exit 2 with the key path. Flags over config; per-glob language; `ignore`; a custom rule and a suppressed finding in text, `--json` and `--sarif`; `--list-rules` with and without a config.
+- `security-line-time.test.ts`: the CPU time of the rules' patterns and Markdown mode on one hostile line, such as a run of 60,000 spaces or 80,000 brackets, and what each of them still reads.
+- `security-document-time.test.ts`: the CPU time of `lint()` and `toSarif()` on documents of 100 to 600 KB made of emoji, short paragraphs, code spans, comments or directives; a text report of 130,000 findings; sentences next to code, SARIF columns and nested directives unchanged.
+- `security-output.test.ts`: no control character and no workflow command on stdout or stderr, whether it comes from the text, a file name, a custom rule or a broken config, in the three formats; the action's script with workflow commands stopped and started again.
+- `security-evasion.test.ts`: comments, fences and inline code that GitHub shows as text are linted, and the ones it hides are not; `**` in a glob matches a line break in a file name.
 
 ## Benchmarks
 
@@ -671,6 +681,7 @@ The report gives the human reviewer two questions for this part. The first is "C
 - "Thank you for your time and consideration" is Tier 1 only as the sole closing line, which needs a model of the letter's structure; it is not implemented.
 - Word lists age. The report tracks the marker vocabulary changing with each model generation (GPT-4, GPT-4o, GPT-5 eras). These lists come from that report, of October 2026 ([research/PROMPT.md](research/PROMPT.md)), with the widenings [CHANGELOG.md](CHANGELOG.md) lists since, and carry no version of their own. Structural rules age more slowly.
 - MED-01 counts Spanish adverbs in -mente only. The report lists -ly as the English suffix but gives no threshold for it, and "only", "early", "family" and "daily" end in -ly too.
-- Markdown mode covers the syntax these docs use: ATX and setext headings, lists, quotes, fenced code, GFM tables, links, images, emphasis and inline HTML. It does not recognize indented code blocks, footnotes, or the text inside a multi-line HTML block.
+- Markdown mode covers the syntax these docs use: ATX and setext headings, lists, quotes, fenced code, GFM tables, links, images, emphasis and inline HTML. It does not recognize indented code blocks, footnotes, or the text inside a multi-line HTML block. It reads lines, not the nesting of blocks. A fence or an HTML comment that opens indented inside a list item and never closes hides the rest of the file. GitHub ends it with the list.
+- The sentence splitter takes more than the square of a line that has a long word and many short periods after it. Cap the length of a line, or of the text, before you lint what a stranger sends to a server.
 - This is not an AI detector and should not be used as one. The report cites an average false-positive rate of 61.22% for seven detectors on human-written TOEFL essays (Liang et al. 2023). People who learned to write from templates, or in a second language, produce these same patterns. The messages talk about the quality of the text, never about who wrote it.
 - The report itself is not in this repository. Only the rules implemented here are, with their sources.
