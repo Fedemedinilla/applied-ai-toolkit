@@ -101,7 +101,7 @@ const NEXT_ITEM = String.raw`${ITEM_REST}${LIST_ITEM}`;
  * The first lookahead lets the lookbehind run only at an item, not at every character, which
  * kept the regex linear: without it, 20,000 blank lines took 4 seconds.
  */
-export const LIST_OUTSIDE_THE_CUT = String.raw`(?=${LIST_ITEM})(?<!${LIST_ITEM}${ITEM_REST})(?=${LIST_ITEM}(?!${NEXT_ITEM})|${LIST_ITEM}(?:${NEXT_ITEM}){3})${LIST_ITEM}`;
+export const LIST_OUTSIDE_THE_CUT = String.raw`(?=${LIST_ITEM})(?<!${LIST_ITEM}${ITEM_REST})(?=${LIST_ITEM}(?![ \t])(?!${NEXT_ITEM})|${LIST_ITEM}(?:${NEXT_ITEM}){3})${LIST_ITEM}`;
 
 /**
  * A mail can hold a short list, so in email and follow-up FMT-01 keeps bold and headings at
