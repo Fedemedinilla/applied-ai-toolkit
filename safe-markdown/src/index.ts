@@ -251,7 +251,7 @@ export function renderMarkdown(src: string, options: MarkdownOptions): string {
   // Each block placeholder gets a line of its own, so a fence that opened mid-line splits the
   // paragraph, list item or emphasis around it and the <pre> never lands inside a <p> or <strong>.
   const withoutBlocks = escaped.replace(/```(?:[a-zA-Z0-9]*\n)?([\s\S]*?)```/g, (_m, code: string) => {
-    blocks.push(`<pre class="${r.prefix}-pre"><code>${code.replace(/\n+$/, '')}</code></pre>`);
+    blocks.push(`<pre class="${r.prefix}-pre"><code>${withoutLastBreaks(code)}</code></pre>`);
     return `\n${Z}B${blocks.length - 1}${Z}\n`;
   });
   const standaloneBlock = new RegExp(`^${Z}B(\\d+)${Z}$`);
@@ -260,6 +260,7 @@ export function renderMarkdown(src: string, options: MarkdownOptions): string {
   const out: string[] = [];
   let list: string[] = [];
   let para: string[] = [];
+  let fill = MAX_FILLED_CELLS;
   const flushList = () => {
     if (list.length) out.push(`<ul>${list.map((li) => `<li>${inline(li)}</li>`).join('')}</ul>`);
     list = [];
@@ -288,7 +289,12 @@ export function renderMarkdown(src: string, options: MarkdownOptions): string {
       while (i < lines.length && isRow(lines[i] ?? '')) rows.push(cells(lines[i++] ?? ''));
       i--;
       const th = head.map((c) => `<th>${inline(c)}</th>`).join('');
-      const trs = rows.map((row) => `<tr>${head.map((_c, ci) => `<td>${inline(row[ci] ?? '')}</td>`).join('')}</tr>`).join('');
+      const trs = rows.map((row) => {
+        const own = row.slice(0, head.length);
+        const missing = Math.min(head.length - own.length, fill);
+        fill -= missing;
+        return `<tr>${own.map((c) => `<td>${inline(c)}</td>`).join('')}${'<td></td>'.repeat(missing)}</tr>`;
+      }).join('');
       out.push(`<div class="${r.prefix}-tablewrap"><table class="${r.prefix}-table"><thead><tr>${th}</tr></thead><tbody>${trs}</tbody></table></div>`);
       continue;
     }
@@ -308,4 +314,18 @@ export function renderMarkdown(src: string, options: MarkdownOptions): string {
   flushList();
   flushPara();
   return out.join('');
+}
+
+/**
+ * Empty cells one reply may add to rows shorter than their header. Without a limit a wide header
+ * over many `||` rows writes columns times rows cells. Past it a row ends early, and a browser
+ * draws nothing in its place.
+ */
+const MAX_FILLED_CELLS = 5_000;
+
+/** `code` without its last line breaks. A backward scan: /\n+$/ restarts at every line break. */
+function withoutLastBreaks(code: string): string {
+  let end = code.length;
+  while (end > 0 && code.charAt(end - 1) === '\n') end--;
+  return code.slice(0, end);
 }
