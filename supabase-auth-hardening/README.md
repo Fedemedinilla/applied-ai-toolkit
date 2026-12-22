@@ -98,7 +98,7 @@ switch (data) {
 
 **No role touches `otp_attempts` directly.** Not even `service_role` has one. The server can reserve an attempt but cannot read, forge or reset the count. The table's id is a uuid rather than an identity column, because a sequence in `public` would pick up Supabase's default grants to `anon` and `authenticated`.
 
-**Grants are revoked role by role, then granted back.** Supabase grants `anon`, `authenticated` and `service_role` everything on new objects in `public`, and Postgres grants EXECUTE on new functions to `PUBLIC`. Each object revokes from PUBLIC, anon, authenticated and service_role, then grants back only what a role uses. On PostgreSQL 17, which Supabase runs, the default `grant all` also includes MAINTAIN. The stub reproduces those default grants, so the tests check the revokes against the grants they undo. `audit.sql` repeats rules 1 to 5 of `0001_conventions.sql` over the whole schema. One test creates a table, a sequence and a function the default way and expects all nine violations. Another leaves only MAINTAIN on a closed table and expects it reported for each role.
+**Grants are revoked role by role, then granted back.** Supabase grants `anon`, `authenticated` and `service_role` everything on new objects in `public`, and Postgres grants EXECUTE on new functions to `PUBLIC`. Each object revokes from PUBLIC, anon, authenticated and service_role, then grants back only what a role uses. On PostgreSQL 17, which Supabase runs, the default `grant all` also includes MAINTAIN. The stub reproduces those default grants, so the tests check the revokes against the grants they undo. `audit.sql` checks rules 1 to 5 of `0001_conventions.sql` over the whole schema, except what only the body of a function shows. One test creates a table, a sequence and a function the default way and expects all nine violations. Another leaves only MAINTAIN on a closed table and expects it reported for each role.
 
 ### Departures from the source app
 
@@ -115,7 +115,12 @@ The source's pgTAP tests ran as `postgres`, which cannot take the `supabase_auth
    done
    ```
 
-2. Apply them with `supabase db reset` on a local stack, then `supabase db push` (or your usual path) to the project. If you applied `0005_otp_attempt_cap.sql` before its variables were declared as `pg_catalog.text` and `pg_catalog.bytea`, add a migration with the same function as `create or replace function`. The grants stay as they are.
+2. Apply them with `supabase db reset` on a local stack, then `supabase db push` (or your usual path) to the project. If you applied `0005_otp_attempt_cap.sql` before its variables were declared as `pg_catalog.text` and `pg_catalog.bytea`, add a migration with the same function as `create or replace function`. The grants stay as they are. `audit.sql` does not tell the two versions apart. This query returns `true` for the current one:
+
+   ```sql
+   select prosrc like '%v_hash pg_catalog.bytea%' from pg_proc where oid = 'public.reserve_otp_attempt(text)'::regprocedure;
+   ```
+
 3. Turn on "Confirm email" in the Email provider settings (`enable_confirmations = true` under `[auth.email]` in `config.toml`). The password control depends on it.
 4. Register the hook after the migrations, since the function must exist first: Authentication, Hooks, Before User Created, type Postgres, function `public.before_user_created_hook`. Locally:
 
@@ -127,7 +132,7 @@ The source's pgTAP tests ran as `postgres`, which cannot take the `supabase_auth
 
 5. Load the list from the SQL editor, never from a migration: `insert into public.allowed_emails (email, role) values ('<address>', 'admin');`
 6. Call `reserve_otp_attempt` before every `verifyOtp` on the server, as above.
-7. Run `sql/audit.sql` in the SQL editor. An empty result means every object in `public` follows rules 1 to 5 of `0001_conventions.sql`. Run it again after adding tables. EXECUTE for `service_role` and `supabase_auth_admin` is checked only on trigger functions; a grant of any other function to those roles is not reported, since the server and Auth call functions granted back to them. It also reports a view readable by `authenticated` that runs as its owner (no `security_invoker`) and any materialized view readable by it, because either one shows rows that RLS on the underlying table would hide. A foreign table readable by `authenticated` is reported too, since Postgres has no row level security for one. The audit encodes this folder's strict profile: authenticated never writes and never executes a function, and every table has a comment. If your app grants authenticated an INSERT behind a policy, or exposes an RPC to it, delete the `authenticated can write` and `anon or authenticated can execute` branches, or filter their rows by object name.
+7. Run `sql/audit.sql` in the SQL editor. An empty result means every object in `public` follows rules 1 to 5 of `0001_conventions.sql`, as far as the catalog shows. The audit does not read function bodies, so it does not find the part of rule 4 that asks for qualified names and types. Read each security definer function for that; `select oid::regprocedure from pg_proc where prosecdef and pronamespace = 'public'::regnamespace;` lists them. Run the audit again after adding tables. EXECUTE for `service_role` and `supabase_auth_admin` is checked only on trigger functions; a grant of any other function to those roles is not reported, since the server and Auth call functions granted back to them. It also reports a view readable by `authenticated` that runs as its owner (no `security_invoker`) and any materialized view readable by it, because either one shows rows that RLS on the underlying table would hide. A foreign table readable by `authenticated` is reported too, since Postgres has no row level security for one. The audit encodes this folder's strict profile: authenticated never writes and never executes a function, and every table has a comment. If your app grants authenticated an INSERT behind a policy, or exposes an RPC to it, delete the `authenticated can write` and `anon or authenticated can execute` branches, or filter their rows by object name.
 
 `pgtap/` holds the same checks as pgTAP files for a real Supabase database. Copy them to `supabase/tests/database/` and run `supabase test db`. They are not part of CI here; see Limits for where they have run.
 
@@ -187,7 +192,7 @@ sql/
   0003_no_passwords.sql        discard_password
   0004_no_email_change.sql     block_email_change
   0005_otp_attempt_cap.sql     otp_attempts, reserve_otp_attempt
-  audit.sql                    read-only check of rules 1 to 5 over public
+  audit.sql                    read-only check of rules 1 to 5 over public, function bodies aside
 pgtap/                         the same checks for supabase test db, optional
 test/
   helpers/auth-stub.sql        Supabase roles, default grants, auth.users, auth.uid()

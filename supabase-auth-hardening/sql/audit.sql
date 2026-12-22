@@ -1,6 +1,8 @@
 -- Read-only audit of the public schema against rules 1 to 5 of 0001_conventions.sql.
--- Returns one row per violation; an empty result means the schema follows them. It changes
--- nothing, so it can run in the Supabase SQL editor or with psql against any project.
+-- Returns one row per violation; an empty result means the schema follows them, with one exception.
+-- It does not read function bodies, so a name or a type without its schema (rule 4) is not reported:
+-- read each security definer function for that. It changes nothing, so it can run in the Supabase SQL
+-- editor or with psql against any project.
 --
 -- Rules 2, 3 and 5 are this folder's strict profile: authenticated never writes and never executes,
 -- and every table has a comment. An app that grants authenticated an INSERT behind a policy, or an
