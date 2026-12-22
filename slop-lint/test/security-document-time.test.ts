@@ -81,3 +81,29 @@ describe('what the document passes read is the same', () => {
     expect(directiveProblems?.map((f) => `${f.ruleId} ${f.line}`)).toEqual(['SUP-01 1', 'SUP-01 1']);
   });
 });
+
+describe('the time of many directives', () => {
+  const lex = ' LEX-03'.repeat(20_000);
+  const DOCUMENTS: Array<[string, string]> = [
+    ['a disable and an enable that repeat a rule 20,000 times', `<!-- slop-lint-disable${lex} -->unlock <!-- slop-lint-enable${lex} -->`],
+    ['40,000 disables of a rule, a finding after each', '<!-- slop-lint-disable LEX-03 -->unlock '.repeat(40_000)],
+  ];
+
+  it.each(DOCUMENTS)('%s: under four and a half seconds', (_what, text) => {
+    expect(cpuMs(() => lint(text, { lang: 'en', format: 'markdown' }))).toBeLessThan(4500);
+  }, 120_000);
+
+  it('and each finding is still credited to the narrowest directive around it, the first of two alike', () => {
+    const reasons = (source: string) => lint(source, { lang: 'en', format: 'markdown' }).suppressed?.map((f) => f.suppressedBy.reason);
+    const BAD = 'I am passionate about data.';
+    expect(reasons(`<!-- slop-lint-disable LEX-03: far -->\n${BAD}\n<!-- slop-lint-disable LEX-03: near -->\n${BAD}\n<!-- slop-lint-enable LEX-03 -->`)).toEqual(['far', 'near']);
+    expect(reasons(`<!-- slop-lint-disable LEX-03: first -->\n<!-- slop-lint-disable LEX-03: second -->\n${BAD}`)).toEqual(['first']);
+    expect(reasons(`<!-- slop-lint-disable LEX-03: file -->\n<!-- slop-lint-disable-next-line LEX-03: line -->\n${BAD}\n\n${BAD}`)).toEqual(['line', 'file']);
+    expect(reasons(`<!-- slop-lint-disable-next-line LEX-03: line -->\n<!-- slop-lint-disable LEX-03: span -->${BAD}<!-- slop-lint-enable -->`)).toEqual(['span']);
+  });
+
+  it('and an enable reports each rule it names that is not open, as often as it is written', () => {
+    const { directiveProblems } = lint('<!-- slop-lint-disable LEX-03 -->\nunlock\n<!-- slop-lint-enable LEX-03, LEX-03, EST-10, EST-10 -->\n<!-- slop-lint-enable LEX-03 -->', { lang: 'en', format: 'markdown' });
+    expect(directiveProblems?.map((f) => `${f.ruleId} ${f.line}`)).toEqual(['SUP-03 3', 'SUP-03 3', 'SUP-03 4']);
+  });
+});
