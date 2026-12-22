@@ -22,6 +22,8 @@ describe('content that runs before the <meta> policy is seen, however the markup
     ['after a comment opened in <noscript>, whose content is text', `<noscript><!-- </noscript>${EARLY}<noscript> --></noscript>${META}`],
     ['with a named entity in its type', EARLY.replace('<script', '<script type="text&sol;javascript"') + META],
     ['with a numeric entity that has no semicolon in its type', EARLY.replace('<script', '<script type="text&#47javascript"') + META],
+    ['after a script text where --> shows </script> again', `<script type="text/plain">a="<!--<script>-->"</script>${EARLY}${META}`],
+    ['after a script text whose <!--> closes at once', `<script type="text/plain"><!--><script></script>${EARLY}${META}`],
     ['as a stylesheet with a named entity in its rel', `<link rel="&NewLine;stylesheet" href="/s.css">${META}`],
   ])('%s', (_name, head) => {
     const report = guard({ 'index.html': page(head) }, CONFIG);
