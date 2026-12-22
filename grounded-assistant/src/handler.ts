@@ -264,7 +264,7 @@ export function createAssistantHandler(config: AssistantConfig): (request: Reque
       if (verdict === 'card' && card) reply = cardInWords(card, lang);
       if (lang === 'en') reply = moneyToEn(reply);
     }
-    if (/\S+@\S+\.\S+/.test(reply)) reply = NO_ADDRESSES[lang];
+    if (/(?<!\S)\S[^\s@]*@\S[^\s.]*\.\S/.test(reply)) reply = NO_ADDRESSES[lang];
 
     const signature = signer.sign([...received, { role: 'assistant', content: reply }]);
     const response: TurnResponse = {

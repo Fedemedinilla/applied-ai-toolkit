@@ -206,21 +206,47 @@ function besides(n: string, name: string): string {
 }
 
 /**
+ * The longest string looked up: a turn as the model reads it (600 characters). Every row on the list
+ * named at once is shorter, and a reply can hold more filler than besides() should be asked to peel.
+ */
+const SERVICE_MAX = 600;
+
+const nameIn = (s: Service, lang: Lang): string => normalize(lang === 'en' ? serviceName(s, 'en') : s.name);
+const holds = (whole: string, part: string, lang: Lang): boolean => (lang === 'en' ? startsAWord(whole, part) : whole.includes(part));
+
+/** The row a fragment is the name or id of, or else every row whose name holds it. */
+function rowsLike(n: string, lang: Lang): Service[] {
+  const exact = SALON_SERVICES.find((s) => nameIn(s, lang) === n || s.id === n || normalize(s.name) === n);
+  if (exact) return [exact];
+  if (n.length < (lang === 'en' ? EN_LOOSE_MIN : LOOSE_MIN)) return [];
+  return SALON_SERVICES.filter((s) => holds(nameIn(s, lang), n, lang));
+}
+
+/**
  * The rows a request names in full, with whatever else it names. "Corte de hombre (máquina y
  * tijera) + barba" used to be the men's cut alone, so the card promised 30 minutes at $16.000 for
  * a visit the combo row prices at 50 minutes and $23.000. A row named with something more comes
  * back with the rows that something could be, so the request is a question; with something more
  * that is no row, the row does not come back at all, and the request is not loaded.
+ *
+ * Each step takes one row out of the rest, the longest name first. Looking the rest up again for
+ * every row in it tried every order: eight names, under 250 characters, held the process for seconds.
  */
-function namedInFull(n: string, lang: Lang, contains: (whole: string, part: string) => boolean): Service[] {
+function namedInFull(n: string, lang: Lang): Service[] {
+  const longestFirst = [...SALON_SERVICES].sort((a, b) => nameIn(b, lang).length - nameIn(a, lang).length);
   const out: Service[] = [];
   for (const s of SALON_SERVICES) {
-    const name = normalize(lang === 'en' ? serviceName(s, 'en') : s.name);
-    if (!contains(n, name)) continue;
-    const rest = besides(n, name);
-    const more = rest ? findServices(rest, lang) : [];
-    if (rest && !more.length) continue;
-    out.push(s, ...more);
+    if (!holds(n, nameIn(s, lang), lang)) continue;
+    const found = [s];
+    let rest = besides(n, nameIn(s, lang));
+    while (rest) {
+      const next = longestFirst.find((x) => holds(rest, nameIn(x, lang), lang));
+      const more = next ? [next] : rowsLike(rest, lang);
+      if (!more.length) break;
+      found.push(...more);
+      rest = next ? besides(rest, nameIn(next, lang)) : '';
+    }
+    if (!rest) out.push(...found);
   }
   return out;
 }
@@ -234,18 +260,8 @@ function namedInFull(n: string, lang: Lang, contains: (whole: string, part: stri
  */
 export function findServices(name: string, lang: Lang = 'es'): Service[] {
   const n = normalize(name);
-  if (!n) return [];
-  if (lang === 'en') {
-    const exact = SALON_SERVICES.find((s) => normalize(serviceName(s, 'en')) === n || s.id === n || normalize(s.name) === n);
-    if (exact) return [exact];
-    if (n.length < EN_LOOSE_MIN) return [];
-    const found = new Set([...SALON_SERVICES.filter((s) => startsAWord(normalize(serviceName(s, 'en')), n)), ...namedInFull(n, 'en', startsAWord)]);
-    return SALON_SERVICES.filter((s) => found.has(s));
-  }
-  const exact = SALON_SERVICES.find((s) => normalize(s.name) === n || s.id === n);
-  if (exact) return [exact];
-  if (n.length < LOOSE_MIN) return [];
-  const found = new Set([...SALON_SERVICES.filter((s) => normalize(s.name).includes(n)), ...namedInFull(n, 'es', (whole, part) => whole.includes(part))]);
+  if (!n || n.length > SERVICE_MAX) return [];
+  const found = new Set([...rowsLike(n, lang), ...namedInFull(n, lang)]);
   return SALON_SERVICES.filter((s) => found.has(s));
 }
 
