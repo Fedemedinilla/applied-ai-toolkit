@@ -80,7 +80,9 @@ runs:
         # One argument, --config=value: a separate value that starts with - would read as an option.
         args=("--config=$INPUT_CONFIG")
         cli="$GITHUB_ACTION_PATH/cli.ts"
-        # Only a regular file, or nothing yet, can take the log: a folder would be uploaded as it is.
+        # Only a regular file, or nothing yet, can take the log: a folder would be uploaded as it is, and a
+        # link that the checked repository holds would send the log over the file it names.
+        if [ -L "$sarif" ]; then stop "the sarif-file input names $sarif, which is a symbolic link"; fi
         if [ -e "$sarif" ] && [ ! -f "$sarif" ]; then stop "the sarif-file input names $sarif, which is not a file"; fi
         mkdir -p -- "$(dirname -- "$sarif")" || stop "cannot create the folder of $sarif"
 
