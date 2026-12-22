@@ -46,7 +46,7 @@ Where a model is involved, it picks the fragment of a message that talks about m
 
 ## The families
 
-The corpus has 194 phrases in 15 families. The first 126 came from sweeping seven phrasing families. An adversarial review followed, in which every phrase had to be something a person would say and a second reader recomputed every expected value. Sixteen were dropped for sounding synthetic. The other 39 came from a red-team read of the parser, in eight new families. Eight of those cases are controls, sentences that already worked and had to keep working, marked CONTROL in their notes. The last 29 came from an audit of this copy on 2026-11-15, each a sentence the parser misread, with 7 controls.
+The corpus has 194 phrases in 15 families. The first 126 came from sweeping seven phrasing families. An adversarial review followed, in which every phrase had to be something a person would say and a second reader recomputed every expected value. Phrases that sounded synthetic were dropped. The other 39 came from a red-team read of the parser, in eight new families. Eight of those cases are controls, sentences that already worked and had to keep working, marked CONTROL in their notes. The last 29 came from an audit of this copy on 2026-11-15, each a sentence the parser misread, with 7 controls.
 
 | Family | Cases | Example | Result |
 |---|---|---|---|
@@ -80,9 +80,9 @@ The two source versions of the corpus did not disagree. The earlier 126 phrases 
 
 ## Design decisions
 
-**One function, thirteen named steps.** The source was one imperative function of about 530 lines. Here `parseAmount` in [`src/money.ts`](src/money.ts) runs named steps in a fixed order, and the first one that recognises its shape returns. The steps are listed at the top of the file. They read the sentence, drop excluded phrases, apply corrections, and look for sentence-level ambiguity. Then they classify the numbers and try, in turn, an open remainder, quantity times unit price, instalments, a count without a marker, discounts, half, sums and a single amount. The order is part of the behaviour. Swapping the instalments step with the one after it turns "4 pagos de 90 mil" (360000) into a `unit_or_total` question. A count followed by "de" and a price is exactly the shape that next step asks about.
+**One function, thirteen named steps.** The source was one long imperative function. Here `parseAmount` in [`src/money.ts`](src/money.ts) runs named steps in a fixed order, and the first one that recognises its shape returns. The steps are listed at the top of the file. They read the sentence, drop excluded phrases, apply corrections, and look for sentence-level ambiguity. Then they classify the numbers and try, in turn, an open remainder, quantity times unit price, instalments, a count without a marker, discounts, half, sums and a single amount. The order is part of the behaviour. Swapping the instalments step with the one after it turns "4 pagos de 90 mil" (360000) into a `unit_or_total` question. A count followed by "de" and a price is exactly the shape that next step asks about.
 
-**The refactor was checked against the source, field for field.** `test/reference-output.json` holds the full output of the source parser for 212 phrases (the corpus plus the hand-written cases), recorded before the split. The test compares every field except the new `spans`. After a deliberate change, re-record it with `UPDATE_REFERENCE=1 npx vitest run amount-parser/test/reference.test.ts` and say in the commit which phrases changed. During the refactor I also ran both versions over the 212 phrases plus 200000 random word sequences drawn from the corpus vocabulary, and found no difference. That script needed the private source, so it is not in the repository.
+**The refactor was checked against the source, field for field.** `test/reference-output.json` holds the full output of the source parser for 212 phrases (the 165 the corpus had then and 47 hand-written ones outside it), recorded before the split. The test compares every field except the new `spans`. After a deliberate change, re-record it with `UPDATE_REFERENCE=1 npx vitest run amount-parser/test/reference.test.ts` and say in the commit which phrases changed. During the refactor I also ran both versions over the 212 phrases plus random word sequences drawn from the corpus vocabulary, and found no difference. That script needed the private source, so it is not in the repository.
 
 **Asking beats guessing.** A guess on money is wrong in a way the user may not notice until the month closes, while a question costs the user a few seconds. So a per-unit price with a count the parser could not read returns `unit_or_total` instead of assuming one item. A discount it cannot apply returns `discount_unclear` instead of the gross. "me hicieron un 10 de descuento sobre 45 mil" used to store 45000.
 
@@ -107,7 +107,7 @@ The two source versions of the corpus did not disagree. The earlier 126 phrases 
 | `test/limits.test.ts` | The known limits below, pinned as they behave today |
 | `test/package.test.ts` | The CLI on stdin and arguments, with one set of keys for every answer; `src/` imports only its own files (static, side-effect and dynamic imports), uses no Node API and no regex lookbehind, for Safari before 16.4 |
 
-536 tests, all offline.
+All the tests run offline.
 
 ## Mutation testing
 
@@ -143,7 +143,7 @@ The way to raise the score is more corpus sentences per family, not unit tests o
 ## Benchmarks
 
 ```sh
-npm run bench            # every bench of the repository, about 15 seconds; writes reports/bench/result.json
+npm run bench            # every bench of the repository; writes reports/bench/result.json
 npm run bench:compare    # compares the run with test/bench/baseline.json; exit 1 on a regression beyond 50%
 ```
 

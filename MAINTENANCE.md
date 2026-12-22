@@ -46,7 +46,7 @@ Each target gets at most one grouped PR a week with all its minor and patch upda
 3. Let CI run. A grouped PR passes or fails as a whole. When one package breaks it, comment `@dependabot ignore <package> minor version` (or `patch version`) on the PR, and Dependabot rebuilds the group without it. Then open a separate change for that package.
 4. When the PR moves a tool that one of the slow checks depends on (Stryker, Vitest, Vite, TypeScript), run the Quality workflow by hand on the branch before merging.
 5. For an actions PR, check that each new SHA is the commit of the release tag in the comment, on the action's own repository (`git ls-remote https://github.com/<owner>/<action> refs/tags/<tag>`), as CONTRIBUTING.md requires.
-6. Update the version numbers in the root README's Dependencies section when a runtime or named development dependency moves.
+6. The root README's Dependencies section names each direct dependency, with no version. Update it when a pull request adds or removes one.
 
 A major PR gets the same steps plus the package's migration guide, and the README sections that describe that package's behaviour.
 

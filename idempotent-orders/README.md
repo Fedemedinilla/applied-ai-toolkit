@@ -25,7 +25,7 @@ One opt-in check, not part of the suite, runs the races with real overlapping se
 DATABASE_URL=postgres://... bash idempotent-orders/sql/race.sh
 ```
 
-It passed its 12 checks on PostgreSQL 16.15.
+It passed its 12 checks on PostgreSQL 16.16 on 2026-12-22.
 
 ## How it is used
 
@@ -130,7 +130,7 @@ The server still decides who the customer is from the session, never from the bo
 
 ## What the tests cover
 
-129 tests, all offline.
+All the tests run offline.
 
 | File | Covers |
 |---|---|
@@ -142,7 +142,7 @@ The server still decides who the customer is from the session, never from the bo
 | `test/key.test.ts` | Keys across a reload, `clear()`, the lifetime and its range, a clock moved back, two tabs across a `clear()`, blocked or full storage, stored values the class did not write (jsdom) |
 | `test/redirect.test.ts` | A 307 to another origin is not followed, so the `apikey` header never leaves the configured URL (two loopback servers) |
 
-PGlite has one backend, so two calls never overlap there: "concurrent" calls are interleaved whole. The race between the lookup and the insert is reproduced by `injectTwinAfterLookup` in `test/helpers/db.ts`. It turns `products` into a view whose filter inserts a twin order the first time `place_order` reads it, which falls between the lookup and the insert. A mutation check confirmed that removing the handler fails those tests. Real lock waits are what `sql/race.sh` is for. Its timing changed after its last run against a real Postgres, so a rerun of `race.sh` is pending.
+PGlite has one backend, so two calls never overlap there: "concurrent" calls are interleaved whole. The race between the lookup and the insert is reproduced by `injectTwinAfterLookup` in `test/helpers/db.ts`. It turns `products` into a view whose filter inserts a twin order the first time `place_order` reads it, which falls between the lookup and the insert. A mutation check confirmed that removing the handler fails those tests. Real lock waits are what `sql/race.sh` is for. [Run it](#run-it) gives its last run.
 
 ## Layout
 

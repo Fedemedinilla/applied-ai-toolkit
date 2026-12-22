@@ -16,7 +16,7 @@ This repository is the toolbox behind that work. When a client project needed so
 
 ## Measured results
 
-These are three runs on the real model. Each link opens the full account in the folder that ran it, with the sample, the date and the cost. The rewriter's cases are fictional.
+These are three measurements on the real model. Each link opens the full account, with the sample, the date and the cost. The first ran on my site's demos and not in this repository, and its numbers are copied from my project notes. The rewriter's cases are fictional.
 
 | Result | Sample | Cost |
 |---|---|---|
@@ -200,7 +200,7 @@ Each README has an Install section. Releases go through Changesets and the `rele
 
 ## Dependencies
 
-Runtime: `@anthropic-ai/sdk` 1.17.0 and `zod` 4.6.7, plus `pdf-lib` 1.17.1 for `pdf-receipt` and `web-push` 4.0.0 for the push-lab server. Development: TypeScript 6.0.3, Vitest 5.1.2, `@types/node` 24.19.4 and `@changesets/cli` 3.1.0 for releases. `@stryker-mutator/core` and `@stryker-mutator/vitest-runner` 10.1.1 run the mutation tests. Vite 8.4.1 builds the apps, and jsdom 31.0.1 runs the DOM tests. fast-check 4.11.0 drives property tests in `amount-parser`, `pdf-receipt`, `idempotent-orders`, `deterministic-sim`, `safe-markdown` and Caja. `@electric-sql/pglite` 0.6.1 runs real Postgres in process for the gateway's Postgres store, `idempotent-orders`, `supabase-auth-hardening` and the chat widget's store test. `fake-supabase-auth` is tested through the real `@supabase/supabase-js` 2.120.0 client, and `@types/web-push` 3.6.4 types the push-lab server. Versions are exact (`.npmrc` sets `save-exact`). wp-hardening's dev dependencies (PHPUnit 10.5.66, Brain Monkey 2.8.0, Mockery 1.6.15) are locked in `wp-hardening/composer.lock`. site-check, slop-lint, safe-markdown and deterministic-sim have no runtime dependencies. The docs site keeps Astro 7.4.14 and `@astrojs/starlight` 0.43.2 in `docs-site/package.json`, out of the root lockfile.
+The runtime dependencies are `@anthropic-ai/sdk` and `zod`, plus `pdf-lib` for `pdf-receipt` and `web-push` for the push-lab server. Development uses TypeScript, Vitest, `@types/node` and `@changesets/cli` for releases. `@stryker-mutator/core` and `@stryker-mutator/vitest-runner` run the mutation tests. Vite builds the apps, and jsdom runs the DOM tests. fast-check drives property tests in `amount-parser`, `pdf-receipt`, `idempotent-orders`, `deterministic-sim`, `safe-markdown` and Caja. `@electric-sql/pglite` runs real Postgres in process for the gateway's Postgres store, `idempotent-orders`, `supabase-auth-hardening` and the chat widget's store test. `fake-supabase-auth` is tested through the real `@supabase/supabase-js` client, and `@types/web-push` types the push-lab server. Versions are exact (`.npmrc` sets `save-exact`) and are in `package.json`. wp-hardening's dev dependencies (PHPUnit, Brain Monkey, Mockery) are locked in `wp-hardening/composer.lock`. site-check, slop-lint, safe-markdown and deterministic-sim have no runtime dependencies. The docs site keeps Astro and `@astrojs/starlight` in `docs-site/package.json`, out of the root lockfile.
 
 ## Fixtures and data
 

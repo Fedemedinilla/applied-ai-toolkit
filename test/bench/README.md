@@ -1,6 +1,6 @@
 # Benchmarks
 
-Six benches in four folders, run with `vitest bench`, and a script that compares a run with a committed baseline and exits non-zero when a bench got slower beyond a tolerance. The benches are not part of `npm test`: they take about 15 seconds and their numbers depend on the machine.
+Six benches in four folders, run with `vitest bench`, and a script that compares a run with a committed baseline and exits non-zero when a bench got slower beyond a tolerance. The benches are not part of `npm test`, because their numbers depend on the machine.
 
 ## Run it
 
@@ -41,7 +41,7 @@ The result file keeps the milliseconds, the sample count and the machine (Node v
 
 ## Baseline
 
-Measured on 2026-11-14, Node 24.22.1 on Linux x64, 4 cores of a shared cloud container (Intel Xeon at 2.30 GHz). Median of one iteration, and the ratio to the calibration loop:
+Measured on 2026-11-14, Node 24.22.1 on Linux x64, 4 cores of a shared cloud container (Intel Xeon at 2.30 GHz). `amount-parser/parse-corpus` ran over the 165 phrases the corpus had that day. Median of one iteration, and the ratio to the calibration loop:
 
 | Bench | Median | Ratio |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ These are numbers of one machine on one day. On another machine expect other mil
 
 ## Limits of the method
 
-- **The ratio is not machine-independent, only less machine-dependent.** One loop cannot stand for every workload. A CPU with a larger cache, another memory speed or another V8 version changes the benches and the calibration by different factors. Across 4 runs on the baseline machine the ratios moved by up to 14% around their mean; across machines the spread is unknown until someone measures it. The 50% tolerance is set for that uncertainty.
+- **The ratio is not machine-independent, only less machine-dependent.** One loop cannot stand for every workload. A CPU with a larger cache, another memory speed or another V8 version changes the benches and the calibration by different factors. Across 4 runs on the baseline machine on 2026-11-14 the ratios moved by up to 14% around their mean ([commit 553a759](https://github.com/Fedemedinilla/applied-ai-toolkit/commit/553a759)); across machines the spread is unknown until someone measures it. The 50% tolerance is set for that uncertainty.
 - **It catches large regressions only.** A change that makes a bench 20% slower passes. The comparison is a tripwire for an accidental quadratic loop or a regex that backtracks. To measure a small change, run the bench before and after on the same quiet machine and read the milliseconds.
 - **The gateway benches are the least stable.** They are asynchronous and allocate more than the others (50 requests through the SDK client per iteration), so the garbage collector and the event loop weigh more than in the calibration loop.
 - **Noise on shared runners.** Another process on the same cores slows a bench and not the calibration measured seconds earlier, or the other way round. A failed comparison on CI is a reason to run it again before reading the code.
