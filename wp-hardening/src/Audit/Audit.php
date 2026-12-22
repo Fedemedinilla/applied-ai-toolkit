@@ -495,7 +495,8 @@ final class Audit
                 preg_match('/auto_(?:prepend|append)_file/i', $line) === 1 => 'PHP prepend or append file',
                 preg_match('/^\s*(?:AddHandler|AddType|SetHandler)\b.*\.(?:jpe?g|png|gif|ico|txt|svg)\b/i', $line) === 1 => 'PHP handler for an image or text extension',
                 // Apache takes the extension without its dot as well, and a section can name it instead.
-                preg_match('/^\s*Add(?:Handler|Type)\s+\S*php\S*\s(?:.*\s)?(?:' . self::NOT_PHP . ')\b/i', $line) === 1,
+                // The type is read once (\S++): whoever wrote the line also picked its length.
+                preg_match('/^\s*+Add(?:Handler|Type)\s++(?=\S*php)\S++\s(?:.*\s)?(?:' . self::NOT_PHP . ')\b/i', $line) === 1,
                 $images && preg_match('/^\s*(?:SetHandler|ForceType)\b.*php/i', $line) === 1 => 'PHP handler for an image or text extension',
                 $inUploads && preg_match('/^\s*(?:AddHandler|AddType|SetHandler|ForceType)\b.*php/i', $line) === 1 => 'PHP handler inside uploads',
                 default => null,
