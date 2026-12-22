@@ -107,3 +107,21 @@ describe('the time of many directives', () => {
     expect(directiveProblems?.map((f) => `${f.ruleId} ${f.line}`)).toEqual(['SUP-03 3', 'SUP-03 3', 'SUP-03 4']);
   });
 });
+
+describe('the time of the blocks of a Markdown document', () => {
+  // About 400 KB each.
+  const SIZE = 400_000;
+  const fill = (unit: string): string => unit.repeat(Math.floor(SIZE / unit.length));
+  const DOCUMENTS: Array<[string, string]> = [
+    ['openers in one paragraph and a closing mark in the next', `${fill('a <!--\n')}\n-->`],
+    ['the same on one line', `${fill('a <!--')}\n\n-->`],
+    ['a line of nested list items and as many blank lines', `${'- + '.repeat(SIZE / 8)}a\n${'\n'.repeat(SIZE / 2)}`],
+    ['the same with a comment open', `${'- + '.repeat(SIZE / 8)}<!--\n${'\n'.repeat(SIZE / 2)}`],
+    ['a line of list markers that is almost a thematic break', `${fill('- ')}a`],
+  ];
+
+  it.each(DOCUMENTS)('%s: under three seconds', (_what, text) => {
+    maskMarkdown('- a <!-- b -->\n\n  ```\n  c\n  ```\n');
+    expect(cpuMs(() => maskMarkdown(text))).toBeLessThan(3000);
+  }, 120_000);
+});
