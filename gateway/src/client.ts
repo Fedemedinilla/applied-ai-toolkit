@@ -11,9 +11,9 @@ export interface ClaudeClientOptions {
   /** Passed in by whoever reads the environment. Never picked up from ANTHROPIC_API_KEY. */
   readonly apiKey: string;
   /**
-   * Milliseconds until response headers arrive (the SDK does not time the body). The gateway
-   * enforces its own deadline for the whole call on top of this. With maxRetries 0 there is one
-   * attempt.
+   * Milliseconds until the response headers arrive, and the body of a non-streaming call. The SDK
+   * does not time a whole stream. The gateway enforces its own deadline for the whole call on top
+   * of this. With maxRetries 0 there is one attempt.
    */
   readonly timeoutMs: number;
   /** Defaults to CLAUDE_API_URL. */

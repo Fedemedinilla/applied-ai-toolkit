@@ -121,7 +121,7 @@ export interface GatewayDeps<M extends string = SupportedModel> {
   readonly timeZone: string;
   /**
    * Deadline for a whole call when the request does not bring its own: store reads, waiting for
-   * headers, the body and the stream. The SDK timeout only covers the headers. The reservation is
+   * headers, the body and the stream. The SDK timeout does not cover a stream. The reservation is
    * inside the deadline; the closing row is outside it. At most 2147483647 (the setTimeout limit).
    */
   readonly timeoutMs: number;
