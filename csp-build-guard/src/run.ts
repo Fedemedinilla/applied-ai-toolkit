@@ -10,6 +10,7 @@ import { checkSecrets, hideSecrets } from './checks/secrets.ts';
 import { ConfigError, type GuardConfig, readTextFile } from './config.ts';
 import { parseCsp, parseSerializedCsp } from './csp.ts';
 import { parsePage } from './html.ts';
+import { printable } from './report.ts';
 import { buildOutputRules, type HeaderRule, headerValues, netlifyHeadersRules, vercelJsonRules } from './routes.ts';
 import { openSite, type Site, urlPathsForPage } from './site.ts';
 import type { Context, GuardReport, Page } from './types.ts';
@@ -29,7 +30,7 @@ function readRules(config: GuardConfig, site: Site): HeaderRule[] | null {
     const json: unknown = JSON.parse(text);
     return csp.from === 'vercel-json' ? vercelJsonRules(json, label) : buildOutputRules(json, label);
   } catch (error) {
-    throw new ConfigError(`csp source ${csp.from}: ${(error as Error).message}`);
+    throw new ConfigError(`csp source ${csp.from}: ${printable((error as Error).message)}`);
   }
 }
 
