@@ -31,7 +31,8 @@ export function spellOutCommas(clean: string): string {
   return clean.replace(/(\d),(?=\d)|,/gu, (m: string, d: string | undefined) => (d ? m : ' y '));
 }
 
-const TOKEN = /\$|%|[a-z]+\/[a-z]+|[a-z]+|\d[\d.,]*/gu;
+/** "9:30" is one word. Split at the colon, its minutes were one more figure to add up. */
+const TOKEN = /\$|%|[a-z]+\/[a-z]+|[a-z]+|\d+:\d+|\d[\d.,]*/gu;
 
 /** A word of the prepared sentence, with its position in that string. */
 export interface RawWord {
@@ -161,7 +162,7 @@ export function foldNumbers(raw: readonly string[], scales: Readonly<Record<stri
     let consumed = 1;
     let wordScale = 1;
 
-    if (/^\d/u.test(t)) {
+    if (/^\d[^:]*$/u.test(t)) {
       value = parseNumber(t);
     } else if (NUMBER_WORDS[t] !== undefined || scales[t] !== undefined) {
       const words = readWordNumber(raw, i, scales);
