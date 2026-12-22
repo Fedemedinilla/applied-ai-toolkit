@@ -57,7 +57,7 @@ The salon's data, the context the model reads and both prompts (Spanish and Engl
 
 **A time today is checked against the salon's clock.** Without the current time, the source offered "hoy a las 12" at 17:00. The handler computes today and now in `America/Argentina/Buenos_Aires` and gives both to the model and to `decide()`, so the two cannot disagree. Dates are parsed as UTC calendar days, because a server zone west of UTC would turn a Saturday into a Friday. A date that does not exist (`2026-02-30`) is refused instead of rolling into March.
 
-**Reachable sums, computed and pruned.** The prompt requires a total from three services on. A guard that only knew single rows punished that. In the source, five of six two-service totals were replaced by the apology. The next version enumerated subsets and gave up past 8 rows, which killed "send me the full price list and tell me what a cut with blow-dry costs". `reachable()` builds the set of sums, one row at a time, of the rows the reply shows, pruned at the largest figure in the reply. Every price is a multiple of 1,000 over a table that adds up to 530,000, so the set has at most 531 sums. A bare total with nothing shown still dies, because the sum is trusted only when its parts are on screen.
+**Reachable sums, computed and pruned.** The prompt requires a total from three services on. A guard that only knew single rows punished that. In the source, correct two-service totals were replaced by the apology. The next version enumerated subsets and gave up on a long list, which killed "send me the full price list and tell me what a cut with blow-dry costs". `reachable()` builds the set of sums, one row at a time, of the rows the reply shows, pruned at the largest figure in the reply. Every price is a multiple of 1,000 over a table that adds up to 530,000, so the set has at most 531 sums. A bare total with nothing shown still dies, because the sum is trusted only when its parts are on screen.
 
 **Rows count as often as the reply shows them.** A price counts as many times as the reply writes it, names distinct rows that cost it, or writes a quantity ("dos cortes", "three blow-dries", "x2"), whichever is more. Quantity detection skips hours ("a las once"), dates ("sábado 10", "el doce de octubre") and durations ("dos horas"), and reads up to twenty. The word table and the digit patterns stop there, so "veinticinco" and "21" are no quantity. A quantity multiplies only rows the reply shows, not the whole table, so "dos" somewhere in a reply does not make 2 x $13.000 ours when no shave was mentioned.
 
@@ -127,7 +127,7 @@ The guard's verdict on whole replies is covered by the 55-reply corpus; these mu
 ## Departures from the source
 
 - The salon's address is `peluqueria-los-pelados.example`, and the context drops the brand and amenity lists, which no check reads.
-- The corpus keeps the 55 replies written for it. The source corpus also held 9 replies the real model wrote during a red-team run; they are not published here.
+- The corpus keeps the 55 replies written for it. The source corpus also held replies recorded from the real model; they are not published here.
 - History signatures are v2 with a configured secret, as above, instead of v1 per reply with a key derived from the API key.
 - Impossible calendar dates are refused, and a time must be a real 24-hour time, not any two pairs of digits.
 - A request for today with no time is refused once nobody can start and finish before closing, and a date beyond the 90-day horizon is refused.
