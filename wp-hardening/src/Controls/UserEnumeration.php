@@ -35,6 +35,8 @@ final class UserEnumeration implements Control
     public function register(): void
     {
         add_filter('rest_pre_dispatch', [$this, 'filterRest'], 10, 3);
+        // A request to /wp-blog-header.php loads no theme, so template_redirect does not fire, and the feed is still sent.
+        add_action('wp', [$this, 'blockAuthorQuery'], 1);
         add_action('template_redirect', [$this, 'blockAuthorQuery'], 1);
         add_filter('redirect_canonical', [$this, 'filterCanonical'], 10, 2);
         add_filter('wp_sitemaps_add_provider', [$this, 'filterSitemapProvider'], 10, 2);
