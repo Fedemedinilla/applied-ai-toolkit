@@ -65,7 +65,7 @@ export const RULE_ID = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/u;
 
 // The input is hostile: in none of these may two quantifiers share a run of spaces, nor may a match that starts
 // at every [ or ![ of a line read on past the next one. Either costs the square of the line (test/security-line-time.test.ts).
-const FENCE = /^[ \t]*(`{3,}|~{3,})/u;
+const FENCE = /^[ \t]*(`{3,}(?!`)(?=[^`]*$)|~{3,})/u;
 const TABLE_DELIMITER = /^[ \t]*(?:\|[ \t]*)?:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*(?:\|[ \t]*)?$/u;
 const HEADING = /^ {0,3}#{1,6}(?=[ \t]|$)[ \t]*/u;
 const HEADING_CLOSE = /(?<![ \t])[ \t]+#+[ \t]*$/u;
@@ -74,7 +74,6 @@ const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/u;
 const QUOTE = /^(?:[ \t]*>[ \t]?)+/u;
 const LIST_ITEM = /^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]+\[[ xX]\])?(?=[ \t]|$)[ \t]*/u;
 const LINK_DEFINITION = /^ {0,3}\[[^\]\n]+\]:[ \t]*\S.*$/u;
-const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/gu;
 const INLINE_HTML = /<\/?[a-z][a-z0-9-]*(?:\s[^<>\n]*)?\/?>|<(?:https?|mailto):[^<>\s]+>/gu;
 const IMAGE = /!\[(?:(?!!\[)[^\]\n])*\]\((?:(?!\]\()[^)\n])*\)/gu;
 const LINK = /\[([^[\]\n]+)\](\((?:(?!\]\()[^)\n])*\)|\[[^[\]\n]*\])/gu;
@@ -161,18 +160,30 @@ export function maskMarkdown(source: string, options: MaskOptions = {}): Markdow
   // A comment that opens inside a span is skipped, and the search goes on after that span.
   const codeSpans = maskInlineCode(current(), () => undefined);
   const commentSource = current();
-  const comments: RegExpExecArray[] = [];
-  const commentRe = new RegExp(HTML_COMMENT.source, HTML_COMMENT.flags);
+  const comments: Array<{ index: number; end: number }> = [];
   let nextSpan = 0;
-  for (let m = commentRe.exec(commentSource); m !== null; m = commentRe.exec(commentSource)) {
-    while ((codeSpans[nextSpan]?.[1] ?? Infinity) <= m.index) nextSpan++;
+  let close = 0;
+  for (let at = commentSource.indexOf('<!--'); at !== -1; ) {
+    while ((codeSpans[nextSpan]?.[1] ?? Infinity) <= at) nextSpan++;
     const span = codeSpans[nextSpan];
-    if (span && span[0] < m.index) commentRe.lastIndex = span[1];
-    else comments.push(m);
+    if (span && span[0] < at) {
+      at = commentSource.indexOf('<!--', span[1]);
+      continue;
+    }
+    // The next closing mark, looked for once however many openers come before it. Two characters on from
+    // the opener, so <!--> and <!---> are whole comments, as in HTML.
+    if (close !== -1 && close < at + 2) close = commentSource.indexOf('-->', at + 2);
+    const end = close === -1 ? source.length : close + 3;
+    // At the start of a line <!-- opens a block, which runs over blank lines, and to the end of the file when
+    // nothing closes it. Inside a paragraph it needs its --> before the paragraph ends, or GitHub shows it as text.
+    const opensLine = /^ {0,3}$/u.test(commentSource.slice(lines[lineIndexAt(at)]?.start ?? 0, at));
+    const isComment = opensLine || (close !== -1 && !/\n[ \t]*\r?\n/u.test(commentSource.slice(at, end)));
+    if (isComment) comments.push({ index: at, end });
+    at = commentSource.indexOf('<!--', isComment ? end : at + 4);
   }
   for (const m of comments) {
-    const end = m.index + m[0].length;
-    const body = m[0].replace(/^<!--|-->$/gu, '').trim();
+    const { end } = m;
+    const body = commentSource.slice(m.index, end).replace(/^<!--|-->$/gu, '').trim();
     regions.push([m.index, end]);
     const parsed = DIRECTIVE.exec(body);
     if (!parsed) continue;

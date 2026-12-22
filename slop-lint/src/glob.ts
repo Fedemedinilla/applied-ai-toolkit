@@ -28,7 +28,8 @@ export function globToRegExp(glob: string): RegExp {
     // class is a SyntaxError, and a hyphen outside a class is already literal.
     else re += c.replace(/[\\^$.*+?()[\]{}|/]/u, '\\$&');
   }
-  return new RegExp(`^${re}$`, 'u');
+  // s: a file name may hold a line break, and . has to match it.
+  return new RegExp(`^${re}$`, 'su');
 }
 
 /** Why a glob cannot be used, or undefined when it can. */
