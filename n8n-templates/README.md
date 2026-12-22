@@ -64,7 +64,7 @@ One row per workflow. `scripts/docs.ts` writes this table from the JSON files, a
 
 ### Node versions
 
-The files pin these node versions. They were checked against `n8n-nodes-base` 2.15.1 and `@n8n/n8n-nodes-langchain` 2.45.6. The same script writes the table and the same test checks it, so a version bump in a file shows up here.
+The files pin these node versions. They were checked on 2026-12-22 against `n8n-nodes-base` 2.15.1 and `@n8n/n8n-nodes-langchain` 2.45.6. The same script writes the table and the same test checks it, so a version bump in a file shows up here.
 
 <!-- generated:versions -->
 | Node type | typeVersion | Workflows that use it |
@@ -130,7 +130,7 @@ The published files are in Spanish. Node names, notes, prompts and field names w
 - The report got an Aggregate node, so a list response gets one Claude call and one email instead of one per item. Its prompt now says when the data is empty or an error instead of inventing a report. An empty list (`[]`) never reaches the prompt, because the HTTP node then outputs no item and n8n runs nothing after it, so that day sends no email.
 - In all flows, JSON bodies go through `JSON.stringify`, Sheets appends use RAW mode with automatic mapping set explicitly, parsers use JSON Schema with enums, and outgoing messages drop the n8n attribution line.
 
-A one-off script (not included) checked the files against the node definitions in `n8n-nodes-base` 2.15.1, `@n8n/n8n-nodes-langchain` 2.45.6 and the filter operators in `n8n-workflow`. Every node type and version exists there, and every parameter name is declared. The changed versions have not been run against live accounts yet.
+On 2026-12-22 a one-off script (not included) checked the files against the node definitions in `n8n-nodes-base` 2.15.1, `@n8n/n8n-nodes-langchain` 2.45.6 and the filter operators in `n8n-workflow`. Every node type and version exists there, and every parameter name is declared. The changed versions have not been run against live accounts yet.
 
 ## Bugs the node tests found
 
