@@ -28,8 +28,8 @@ export type WireResult =
       readonly status: number | null;
       readonly retryAfterMs: number | null;
     }
-  /** The caller's signal fired. The call may or may not have written. */
-  | { readonly kind: 'aborted' };
+  /** The caller's signal fired. A request that was sent may or may not have written. */
+  | { readonly kind: 'aborted'; readonly sent: boolean };
 
 /** Statuses that are retried. 408 and 429 can come from a proxy in front of PostgREST. */
 function isRetryableStatus(status: number): boolean {
@@ -48,7 +48,7 @@ export async function callRpc(
   args: Readonly<Record<string, unknown>>,
   signal?: AbortSignal,
 ): Promise<WireResult> {
-  if (signal?.aborted) return { kind: 'aborted' };
+  if (signal?.aborted) return { kind: 'aborted', sent: false };
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -98,7 +98,7 @@ export async function callRpc(
   }
 
   function failure(): WireResult {
-    if (signal?.aborted) return { kind: 'aborted' };
+    if (signal?.aborted) return { kind: 'aborted', sent: true };
     return { kind: 'ambiguous', cause: timedOut ? 'timeout' : 'network', status: null, retryAfterMs: null };
   }
 }

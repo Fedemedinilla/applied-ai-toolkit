@@ -137,6 +137,9 @@ type LoopEnd<R> =
   | { readonly end: 'uncertain'; readonly requests: number }
   | { readonly end: 'aborted'; readonly requests: number };
 
+/** 0 for a call whose signal had fired before it could send anything. */
+const sentBy = (wire: WireResult): 0 | 1 => (wire.kind === 'aborted' && !wire.sent ? 0 : 1);
+
 /** The largest delay setTimeout honors; Node and browsers turn a larger one into about 1 ms. */
 const MAX_TIMER_MS = 2_147_483_647;
 
@@ -196,7 +199,7 @@ export function createOrdersClient(options: OrdersClientOptions): OrdersClient {
     let requests = 0;
     for (let n = 1; n <= maxAttempts; n++) {
       const wire = await send(signal);
-      requests++;
+      requests += sentBy(wire);
       if (wire.kind === 'aborted') return { end: 'aborted', requests };
       if (wire.kind === 'refused') {
         // A refusal says this attempt wrote nothing. After an ambiguous attempt it says nothing
@@ -268,7 +271,7 @@ export function createOrdersClient(options: OrdersClientOptions): OrdersClient {
 
     // Every attempt may have written. Ask once whether the order is there.
     const reread = await callRpc(rpc, 'find_order', { p_key: request.key, p_customer: request.customerId }, signal);
-    const requests = loop.requests + 1;
+    const requests = loop.requests + sentBy(reread);
     const unknown: PlaceResult = { kind: 'unknown', key: request.key, reason: reread.kind === 'aborted' ? 'aborted' : 'retries_exhausted', requests };
     if (reread.kind !== 'body') return unknown;
     const found = FindResponse.safeParse(reread.body);
@@ -321,7 +324,7 @@ export function createOrdersClient(options: OrdersClientOptions): OrdersClient {
     if (loop.end === 'aborted') return { kind: 'unknown', key: request.key, reason: 'aborted', requests: loop.requests };
 
     const reread = await callRpc(rpc, 'get_order', { p_order_id: request.orderId }, signal);
-    const requests = loop.requests + 1;
+    const requests = loop.requests + sentBy(reread);
     const unknown: ConfirmResult = { kind: 'unknown', key: request.key, reason: reread.kind === 'aborted' ? 'aborted' : 'retries_exhausted', requests };
     if (reread.kind !== 'body') return unknown;
     const found = GetResponse.safeParse(reread.body);
