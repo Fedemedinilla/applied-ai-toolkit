@@ -368,6 +368,13 @@ describe('workflowFindings, other spellings GitHub accepts', () => {
     expect(step('      - env:\n          API_KEY: sk-live-0000\n        run: npm test\n')).toEqual(['18:credential-value']);
     expect(step('      - uses:\n          someone/action@main\n')).toEqual(['17:unpinned-action']);
   });
+
+  it('ends an env block that opens a step where the env key starts, before the other keys of the step', () => {
+    expect(step('      - env:\n          NODE_ENV: test\n        run: |\n          npm ci\n          npm test\n')).toEqual([]);
+    expect(step(`      - env:\n          NODE_ENV: test\n        uses: someone/action@${SHA}\n        with:\n          key: deps-v1\n`)).toEqual([]);
+    expect(step('      - &shared env:\n          NODE_ENV: test\n        run: |\n          npm ci\n')).toEqual([]);
+    expect(step('      - env:\n          NODE_ENV: test\n          API_KEY: sk-live-0000\n        run: |\n          npm ci\n')).toEqual(['19:credential-value']);
+  });
 });
 
 describe('workflowFindings, the images a job runs in', () => {
@@ -390,6 +397,12 @@ describe('workflowFindings, the images a job runs in', () => {
     expect(inJob('    container: { image: node:24 }\n')).toEqual(['9:unpinned-action']);
     expect(inJob('    container:\n      node:24\n')).toEqual(['9:unpinned-action']);
     expect(inJob('    container:\n      image:\n        node:24\n')).toEqual(['10:unpinned-action']);
+  });
+
+  it('reports services written in flow style, whose images it cannot see', () => {
+    expect(inJob("    services: { db: { image: 'postgres:16' } }\n")).toEqual(['9:unpinned-action']);
+    expect(inJob("    services:\n      { db: { image: 'postgres:16' } }\n")).toEqual(['10:unpinned-action']);
+    expect(inJob("    services:\n      db: { image: 'postgres:16' }\n")).toEqual(['10:unpinned-action']);
   });
 
   it('leaves alone an input, a variable or a script line with the same name', () => {
