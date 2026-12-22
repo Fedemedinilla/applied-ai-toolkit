@@ -42,6 +42,13 @@ const LINE_BREAK = /\r\n|[\r\n\f\v\u0085\u2028\u2029]/u;
 const SILENT = /^[\p{M}\p{Cf}\p{Cc}\p{Cs}]$/u;
 const MARKS = /\p{M}/gu;
 
+/**
+ * NFC, on at most 30 combining marks in a row. Normalizing sorts each run of marks in time that
+ * grows with the square of its length, so a longer run is cut first. 30 is the limit of Unicode's
+ * Stream-Safe Text Format (UAX #15). An accent past the 30th mark no longer joins its letter.
+ */
+const composed = (s: string): string => s.replace(/(\p{M}{30})\p{M}+/gu, '$1').normalize('NFC');
+
 /** True when every UTF-16 unit of `s` is a character WinAnsi encodes and the fonts can draw. */
 export function isWinAnsi(s: string): boolean {
   for (let i = 0; i < s.length; i++) {
@@ -108,7 +115,7 @@ function sanitizeRun(run: string): Sanitized {
  * multi-line value pasted into a one-line field still reads as separate parts.
  */
 export function toWinAnsiLine(value: string, separator = ' \u00B7 '): Sanitized {
-  const parts = value.normalize('NFC').split(LINE_BREAK).map(sanitizeRun);
+  const parts = composed(value).split(LINE_BREAK).map(sanitizeRun);
   const text = parts
     .map((p) => p.text)
     .filter((t) => t.length > 0)
@@ -118,7 +125,7 @@ export function toWinAnsiLine(value: string, separator = ' \u00B7 '): Sanitized 
 
 /** Paragraphs of text, safe to draw, split on line breaks. Empty paragraphs are kept as ''. */
 export function toWinAnsiParagraphs(value: string): { paragraphs: string[]; dropped: number } {
-  const parts = value.normalize('NFC').split(LINE_BREAK).map(sanitizeRun);
+  const parts = composed(value).split(LINE_BREAK).map(sanitizeRun);
   const paragraphs = parts.map((p) => p.text);
   while (paragraphs.length > 0 && paragraphs[paragraphs.length - 1] === '') paragraphs.pop();
   let first = 0;
