@@ -72,6 +72,11 @@ runs:
         SLOP_FAIL: ${{ inputs.fail }}
       run: |
         set -euo pipefail
+        # The log holds text and file names from the workspace, which a pull request writes. With commands
+        # stopped, a line of them that reads as a workflow command (::error::, ##[add-mask]) is only text.
+        token="slop-lint-$RANDOM$RANDOM$RANDOM$RANDOM"
+        printf '::stop-commands::%s\n' "$token"
+        trap 'printf "::%s::\n" "$token"' EXIT
         fail() { printf 'slop-lint: %s\n' "$1" >&2; exit 2; }
         (( BASH_VERSINFO[0] >= 4 )) || fail "needs bash 4 or newer for ** globs"
         shopt -s globstar nullglob
