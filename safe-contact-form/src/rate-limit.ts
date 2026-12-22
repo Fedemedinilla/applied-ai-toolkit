@@ -46,3 +46,23 @@ export function createLimiter({ max, windowMs }: RateLimit, now: () => number, m
   };
   return Object.assign(limited, { refund });
 }
+
+/**
+ * The key an address is counted under. One home or phone line usually holds a whole IPv6 /64 and can
+ * send each request from a new address in it, so IPv6 is counted by its /64. An IPv4-mapped address
+ * (::ffff:192.0.2.1) is its IPv4. Anything else, such as "unknown", is its own key.
+ */
+export function clientKey(address: string): string {
+  let ip: string;
+  try {
+    // The URL parser writes every form of an IPv6 address one way (hexadecimal, lowercase, "::" for
+    // zeros) and throws on anything else in brackets. node:net would tie this folder to Node.
+    ip = new URL(`http://[${address.replace(/%.*/, '')}]`).hostname.slice(1, -1);
+  } catch {
+    return address;
+  }
+  const v4 = /^::ffff:([0-9a-f]+):([0-9a-f]+)$/.exec(ip)?.slice(1).map((g) => Number.parseInt(g, 16));
+  if (v4) return v4.map((g) => `${g >> 8}.${g & 255}`).join('.');
+  const [head = [], tail = []] = ip.split('::').map((part) => (part ? part.split(':') : []));
+  return `${[...head, ...Array<string>(8 - head.length - tail.length).fill('0'), ...tail].slice(0, 4).join(':')}::/64`;
+}

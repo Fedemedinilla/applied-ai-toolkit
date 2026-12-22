@@ -57,11 +57,14 @@ export function htmlDocument(body: string, lang: string, title: string): string 
  */
 const DOMAIN = /(?<![\p{L}\p{M}\p{N}_-])[\p{L}\p{M}\p{N}_-]+(?:\.[\p{L}\p{M}\p{N}_-]+)*\.(?:\p{L}[\p{L}\p{M}]+|xn--[a-z0-9-]+)(?![\p{L}\p{M}\p{N}_-])\S*/giu;
 
-/** Removes Markdown links, URLs, `www.` hosts and bare domains, writing `placeholder` instead. */
+/**
+ * Removes Markdown links, URLs, `www.` hosts and bare domains, writing `placeholder` instead. The
+ * scheme has no `\b` before it: "_http://" and "1http://" have no word boundary there.
+ */
 export function stripLinks(s: string, placeholder: string): string {
   return s
     .replace(/\[([^\]\n]*)\]\([^)\n]*\)/g, '$1')
-    .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, placeholder)
+    .replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, placeholder)
     .replace(/\bwww\.\S+/gi, placeholder)
     .replace(DOMAIN, placeholder);
 }

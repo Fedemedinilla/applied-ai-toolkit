@@ -7,7 +7,7 @@
  * Without the cuts in sanitize.ts the form would deliver anyone's phishing text to anyone's
  * address under the site's name.
  */
-import { createLimiter, type RateLimit } from './rate-limit.ts';
+import { clientKey, createLimiter, type RateLimit } from './rate-limit.ts';
 import { cut, escapeHtml, greeting, htmlDocument, lf, oneLine, paragraphs, quote } from './sanitize.ts';
 import { fill, TEXTS, type Lang, type PageText, type Texts } from './texts.ts';
 import type { MailTransport } from './transport.ts';
@@ -294,7 +294,7 @@ export function createContactHandler(config: ContactConfig): ContactHandler {
     }
 
     // After validation, so a typo does not spend one of the visitor's sends.
-    const limitKey = context.clientAddress || 'unknown';
+    const limitKey = clientKey(context.clientAddress || 'unknown');
     if (limited(limitKey)) {
       log({ kind: 'rejected', reason: 'limited' });
       return fail('limited', 429);
