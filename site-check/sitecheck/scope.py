@@ -309,8 +309,12 @@ class ScopeGuard:
         self.admissions.append(Admission(url=url, purpose=purpose, source=source))
 
     def _on_site(self, host: str) -> bool:
+        """True for D and its subdomains, except one that is on the exclusion list."""
         d = self.registrable
-        return host == d or host.endswith("." + d)
+        return (host == d or host.endswith("." + d)) and not self._is_excluded(host)
+
+    def _off_site_reason(self, t: _Target | None) -> str:
+        return "excluded" if t is not None and self._is_excluded(t.host) else "off-site"
 
     def _isolation_ok(self, t: _Target) -> bool:
         """Test mode: only .test hosts (routed to the fake site) and loopback API bases."""
@@ -352,10 +356,11 @@ class ScopeGuard:
 
     # ------------------------------------------------------------------ admissions
     def set_exclusion(self, excluded: Callable[[str], bool]) -> None:
-        """Hosts on the exclusion list: the og:image and its hops never go there.
+        """Hosts on the exclusion list: no request goes there, whatever the page points at.
 
-        The pipeline checks the input host, D and the canonical host itself;
-        the og:image is the one URL the page can aim at any host.
+        The pipeline checks the input host, D and the canonical host itself. The
+        site chooses the rest: the og:image on any host, and a sitemap, a feed, a
+        page or a redirect hop on a subdomain of D that has an entry of its own.
         """
         self._excluded = excluded
 
@@ -400,7 +405,7 @@ class ScopeGuard:
                 continue
             seen.add(key)
             if not self._on_site(t.host):
-                self.refusals.append({"url": _audit_url(url), "purpose": str(purpose), "reason": "off-site"})
+                self.refusals.append({"url": _audit_url(url), "purpose": str(purpose), "reason": self._off_site_reason(t)})
                 continue
             if not self._isolation_ok(t):
                 self.refusals.append({"url": _audit_url(url), "purpose": str(purpose), "reason": "test isolation"})
@@ -423,7 +428,7 @@ class ScopeGuard:
         for url in urls:
             t = _try_parse(url)
             if t is None or not self._on_site(t.host):
-                self.refusals.append({"url": _audit_url(str(url)), "purpose": str(Purpose.SITEMAP), "reason": "off-site"})
+                self.refusals.append({"url": _audit_url(str(url)), "purpose": str(Purpose.SITEMAP), "reason": self._off_site_reason(t)})
                 continue
             if not self._isolation_ok(t):
                 self.refusals.append({"url": _audit_url(url), "purpose": str(Purpose.SITEMAP), "reason": "test isolation"})
