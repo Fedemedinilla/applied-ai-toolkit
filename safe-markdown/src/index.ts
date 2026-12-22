@@ -113,9 +113,9 @@ function hostIn(hostname: string, list: readonly string[]): boolean {
  * Absolute URLs are parsed with the WHATWG URL parser, the one the browser uses on the href, so
  * `https://allowed.example@evil.example` and `https://allowed.example.evil.example` are judged by
  * the host the browser would visit. The href written is the parser's own serialization, escaped.
- * A relative URL must start with one `/` or a `#`: `//host` and `/\host` are protocol-relative in
- * a browser and would leave the allowlist. A URL that holds a placeholder (a code span inside
- * the parentheses) is refused: restoring it would put a `<code>` tag inside the quoted href.
+ * A relative URL must start with one `/` or a `#`: `//host` and `/\host` leave the allowlist, and
+ * so does `/<tab>/host`, since a browser deletes tabs and line breaks. A URL with a placeholder (a
+ * code span in the parentheses) is refused: restoring it would put a `<code>` tag in the href.
  */
 function anchor(url: string, label: string, r: Resolved): string | null {
   if (url.includes(Z)) return null;
@@ -126,7 +126,7 @@ function anchor(url: string, label: string, r: Resolved): string | null {
     if (!r.mailto || !MAILTO.test(raw)) return null;
     return `<a href="${escapeHtml(raw)}">${label}</a>`;
   }
-  if (raw.startsWith('#') || (raw.startsWith('/') && !/^\/[/\\]/.test(raw))) {
+  if (raw.startsWith('#') || (raw.startsWith('/') && !/^\/[\t\n]*[/\\]/.test(raw))) {
     return `<a href="${escapeHtml(raw)}">${label}</a>`;
   }
   let absolute = raw;
