@@ -41,7 +41,7 @@ The eval case for the `[COMPLETAR]` rule has one opt-in live script and one offl
 | [`config/school.json`](config/school.json) | Name, time zone, 5 facts, 8 style rules, 5 vocabulary entries | `fictional` must be `true`; the time zone must be one `Intl` knows |
 | [`config/examples.json`](config/examples.json) | 4 example communications I wrote for the fictional school | Each example's role writes its category; a bilingual category has an English text and a Spanish-only one does not; each text is inside its category's length range |
 
-Adding a category is an edit to one file. The schema ([`src/config-schema.ts`](src/config-schema.ts)) reports every problem at once, each with the file, the path and the reason, and `vite build` stops on the first broken file. The last check caught two of my own examples on the first run. The field trip was 592 characters against a minimum of 600, and the English exhibition invitation 427 against 450.
+Adding a category is an edit to one file. The schema ([`src/config-schema.ts`](src/config-schema.ts)) reports every problem at once, each with the file, the path and the reason, and `vite build` stops on the first broken file. The last check caught two of my own examples on the first run. The field trip was under its minimum of 600 characters, and the English exhibition invitation was under its minimum of 450.
 
 ## Design decisions
 
@@ -75,7 +75,7 @@ Adding a category is an edit to one file. The schema ([`src/config-schema.ts`](s
 
 **A late answer is dropped.** Each request has its own `AbortController` and a 70-second deadline, a little over the server's 60. Changing the role or the category, or starting over, aborts the request in flight and says so on the status line. An answer that arrives anyway is ignored, so a draft for one category never lands under another.
 
-**Accessible at a desk or on a phone.** Every chip is a real radio button with a label, so arrow keys and Tab work as in any radio group. Focus is always visible and moves to the titles and to the draft when they appear. The status line is a `role="status"` live region. Warnings differ from reminders by a "Revisar:" or "Recordatorio:" prefix and a side rule as well as colour. Light and dark follow `prefers-color-scheme`, and the layout holds at 360 px with no horizontal scroll.
+**Accessible at a desk or on a phone.** Every chip is a real radio button with a label, so arrow keys and Tab work as in any radio group. Focus is always visible and moves to the titles and to the draft when they appear. The status line is a `role="status"` live region. Warnings differ from reminders by a "Revisar:" or "Recordatorio:" prefix and a side rule as well as colour. Light and dark follow `prefers-color-scheme`, and the layout holds at 360 px with no horizontal scroll. On 2026-12-22 the page passed that check in headless Chrome 159, in both themes, with titles and a draft from a fake API. The script is not in the repository.
 
 ## What is measured
 

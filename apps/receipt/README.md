@@ -60,7 +60,7 @@ The build (Vite 8.4.0, measured on 2026-12-13) writes 450.66 kB of JavaScript, 1
 
 65 tests, all offline; on 2026-12-13 `npx vitest run apps/receipt` exited 0 with no unhandled errors. The DOM tests inject `createUrl` and `revokeUrl`, because jsdom has no `URL.createObjectURL`, and read the PDF behind the link back with pdf-lib. Every mounted app is destroyed in an `afterEach`.
 
-Not automated: I served an earlier build with the CSP as a header and drove it in headless Chromium through Playwright, at 1280 px in light mode and 360 px in dark mode. In both there were no console errors and no horizontal scroll, the hostile sample listed its notices, and Descargar saved a file starting with `%PDF-1.7`. That script is not in the repository, so the run cannot be repeated from here.
+Not automated: on 2026-12-22 the build was served with the CSP as a header and driven in headless Chrome 159, at 1280 px in light mode and 360 px in dark mode. In both there were no console errors and no horizontal scroll, the hostile sample listed its notices, and Descargar saved a file starting with `%PDF-1.7`. That script is not in the repository, so the run cannot be repeated from here.
 
 ## Limits
 
