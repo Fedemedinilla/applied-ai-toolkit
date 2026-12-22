@@ -50,6 +50,11 @@ describe('text from the build cannot start a line of the text report', () => {
     ],
     ['a page name', { 'index.html': '<p></p>', 'x\n::add-mask::FAIL\n.html': '<p onclick="a()"></p>' }, { csp: { from: 'literal', value: "script-src 'self'" } }],
     [
+      'a page name in the budget summary and in the list of the heaviest pages',
+      { 'index.html': '<p></p>', 'x\n::add-mask::FAIL\n.html': '<script>run()</script>' },
+      { ...BUDGET, csp: { from: 'literal', value: "script-src 'self'" } },
+    ],
+    [
       'a header value',
       { 'index.html': '<p></p>', 'vercel.json': JSON.stringify({ headers: [{ source: '/(.*)', headers: [{ key: 'X-A', value: 'a\n::error::forged' }] }] }) },
       { csp: { from: 'vercel-json' }, headers: { 'X-A': 'b' } },
