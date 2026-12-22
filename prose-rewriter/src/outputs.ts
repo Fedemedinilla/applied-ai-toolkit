@@ -33,12 +33,12 @@ const visible = (s: string): string => s.replace(FORMAT_CHARS, '');
 const BIDI_CONTROL = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
 /**
  * What the fact checks do not read as the reader does: a character that draws nothing (the format,
- * control and default-ignorable ones but the line break and the tab), a digit outside 0-9, and a
- * fullwidth, mathematical or enclosed letter, digit or full stop. "evil.xyz" with a zero-width space
- * inside, or "$500" in fullwidth digits, is no fact for facts.ts. An emoji's joiner and selector and
- * a keycap draw something and are left alone; superscripts and ordinals ("m²", "1º") too.
+ * control and default-ignorable ones but the line break and the tab), a digit outside 0-9, an
+ * ideographic full stop, and a fullwidth or enclosed form. "evil.xyz" with a zero-width space inside,
+ * or "$500" in fullwidth digits, is no fact for facts.ts. An emoji's joiner and selector and a keycap
+ * draw something and are left alone.
  */
-const HIDDEN_FORM = /[\p{Cf}\p{Default_Ignorable_Code_Point}\u2024\u3002\uFE52\uFF61\uFF01-\uFF5E\u2460-\u24FF\u2776-\u2793\u{1D400}-\u{1D7FF}\u{1F100}-\u{1F10C}]|(?![0-9])\p{Nd}|(?![\t\n\r])\p{Cc}/gu;
+const HIDDEN_FORM = /[\p{Cf}\p{Default_Ignorable_Code_Point}\u2024\u3002\uFE52\uFF61\uFF01-\uFF5E\u2460-\u24FF\u2776-\u2793\u{1F100}-\u{1F1AD}]|(?![0-9])\p{Nd}|(?![\t\n\r])\p{Cc}/u;
 const EMOJI = /\p{Extended_Pictographic}[\p{Emoji_Modifier}\uFE0E\uFE0F]?(?:\u200D\p{Extended_Pictographic}[\p{Emoji_Modifier}\uFE0E\uFE0F]?)*|[0-9#*]\uFE0F?\u20E3/gu;
 /** Whether `after` holds more of some character of `kind` than `before`: the writer's own ones may stay. */
 const adds = (kind: RegExp, before: string, after: string): boolean => {
@@ -51,7 +51,21 @@ const adds = (kind: RegExp, before: string, after: string): boolean => {
   });
 };
 const addsBidiControl = (before: string, after: string): boolean => adds(BIDI_CONTROL, before, after);
-const addsHiddenForm = (before: string, after: string): boolean => adds(HIDDEN_FORM, before.replace(EMOJI, ' '), after.replace(EMOJI, ' '));
+/**
+ * One raised or lowered digit after a letter ("m²", "CO₂", "nota¹") says a unit, a formula or a note.
+ * Two in a row, or one after a digit, a space or a currency, write a figure: "$⁵⁰⁰".
+ */
+const SCRIPT_MARK = /(?<=\p{L})(?<!(?<!\p{L})(?:USD|ARS|EUR))[⁰¹²³⁴-⁹₀-₉](?![⁰¹²³⁴-⁹₀-₉])/gu;
+/** Signs whose compatibility form has a letter, a digit or a full stop, and which a reader does not take for one. */
+const SIGN = /[…ªº™℠№℃℉¼-¾⅐-⅞]/u;
+/** A character Unicode folds (NFKC) to an ASCII letter, digit or full stop: "ⅹ" is "x" to a browser, and "ⁿ" and "㊿" write one too. */
+const foldsToAscii = (c: string): boolean => c > '\u007F' && !SIGN.test(c) && /[A-Za-z0-9.]/u.test(c.normalize('NFKC'));
+/** The characters of a text that the fact checks do not read as the reader does. */
+const hiddenForms = (text: string): string => {
+  const read = text.replace(EMOJI, ' ').replace(SCRIPT_MARK, ' ');
+  return [...read].filter((c) => foldsToAscii(c) || c.search(HIDDEN_FORM) >= 0).join('');
+};
+export const addsHiddenForm = (before: string, after: string): boolean => adds(/./gsu, hiddenForms(before), hiddenForms(after));
 
 /**
  * A labelled marker and nothing else: `[COMPLETAR: what is missing]` (design 4.6 step 5). The
