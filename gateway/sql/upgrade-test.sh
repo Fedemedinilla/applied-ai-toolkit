@@ -20,7 +20,12 @@
 #  10. on a database with the default grants of a Supabase project, anon and authenticated lose
 #      every privilege, and an application role that is one of the two keeps its reads, INSERT on
 #      llm_usage and EXECUTE;
-#  11. on that database service_role, the role of the secret key, keeps every privilege it had.
+#  11. on that database service_role, the role of the secret key, keeps every privilege it had;
+#  12. a grant that another role made to anon or authenticated stops the run, also when it covers
+#      one column only or is EXECUTE on a function;
+#  13. anon as the application role stops the run, and authenticated gets a warning;
+#  14. the statement that the header of upgrade.sql gives to an install it refuses closes the
+#      tables to anon and authenticated on the old database, and the upgrade still runs after it.
 # Connection through the libpq variables, with a role that can create databases and roles. From
 # the repository root:
 #
@@ -282,3 +287,43 @@ upgrade || fail "upgrade.sql failed on a database with the default grants of Sup
 [ "$(privs service_role) $(runs service_role)" = "$before" ] ||
   fail "service_role had $before, and after upgrade.sql has: $(privs service_role) $(runs service_role)"
 echo "upgrade-test.sh: service_role keeps its grants"
+
+# 12
+for grant in "select on public.llm_usage|anon|llm_usage SELECT" \
+  "update (monthly_usd) on public.llm_global_caps|authenticated|llm_global_caps UPDATE" \
+  "execute on function public.require_current_price()|anon|require_current_price EXECUTE"; do
+  IFS='|' read -r what who named <<<"$grant"
+  build_old
+  supabase_grants
+  q -d "$old" -c "grant $what to $grantor with grant option"
+  q -d "$old" -c "set role $grantor" -c "grant $what to $who"
+  if err="$(upgrade 2>&1)"; then fail "upgrade.sql passed with $what granted to $who by another role"; fi
+  grep -q "$who can still $named" <<<"$err" || fail "the error for $what granted to $who is not the expected one: $err"
+done
+echo "upgrade-test.sh: a grant to anon or authenticated by another role stops the run and is named"
+
+# 13
+build_old
+supabase_grants
+if err="$(upgrade anon 2>&1)"; then fail "upgrade.sql passed with anon as the application role"; fi
+grep -q "anon cannot be the application role" <<<"$err" || fail "the error for anon as the application role is not the expected one: $err"
+no_checks "after refusing anon"
+err="$(upgrade authenticated 2>&1)" || fail "upgrade.sql failed with authenticated as the application role: $err"
+grep -q "WARNING:.*authenticated" <<<"$err" || fail "upgrade.sql gave no warning for authenticated as the application role: $err"
+echo "upgrade-test.sh: anon as the application role stops the run, and authenticated gets a warning"
+
+# 14
+close="$(sed -n 's/^--   \(revoke all on table .* from anon, authenticated;\)$/\1/p' "$here/upgrade.sql")"
+[ -n "$close" ] || fail "the header of upgrade.sql has no statement that closes the tables to anon and authenticated"
+build_old
+supabase_grants
+q -d "$old" -c "$close" || fail "the statement in the header of upgrade.sql fails on the old database"
+for r in anon authenticated; do
+  [ -z "$(privs "$r")" ] || fail "$r after the statement in the header of upgrade.sql still has: $(privs "$r")"
+  for call in "public.usage_for_caps(now(), now())" "public.reserve_usage(gen_random_uuid(), null, 'x', null, 'low', 'x', 'x', 1, 1, now(), now())"; do
+    if err="$(q -d "$old" -c "set role $r" -c "select * from $call" 2>&1)"; then fail "$r can still run $call"; fi
+    grep -q "permission denied for table" <<<"$err" || fail "$call as $r failed for another reason: $err"
+  done
+done
+upgrade || fail "upgrade.sql failed after the statement in its header"
+echo "upgrade-test.sh: the statement in the header of upgrade.sql closes the old database, and the upgrade runs after it"
