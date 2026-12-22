@@ -3,6 +3,7 @@
  * directive by directive, source by source (see diffPolicy).
  */
 import { diffParsedPolicy, diffPolicy, IGNORED_IN_META, parseSerializedCsp } from '../csp.ts';
+import { UNFOLLOWED } from '../html.ts';
 import { type CheckResult, type Context, groupBy, pagesLabel, plural } from '../types.ts';
 
 export function checkPolicy(ctx: Context): CheckResult {
@@ -13,7 +14,9 @@ export function checkPolicy(ctx: Context): CheckResult {
   const problems: Array<{ page: string; message: string }> = [];
   for (const page of ctx.pages) {
     const add = (message: string) => problems.push({ page: page.display, message });
-    for (const where of new Set(page.parts.ignoredMetaPolicies.map((m) => m.where))) add(`a <meta> policy ${where}, which the browser ignores`);
+    for (const where of new Set(page.parts.ignoredMetaPolicies.map((m) => m.where))) {
+      add(`a <meta> policy ${where}, ${where === UNFOLLOWED ? 'where the guard cannot tell if the browser applies it to the whole page; move the policy before it' : 'which the browser ignores'}`);
+    }
     if (page.csp.length === 0) {
       add('no Content-Security-Policy');
       continue;
