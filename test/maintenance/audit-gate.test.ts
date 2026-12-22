@@ -97,8 +97,10 @@ describe('the npm audit gate', () => {
 });
 
 // The gate reads names and dates, so it cannot tell when the reason of an exception stops being
-// true. This checks that of the css-what entries on every run: only svgo leads to css-what, only
-// Astro brings svgo, and nothing here turns svgo on. Delete it together with those entries.
+// true. This checks two parts of the css-what reason on every run: the path in the lockfile (only
+// svgo leads to css-what, only Astro brings svgo), and that nothing in the site turns svgo on.
+// It does not read Astro's code. That svgoOptimizer is the only place Astro imports svgo was
+// checked by hand, for the version the entries name. Delete this together with those entries.
 describe('the css-what exceptions of docs-site', () => {
   // Read as text, like pages-paths.test.ts does: the fences keep test/ from importing docs-site/.
   const site = join(fileURLToPath(new URL('../../', import.meta.url)), 'docs-site');
