@@ -10,9 +10,13 @@ import type { Row } from './entry.ts';
 import { localDay, localTime } from './format.ts';
 
 const FORMULA_START = /^[=+\-@\t\r]/u;
+// Excel with Argentine regional settings separates with ";", so there what follows a ";" of the
+// sentence is a cell too.
+const FORMULA_AFTER_SEMICOLON = /;(?=[\s"]*[=+\-@])/gu;
 
 export function escapeField(value: string): string {
-  const safe = FORMULA_START.test(value) ? `'${value}` : value;
+  const inside = value.replace(FORMULA_AFTER_SEMICOLON, ";'");
+  const safe = FORMULA_START.test(inside) ? `'${inside}` : inside;
   return /[",\r\n]/u.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
