@@ -18,15 +18,23 @@
 --   4. Takes from anon and authenticated, where those roles exist, every privilege on the five
 --      tables and EXECUTE on the three functions. In a Supabase project default privileges can
 --      grant them every new object of public, and the publishable key in the browser resolves to
---      anon. If -v app_role names one of the two, that one keeps what point 3 leaves it. A grant
---      you gave on purpose goes too, such as a SELECT that shows users their own rows under row
---      level security: give it again after the run. service_role, the role of the secret key,
---      keeps its grants.
---   5. Fails if the role can still write, through a grant made by another role or one held by a
---      role it belongs to, also when the grant covers some columns only or the role has to SET
---      ROLE first. A revoke only removes grants made by the role that runs it.
+--      anon. A grant you gave on purpose goes too, such as a SELECT that shows users their own
+--      rows under row level security: give it again after the run. service_role, the role of the
+--      secret key, keeps its grants. With -v app_role=anon the run fails: whoever opens the
+--      application would read the ledger and fill the month. With authenticated it warns and
+--      leaves that role what point 3 leaves it, so anyone with an account can do the same.
+--   5. Fails if the application role can still write, or anon or authenticated can still do
+--      anything, through a grant made by another role or one held by a role it belongs to, also
+--      when the grant covers some columns only or the role has to SET ROLE first. A revoke only
+--      removes grants made by the role that runs it.
 --      It cannot hold back the owner of the tables, which can grant itself the writes again: give
---      the gateway a role of its own.
+--      the gateway a role of its own, with the grants at the end of schema.sql. If the run refuses
+--      the role you have, this statement, run by the owner of the tables, closes them to anon and
+--      authenticated meanwhile, on a database of any version. The functions run with the rights
+--      of their caller, so without the tables they fail:
+--
+--   revoke all on table public.model_prices, public.llm_global_caps, public.llm_task_config, public.llm_account_caps, public.llm_usage from anon, authenticated;
+--
 -- One transaction: on any error nothing changes. Adding a check scans its table under an
 -- ACCESS EXCLUSIVE lock, so the gateway's writes wait until the commit; run it when traffic is
 -- low. PostgreSQL 17's MAINTAIN privilege is not checked. From the repository root:
@@ -318,6 +326,11 @@ do $$
 declare
   r text;
 begin
+  if current_setting('upgrade.app_role') = 'anon' then
+    raise exception 'upgrade.sql: anon cannot be the application role, because the publishable key in the browser resolves to it; give the gateway a role of its own';
+  elsif current_setting('upgrade.app_role') = 'authenticated' then
+    raise warning 'upgrade.sql: authenticated is the application role, so anyone with an account can still read the ledger and add rows to it; give the gateway a role of its own';
+  end if;
   for r in
     select rolname from pg_catalog.pg_roles
      where rolname in ('anon', 'authenticated') and rolname <> current_setting('upgrade.app_role')
@@ -329,28 +342,38 @@ end;
 $$;
 
 -- What the revokes above could not remove: a grant made by another role, or one of a role it
--- belongs to. INSERT, UPDATE and REFERENCES can be granted on single columns, which
--- has_table_privilege does not see.
+-- belongs to. The application role may read and append to the ledger; anon and authenticated, when
+-- they are not that role, may do nothing. SELECT, INSERT, UPDATE and REFERENCES can be granted on
+-- single columns, which has_table_privilege does not see.
 do $$
 declare
-  r text := current_setting('upgrade.app_role');
+  app text := current_setting('upgrade.app_role');
+  r text;
   left_over text;
 begin
-  select string_agg(t || ' ' || p, ', ' order by t, p) into left_over
-    from unnest(array['model_prices', 'llm_global_caps', 'llm_task_config', 'llm_account_caps', 'llm_usage']) t,
-         unnest(array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
-   where not (t = 'llm_usage' and p = 'INSERT')
-     and exists (
-       select 1 from pg_catalog.pg_roles as m
-        where pg_catalog.pg_has_role(r, m.oid, 'MEMBER')
-          and case when p in ('INSERT', 'UPDATE', 'REFERENCES')
-                   then pg_catalog.has_any_column_privilege(m.oid, 'public.' || t, p)
-                   else pg_catalog.has_table_privilege(m.oid, 'public.' || t, p) end
-     );
-  if left_over is not null then
-    raise exception 'upgrade.sql: % can still %; revoke it as the role that granted it, or from the role it belongs to',
-      r, left_over;
-  end if;
+  for r in select rolname from pg_catalog.pg_roles where rolname in (app, 'anon', 'authenticated') order by rolname <> app, rolname loop
+    select string_agg(distinct held.what, ', ' order by held.what) into left_over
+      from pg_catalog.pg_roles as m, lateral (
+        select t || ' ' || p as what
+          from unnest(array['model_prices', 'llm_global_caps', 'llm_task_config', 'llm_account_caps', 'llm_usage']) t,
+               unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
+         where not (r = app and (p = 'SELECT' or (t = 'llm_usage' and p = 'INSERT')))
+           and case when p in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
+                    then pg_catalog.has_any_column_privilege(m.oid, 'public.' || t, p)
+                    else pg_catalog.has_table_privilege(m.oid, 'public.' || t, p) end
+        union all
+        select f.proname || ' EXECUTE'
+          from pg_catalog.pg_proc as f
+         where r <> app and f.pronamespace = 'public'::regnamespace
+           and f.proname in ('require_current_price', 'usage_for_caps', 'reserve_usage')
+           and pg_catalog.has_function_privilege(m.oid, f.oid, 'EXECUTE')
+      ) as held
+     where pg_catalog.pg_has_role(r, m.oid, 'MEMBER');
+    if left_over is not null then
+      raise exception 'upgrade.sql: % can still %; revoke it as the role that granted it, or from the role it belongs to',
+        r, left_over;
+    end if;
+  end loop;
 end;
 $$;
 
