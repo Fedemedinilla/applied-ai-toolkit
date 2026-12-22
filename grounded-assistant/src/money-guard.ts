@@ -224,14 +224,26 @@ export function misstatedRows(text: string, lang: Lang = 'es'): Service[] {
 }
 
 /**
+ * The reply as the visitor reads it: the page renders it as Markdown, so emphasis and code marks go,
+ * and so do invisible characters, and a full-width digit is a digit. Superscripts stay, or a footnote
+ * mark would join the price before it, and so does a lone mark between digits ("$16.000*2").
+ */
+const asRead = (reply: string): string =>
+  reply
+    .replace(/[^\p{No}]+/gu, (t) => t.normalize('NFKC'))
+    .replace(/\p{Cf}/gu, '')
+    .replace(/(?<!\d)[*_`~]|[*_`~](?!\d)/g, '');
+
+/**
  * What the handler does with the money in a reply. 'apology' replaces the reply and withdraws any
  * card; 'card' keeps the card and says it in words (the prose put a wrong price on the card's own
  * service); 'ok' lets the reply through.
  */
 export function moneyVerdict(reply: string, card: Pick<Card, 'service'> | null, lang: Lang = 'es'): 'ok' | 'apology' | 'card' {
-  const misstated = misstatedRows(reply, lang);
+  const read = asRead(reply);
+  const misstated = misstatedRows(read, lang);
   const cardRow = card ? SALON_SERVICES.find((x) => serviceName(x, lang) === card.service) : undefined;
-  if (!moneyIsOurs(reply, lang) || misstated.some((r) => r !== cardRow)) return 'apology';
+  if (!moneyIsOurs(read, lang) || misstated.some((r) => r !== cardRow)) return 'apology';
   return card && misstated.length ? 'card' : 'ok';
 }
 
@@ -271,7 +283,11 @@ export function withoutControls(reply: string): string {
   return out.replace(BROKEN_LINE, ' ').replace(CONTROL_RUN, ' ').replace(/ {2,}/g, ' ');
 }
 
-/** Links and schemes out of the prose: the address is written as plain text, never a link. */
+/**
+ * Links and schemes out of the prose: the address is written as plain text, never a link. Taking one
+ * out can join the text around it into another, so whatever is left of either shape is broken apart.
+ */
 export function plainText(s: string): string {
-  return s.replace(/\[([^[\]]+)\]\([^)]*\)/g, '$1').replace(/https?:\/\//gi, '').replace(/\bwww\./gi, '');
+  const plain = s.replace(/\[([^[\]]+)\]\([^)]*\)/g, '$1').replace(/https?:\/\//gi, '').replace(/\bwww\./gi, '');
+  return plain.replace(/\]\(/g, '] (').replace(/:\/\//g, ': ');
 }
