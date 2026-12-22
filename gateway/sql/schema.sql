@@ -450,6 +450,23 @@ revoke all on table public.model_prices, public.llm_global_caps, public.llm_task
 revoke execute on function public.require_current_price() from public;
 revoke execute on function public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid, jsonb) from public;
 revoke execute on function public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz, jsonb) from public;
+-- A revoke from PUBLIC does not touch a grant made to a role by name. In a Supabase project default
+-- privileges can grant anon and authenticated every new table and function of public, and the
+-- publishable key in the browser resolves to anon: whoever opens the application could raise the
+-- caps, lower a price or erase the ledger. One role at a time, so the file also runs on a database
+-- with only one of them or none. service_role, the role of the secret key, keeps its grants. Row
+-- level security stays off: without policies, an application role that does not own the tables
+-- would read no caps and every call would be refused.
+do $$
+declare
+  r text;
+begin
+  for r in select rolname from pg_catalog.pg_roles where rolname in ('anon', 'authenticated') loop
+    execute pg_catalog.format('revoke all on table public.model_prices, public.llm_global_caps, public.llm_task_config, public.llm_account_caps, public.llm_usage from %I', r);
+    execute pg_catalog.format('revoke execute on function public.require_current_price(), public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid, jsonb), public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz, jsonb) from %I', r);
+  end loop;
+end;
+$$;
 -- For the application role (replace app_server with yours). It only reads prices: run loadPrices
 -- with the migration or admin role, so the role that makes calls cannot lower the price that
 -- values them.
