@@ -82,3 +82,23 @@ describe('the limit on accepted sends', () => {
     expect(answers).toEqual([200, 200, 200, 200, 200, 429, 200]);
   });
 });
+
+describe('a URL with an invisible character in it', () => {
+  it.each(['http://\uFEFF203.0.113.7/login', 'http:\u200B//203.0.113.7/login', 'http:/\u2060/203.0.113.7/login', 'ht\u00ADtp://203.0.113.7/login', 'http://\u200D203.0.113.7/login', 'site.\u200Bexample/203'])('is removed from the quote and the greeting: %j', (url) => {
+    expect(stripLinks(`see ${url} now`, '[x]')).toBe('see [x] now');
+    expect(quote(`see ${url} now`, 300, '[x]')).toBe('see [x] now');
+    expect(greeting(url, 60, 'there')).toBe('there');
+  });
+
+  it('text with no link keeps the joiners of its emoji and its Persian', () => {
+    const text = 'Thanks \u{1F469}\u200D\u{1F4BB}\uFE0F, \u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645';
+    expect(stripLinks(text, '[x]')).toBe(text);
+  });
+});
+
+it('one /64 with zeros in it is one client, wherever its addresses are shortened', async () => {
+  const { submit } = setup();
+  const answers: number[] = [];
+  for (const address of ['2001:db8::1', '2001:db8::2', '2001:db8::ffff:1:1:1', '2001:db8::1:0:0:1', '2001:db8:0:0:5::1', '2001:db8::6']) answers.push((await submit(address)).status);
+  expect(answers).toEqual([200, 200, 200, 200, 200, 429]);
+});
