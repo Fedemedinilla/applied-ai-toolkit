@@ -130,23 +130,24 @@ function lines(text: string): Line[] {
   });
 }
 
-/** The lines nested under the key on line `at`, by indentation. */
-function blockUnder(all: readonly Line[], at: number): Line[] {
-  const head = all[at];
-  if (head === undefined) return [];
+/**
+ * The lines nested under the key on line `at`, by indentation. `column` is where that key starts. By
+ * default it is the line's indentation, which on a `- key:` line takes in the whole step.
+ */
+function blockUnder(all: readonly Line[], at: number, column = all[at]?.indent ?? 0): Line[] {
   const out: Line[] = [];
   for (let i = at + 1; i < all.length; i += 1) {
     const line = all[i];
     if (line === undefined || line.code.trim() === '') continue;
-    if (line.indent <= head.indent) break;
+    if (line.indent <= column) break;
     out.push(line);
   }
   return out;
 }
 
 /** The entries of the block under line `at`: the lines at the indentation of its first one. */
-function entriesUnder(all: readonly Line[], at: number): Line[] {
-  const block = blockUnder(all, at);
+function entriesUnder(all: readonly Line[], at: number, column?: number): Line[] {
+  const block = blockUnder(all, at, column);
   const indent = block[0]?.indent;
   return block.filter((line) => line.indent === indent);
 }
@@ -226,7 +227,9 @@ function unpinnedImages(all: readonly Line[]): Set<Line> {
   const named = (entries: readonly Line[], name: string): Line[] => entries.filter((line) => KEY_VALUE.exec(line.code)?.[2] === name);
   const value = (line: Line): string => unquote(KEY_VALUE.exec(line.code)?.[3] ?? '');
   const jobKeys = named(all.filter((line) => line.indent === 0), 'jobs').flatMap(under).flatMap(under);
-  const runsIn = [...named(jobKeys, 'container'), ...named(jobKeys, 'services').flatMap(under)];
+  // services: with a value on its line is flow style, whose images the check cannot see.
+  const services = named(jobKeys, 'services').flatMap((line) => (value(line) === '' ? under(line) : [line]));
+  const runsIn = [...named(jobKeys, 'container'), ...services];
   const images = runsIn.map((line) => (value(line) === '' ? (named(under(line), 'image')[0] ?? line) : line));
   return new Set(images.filter((line) => !IMAGE_PINNED.test(value(line))));
 }
@@ -311,7 +314,9 @@ export function workflowFindings(text: string, policy: WorkflowPolicy = DEFAULT_
     if (/^\s*(?:-\s+)?(env|credentials)\s*:\s*$/.test(code)) {
       // Each entry, the name quoted or not. An entry the check cannot read is a finding, so it
       // fails closed as the permissions check does; the lines of a multi-line value are skipped.
-      for (const entry of entriesUnder(all, i)) {
+      // After a dash the block ends at the key's own column, where the step's next key starts.
+      const column = /^\s*(?:-\s+)?/.exec(line.text)?.[0].length;
+      for (const entry of entriesUnder(all, i, column)) {
         const pair = KEY_VALUE.exec(entry.code);
         const [name, value] = [pair?.[2], pair?.[3] === undefined ? undefined : unquote(pair[3])];
         if (name === undefined || value === undefined) add(entry, 'credential-value');
