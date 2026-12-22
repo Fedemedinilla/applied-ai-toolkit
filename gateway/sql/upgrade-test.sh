@@ -19,7 +19,8 @@
 #      a second run changes nothing, not even their oids, and a failed run leaves the old ones;
 #  10. on a database with the default grants of a Supabase project, anon and authenticated lose
 #      every privilege, and an application role that is one of the two keeps its reads, INSERT on
-#      llm_usage and EXECUTE.
+#      llm_usage and EXECUTE;
+#  11. on that database service_role, the role of the secret key, keeps every privilege it had.
 # Connection through the libpq variables, with a role that can create databases and roles. From
 # the repository root:
 #
@@ -33,7 +34,7 @@ old="gateway_upgrade_old_$$"
 role="gateway_upgrade_app_$$"
 grantor="gateway_upgrade_grantor_$$"
 group="gateway_upgrade_group_$$"
-api_roles="" # anon and authenticated, when this script created them
+api_roles="" # anon, authenticated and service_role, when this script created them
 tables="model_prices llm_global_caps llm_task_config llm_account_caps llm_usage"
 checks="model_prices_input_positive model_prices_output_positive model_prices_cache_read_positive
 model_prices_cache_write_5m_positive model_prices_cache_write_1h_positive
@@ -265,3 +266,19 @@ upgrade authenticated || fail "upgrade.sql failed with authenticated as the appl
 [ "$(runs authenticated)" = "require_current_price reserve_usage usage_for_caps" ] ||
   fail "authenticated as the application role can run: $(runs authenticated)"
 echo "upgrade-test.sh: anon and authenticated lose everything, unless one is the application role, which keeps its reads and INSERT on the ledger"
+
+# 11
+if [ -z "$(q -d postgres -c "select 1 from pg_roles where rolname = 'service_role'")" ]; then
+  q -d postgres -c "create role service_role nologin"
+  api_roles="$api_roles service_role"
+fi
+build_old
+supabase_grants
+q -d "$old" -c "grant all on $(all_tables) to service_role" \
+  -c "grant execute on function public.require_current_price(), $old_caps, $old_reserve to service_role"
+before="$(privs service_role) $(runs service_role)"
+grep -q "llm_usage:SELECT.* reserve_usage usage_for_caps" <<<"$before" || fail "service_role starts without its grants: $before"
+upgrade || fail "upgrade.sql failed on a database with the default grants of Supabase"
+[ "$(privs service_role) $(runs service_role)" = "$before" ] ||
+  fail "service_role had $before, and after upgrade.sql has: $(privs service_role) $(runs service_role)"
+echo "upgrade-test.sh: service_role keeps its grants"
