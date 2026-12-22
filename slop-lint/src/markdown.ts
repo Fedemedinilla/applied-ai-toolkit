@@ -1,3 +1,4 @@
+import { scanBlocks, type Line } from './markdown-blocks.ts';
 import { splitSentences, type Span } from './text.ts';
 
 /**
@@ -65,7 +66,6 @@ export const RULE_ID = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/u;
 
 // The input is hostile: in none of these may two quantifiers share a run of spaces, nor may a match that starts
 // at every [ or ![ of a line read on past the next one. Either costs the square of the line (test/security-line-time.test.ts).
-const FENCE = /^[ \t]*(`{3,}(?!`)(?=[^`]*$)|~{3,})/u;
 const TABLE_DELIMITER = /^[ \t]*(?:\|[ \t]*)?:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*(?:\|[ \t]*)?$/u;
 const HEADING = /^ {0,3}#{1,6}(?=[ \t]|$)[ \t]*/u;
 const HEADING_CLOSE = /(?<![ \t])[ \t]+#+[ \t]*$/u;
@@ -79,12 +79,6 @@ const IMAGE = /!\[(?:(?!!\[)[^\]\n])*\]\((?:(?!\]\()[^)\n])*\)/gu;
 const LINK = /\[([^[\]\n]+)\](\((?:(?!\]\()[^)\n])*\)|\[[^[\]\n]*\])/gu;
 const EMPHASIS = /\*\*|__|(?<![\p{L}\p{N}*\\])\*(?=[^\s*])|(?<=[^\s*\\])\*(?![\p{L}\p{N}*])|(?<![\p{L}\p{N}_\\])_(?=[^\s_])|(?<=[^\s_\\])_(?![\p{L}\p{N}_])/gu;
 const ESCAPE = /\\(?=[!-/:-@[-`{-~])/gu;
-
-interface Line {
-  start: number;
-  /** Offset of the line's last character plus one, before the newline and a CR before it. */
-  end: number;
-}
 
 /** The lines of a document. A CRLF ending is left out of the line, so the block patterns read it as with LF. */
 function splitLines(text: string): Line[] {
@@ -123,22 +117,9 @@ export function maskMarkdown(source: string, options: MaskOptions = {}): Markdow
   const lines = splitLines(source);
   const lineText = (l: Line): string => out.slice(l.start, l.end).join('');
 
-  // Fenced code blocks: the fences and everything between them. An unclosed fence runs to the end.
-  let fence: string | null = null;
-  for (const line of lines) {
-    const t = lineText(line);
-    if (fence !== null) {
-      mask(line.start, line.end);
-      const close = FENCE.exec(t);
-      if (close && close[1]?.[0] === fence[0] && (close[1]?.length ?? 0) >= fence.length && t.trim() === close[1]) fence = null;
-      continue;
-    }
-    const open = FENCE.exec(t);
-    if (open?.[1]) {
-      fence = open[1];
-      mask(line.start, line.end);
-    }
-  }
+  // Fenced code blocks: the fences and everything between them. An unclosed fence runs to the end of what holds it.
+  const { fenced, comments: commentBlocks, runs } = scanBlocks(source, lines);
+  for (const [a, b] of fenced) mask(a, b);
 
   // HTML comments, read as directives first. A directive ends at the comment's end.
   const lineIndexAt = (offset: number): number => {
@@ -151,6 +132,7 @@ export function maskMarkdown(source: string, options: MaskOptions = {}): Markdow
     }
     return lo;
   };
+  const sameRun = (a: number, b: number): boolean => runs[lineIndexAt(a)] === runs[lineIndexAt(b)];
   let disabledFrom: number | null = null;
   const regions: Array<[number, number]> = [];
   const directives: Directive[] = [];
@@ -158,9 +140,10 @@ export function maskMarkdown(source: string, options: MaskOptions = {}): Markdow
   // A comment written inside inline code is code: it is neither a directive nor a comment. The
   // spans are found here without masking; the inline pass below masks them.
   // A comment that opens inside a span is skipped, and the search goes on after that span.
-  const codeSpans = maskInlineCode(current(), () => undefined);
+  for (const [a, b] of commentBlocks) mask(a, b);
   const commentSource = current();
-  const comments: Array<{ index: number; end: number }> = [];
+  const codeSpans = maskInlineCode(commentSource, () => undefined, sameRun);
+  const comments = [...commentBlocks];
   let nextSpan = 0;
   let close = 0;
   for (let at = commentSource.indexOf('<!--'); at !== -1; ) {
@@ -174,17 +157,17 @@ export function maskMarkdown(source: string, options: MaskOptions = {}): Markdow
     // the opener, so <!--> and <!---> are whole comments, as in HTML.
     if (close !== -1 && close < at + 2) close = commentSource.indexOf('-->', at + 2);
     const end = close === -1 ? source.length : close + 3;
-    // At the start of a line <!-- opens a block, which runs over blank lines, and to the end of the file when
-    // nothing closes it. Inside a paragraph it needs its --> before the paragraph ends, or GitHub shows it as text.
-    const opensLine = /^ {0,3}$/u.test(commentSource.slice(lines[lineIndexAt(at)]?.start ?? 0, at));
-    const isComment = opensLine || (close !== -1 && !/\n[ \t]*\r?\n/u.test(commentSource.slice(at, end)));
-    if (isComment) comments.push({ index: at, end });
+    // A comment that does not open its line needs its --> before the paragraph ends, or <!-- is text. So is \<!--.
+    let slashes = 0;
+    while (commentSource[at - 1 - slashes] === '\\') slashes++;
+    const isComment = close !== -1 && slashes % 2 === 0 && sameRun(at, close);
+    if (isComment) comments.push([at, end]);
     at = commentSource.indexOf('<!--', isComment ? end : at + 4);
   }
-  for (const m of comments) {
-    const { end } = m;
-    const body = commentSource.slice(m.index, end).replace(/^<!--|-->$/gu, '').trim();
-    regions.push([m.index, end]);
+  comments.sort((a, b) => a[0] - b[0]);
+  for (const [start, end] of comments) {
+    const body = source.slice(start, end).replace(/^<!--|-->$/gu, '').trim();
+    regions.push([start, end]);
     const parsed = DIRECTIVE.exec(body);
     if (!parsed) continue;
     const name = parsed[1];
@@ -194,11 +177,11 @@ export function maskMarkdown(source: string, options: MaskOptions = {}): Markdow
     if (rest === '') {
       // No rule id: the mask that has always been here. An enable also closes the disables that name rules.
       if (kind === 'enable') {
-        if (disabledFrom !== null) regions.push([disabledFrom, m.index]);
+        if (disabledFrom !== null) regions.push([disabledFrom, start]);
         disabledFrom = null;
-        directives.push({ kind, ids: [], start: m.index, end });
+        directives.push({ kind, ids: [], start, end });
       } else if (!allowMask) {
-        directiveIssues.push({ kind: 'mask-refused', start: m.index, end, why: `${name} without a rule id hides its text from every rule, and the config turns that off` });
+        directiveIssues.push({ kind: 'mask-refused', start, end, why: `${name} without a rule id hides its text from every rule, and the config turns that off` });
       } else if (kind === 'disable') {
         if (disabledFrom === null) disabledFrom = end;
       } else if (next) regions.push([next.start, next.end]);
@@ -210,10 +193,10 @@ export function maskMarkdown(source: string, options: MaskOptions = {}): Markdow
     const bad = ids.find((id) => !RULE_ID.test(id));
     if (ids.length === 0 || bad !== undefined) {
       const why = bad === undefined ? `${name} has a reason and no rule id` : `"${bad}" is not a rule id`;
-      directiveIssues.push({ kind: 'invalid', start: m.index, end, why });
+      directiveIssues.push({ kind: 'invalid', start, end, why });
       continue;
     }
-    const directive: Directive = { kind, ids, start: m.index, end };
+    const directive: Directive = { kind, ids, start, end };
     if (reason !== '') directive.reason = reason;
     if (kind === 'disable-next-line' && next) directive.nextLine = [next.start, next.end];
     directives.push(directive);
@@ -293,7 +276,7 @@ export function maskMarkdown(source: string, options: MaskOptions = {}): Markdow
   const maskAll = (re: RegExp): void => {
     for (const m of current().matchAll(re)) mask(m.index, m.index + m[0].length);
   };
-  const code = maskInlineCode(current(), mask);
+  const code = maskInlineCode(current(), mask, sameRun);
   maskAll(INLINE_HTML);
   maskAll(IMAGE);
   for (const m of current().matchAll(LINK)) {
@@ -321,7 +304,11 @@ export function maskMarkdown(source: string, options: MaskOptions = {}): Markdow
 }
 
 /** Code spans: a run of backticks up to the next run of the same length, on any line of the paragraph. */
-function maskInlineCode(text: string, mask: (start: number, end: number) => void): Array<[number, number]> {
+function maskInlineCode(
+  text: string,
+  mask: (start: number, end: number) => void,
+  sameRun: (a: number, b: number) => boolean,
+): Array<[number, number]> {
   const spans: Array<[number, number]> = [];
   const runs = [...text.matchAll(/`+/gu)];
   // The next run of the same length, found for every run in one pass from the last one back.
@@ -337,7 +324,7 @@ function maskInlineCode(text: string, mask: (start: number, end: number) => void
     const closeAt = nextSame[i] ?? -1;
     const close = runs[closeAt];
     if (!open || !close) continue;
-    if (/\n[ \t]*\n/u.test(text.slice(open.index, close.index))) continue;
+    if (!sameRun(open.index, close.index)) continue;
     mask(open.index, close.index + close[0].length);
     spans.push([open.index, close.index + close[0].length]);
     i = closeAt;
