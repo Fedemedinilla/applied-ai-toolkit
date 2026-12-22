@@ -135,8 +135,8 @@ function shownRows(reply: string, found: readonly number[], lang: Lang): number[
 /**
  * Reachable sums by dynamic programming, not by enumerating subsets. The source first gave up
  * past 8 rows and fell back to "each figure is a row", which killed the full price list with a
- * total. Sums above the largest figure in the reply are pruned, and every price is a multiple of
- * 1,000 over a table that adds up to 530,000, so the set never holds more than 531 sums.
+ * total. Sums above the largest figure in the reply are pruned. Every price is a multiple of 1,000
+ * and the table adds up to 530,000: 531 sums at most with one of each row, 10,601 with twenty.
  */
 export function reachable(uses: readonly number[], cap: number): Set<number> {
   const sums = new Set<number>([0]);

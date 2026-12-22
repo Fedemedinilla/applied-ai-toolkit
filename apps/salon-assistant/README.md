@@ -26,11 +26,13 @@ The build (Vite 8.4.0, measured on 2026-12-13) writes 8.43 kB of JavaScript (3.9
 
 **A history secret of its own.** `server/env.ts` reads `ASSISTANT_HISTORY_SECRET` and the API key separately. The source derived the signing key from the API key, so rotating the key ended every conversation.
 
-**JSON only, small bodies, a per-IP minute.** The handler refuses anything but `application/json` (a cross-site page can POST `text/plain` without a preflight), bodies above 24 KiB, and a thirteenth valid turn from one IP within a minute. Only a turn the handler found valid counts, right before the model call, so a request refused as broken JSON or a bad history counts nothing, and a failed model call still counts. A client already over the limit is refused before its body is read. The limiter lives in one process.
+**JSON only, small bodies, a per-IP minute.** The handler refuses anything but `application/json` (a cross-site page can POST `text/plain` without a preflight), bodies above 24 KiB, and a thirteenth valid turn from one IP within a minute. Only a turn the handler found valid counts, right before the model call, so a request refused as broken JSON or a bad history counts nothing, and a failed model call still counts. A client already over the limit is refused before its body is read. An IPv6 address counts by its /64, because one line usually holds a whole one and could send each turn from a new address. The limiter lives in one process.
 
 **One turn at a time.** The page keeps a pending flag and ignores Enter and the reset button while a turn is in flight. `requestSubmit()` does not check a disabled submit button, so without the flag a second Enter started another request from the same history. Whichever reply landed last then dropped the other exchange from what the page sent next. A turn that fails puts its text back in the box and marks its bubble "(no enviado)", because it is not part of the conversation any more.
 
 **The local server never hands the app a request it cannot build.** Node accepts methods such as `TRACE` that `new Request` throws on, so the server (`server/static.ts`, which `serve.ts` starts) answers those 405 before building one. It also accepts request targets such as `http://[` that `new URL` throws on; those get 400, because a throw in the request listener would end the process. A body above the 32 KiB limit gets 413 instead of being cut and parsed as broken JSON, and any rejection in the chain answers 500 rather than ending the process with an unhandled rejection.
+
+**The local server answers its own names only.** A page whose domain resolves to 127.0.0.1 is same-origin with this server, so the JSON rule does not stop it, and it could spend the key and read the replies. It still sends its own name in `Host`, so any `Host` other than `127.0.0.1` or `localhost` on the server's port gets 403.
 
 **Replies render as text.** `grounded-assistant` rewrites every `[text](url)` in a reply to its text before the server signs it, and that is what keeps links out. The page uses `renderMarkdown` with no internal or external hosts and `mailto` off, so lists and bold work and an absolute or `mailto` link stays text. That config alone still turns a relative link such as `[a](/turnos)` into an anchor, so a different backend would have to strip links too. User turns are set with `textContent`.
 
@@ -44,6 +46,7 @@ The build (Vite 8.4.0, measured on 2026-12-13) writes 8.43 kB of JavaScript (3.9
 |---|---|
 | `test/app.test.ts` | A turn over the real gateway and SDK client against a fake Messages API: the request body (model, `max_tokens`, no `temperature`, two system blocks with the clock line, a JSON schema with `booking` before `reply`), the card from `decide()`; a signed second turn; a forged turn that never reaches the API; the cap refusing the second call; 529, 400, schema failure and `max_tokens` mapped to their answers; no key; the env readers; the per-minute limiter, including that past 10,000 addresses it drops an idle one and keeps an active one; through the app, the 429 past `perMinute`, the default of 12 and that malformed requests count too; the health body with and without a key |
 | `test/serve.test.ts` | The local server on a free loopback port: the CSP header and that it equals `csp-guard.config.json`, no file outside the root, 405 for `TRACE`, 413 above 32 KiB, 500 when the app rejects, 400 for a target such as `http://[`, and that it keeps serving after each |
+| `test/security-requests.test.ts` | The 403 for a `Host` that is not the server's own. The per-minute limit over addresses of one IPv6 /64, of two, and IPv4-mapped. No link on the page from a reply with a link inside a link |
 | `test/main.dom.test.ts` | The page in jsdom: what the live region reads for a reply with a list and a card |
 | `test/build.test.ts` | The production build: relative URLs, one script and one stylesheet, the renderer included, and no server code, secret name or prompt in the bundle |
 | `test/csp-config.test.ts` | The policy in `csp-guard.config.json` equals the `CSP` that `server/static.ts` sends (from `server/csp.ts`), so the guard and the header cannot drift apart |
@@ -52,6 +55,6 @@ The build (Vite 8.4.0, measured on 2026-12-13) writes 8.43 kB of JavaScript (3.9
 
 - The salon has no agenda: a card is a request the salon confirms, and a real deploy would send it somewhere.
 - The gateway's stores are in memory, so the cap resets when the server restarts. A deploy would use the gateway's Postgres schema.
-- The rate limit and the cap are per process.
+- The rate limit and the cap are per process. A client whose provider assigns it several IPv6 /64 has one limit in each; the cap covers all of them.
 - The real cost per turn was not measured, so there is no figure for turns per month under the cap.
 - The live demo this was extracted from also had an English page. The library supports `lang: 'en'`; this page sends Spanish only.
