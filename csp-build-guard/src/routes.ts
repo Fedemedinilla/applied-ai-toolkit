@@ -146,12 +146,16 @@ export function netlifyHeadersRules(text: string, file: string): HeaderRule[] {
   return rules;
 }
 
-/** The values of one header from every rule that matches any of the page's URL forms. */
+/**
+ * The values of one header from every rule that matches any of the page's URL forms. An index page
+ * is asked for by its folder ("/", "/blog/"), so when no rule covers a folder form the page has none:
+ * a rule for "/index.html" alone sends nothing with "/".
+ */
 export function headerValues(rules: readonly HeaderRule[], urlPaths: readonly string[], name: string): Array<{ origin: string; value: string }> {
-  const found: Array<{ origin: string; value: string }> = [];
-  for (const rule of rules) {
-    if (!urlPaths.some((p) => rule.matches(p))) continue;
-    for (const [key, value] of rule.headers) if (key === name) found.push({ origin: rule.origin, value });
-  }
-  return found;
+  const valuesFor = (paths: readonly string[]) =>
+    rules
+      .filter((rule) => paths.some((p) => rule.matches(p)))
+      .flatMap((rule) => rule.headers.filter(([key]) => key === name).map(([, value]) => ({ origin: rule.origin, value })));
+  const folders = urlPaths.filter((p) => !p.endsWith('/index.html'));
+  return folders.length > 0 && valuesFor(folders).length === 0 ? [] : valuesFor(urlPaths);
 }
