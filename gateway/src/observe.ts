@@ -20,7 +20,7 @@ export interface CallSpan {
   readonly promptVersion: string;
   /** The model asked for. Null when the call stopped before it reserved (a malformed request, bad config, a reached cap). */
   readonly model: string | null;
-  /** response.model: another model after a server-side fallback. Null when no response named one. */
+  /** response.model: another model after a server-side fallback. Null when no response named one, or for a call cut after a fallback started midway. */
   readonly modelResponded: string | null;
   readonly effort: Effort | null;
   readonly maxTokens: number;
@@ -32,7 +32,7 @@ export interface CallSpan {
   readonly tokens: TokenTotals | null;
   /**
    * Present and true when the closing row is incomplete: a call cut before the API reported all
-   * its usage. Its output tokens are then partial, and with no model in `modelResponded` nothing
+   * its usage. Its output tokens are then partial, and with no input tokens of any kind nothing
    * was measured, so the OpenTelemetry adapter leaves those token attributes out.
    */
   readonly incomplete?: true;
@@ -115,13 +115,13 @@ export function otelAttributes(span: CallSpan): Record<string, OtelAttribute> {
   set('gen_ai.request.model', span.model);
   set('gen_ai.response.model', span.modelResponded);
   set('gen_ai.response.finish_reasons', span.stopReason === null ? null : [span.stopReason]);
-  // A cut call (incomplete) measured its input only if message_start arrived, which is when a model
-  // is named, and never its whole output: an unmeasured count is left out, not reported as zero.
-  const inputMeasured = span.tokens !== null && (span.incomplete !== true || span.modelResponded !== null);
-  if (span.tokens !== null && inputMeasured) {
-    const cacheWrites = span.tokens.cacheWrite5m + span.tokens.cacheWrite1h;
-    // The convention's input_tokens includes cached tokens; the API's input_tokens does not.
-    attributes['gen_ai.usage.input_tokens'] = span.tokens.input + span.tokens.cacheRead + cacheWrites;
+  // A cut call (incomplete) measured its input only if message_start arrived, which always reports
+  // some, and never its whole output: an unmeasured count is left out, not reported as zero.
+  const cacheWrites = span.tokens === null ? 0 : span.tokens.cacheWrite5m + span.tokens.cacheWrite1h;
+  // The convention's input_tokens includes cached tokens; the API's input_tokens does not.
+  const input = span.tokens === null ? 0 : span.tokens.input + span.tokens.cacheRead + cacheWrites;
+  if (span.tokens !== null && (span.incomplete !== true || input > 0)) {
+    attributes['gen_ai.usage.input_tokens'] = input;
     if (span.incomplete !== true) attributes['gen_ai.usage.output_tokens'] = span.tokens.output;
     attributes['gen_ai.usage.cache_read.input_tokens'] = span.tokens.cacheRead;
     attributes['gen_ai.usage.cache_creation.input_tokens'] = cacheWrites;

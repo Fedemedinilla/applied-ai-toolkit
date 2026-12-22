@@ -251,8 +251,8 @@ const MAX_CACHE_BREAKPOINTS = 4;
  * (calculateNonstreamingTimeout) does not run because the client sets an explicit timeout.
  */
 export const MAX_TOKENS_WITHOUT_STREAMING = 16_000;
-/** Failures without a response where the request may have reached the API. HTTP errors are not billed. */
-const CUTS: ReadonlySet<ApiErrorCode> = new Set(['timeout', 'cancelled', 'connection']);
+/** The request may have been billed: it was cut, or the SDK could not read the 200. HTTP errors are not billed. */
+const CUTS: ReadonlySet<ApiErrorCode> = new Set(['timeout', 'cancelled', 'connection', 'sdk_error']);
 const NO_TOKENS: TokenTotals = { input: 0, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 };
 const NO_TOKEN_COLUMNS = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWrite5mTokens: 0, cacheWrite1hTokens: 0 } as const;
 
@@ -926,9 +926,9 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
    * The row of a call cut before the API reported all usage: what was measured (message_start's
    * input, if it arrived), costUsd null and incomplete. The caps value it at its worst case: the
    * measured tokens, plus max_tokens of output and, without message_start, the estimated input. At
-   * the price of the model that was answering when message_start named one with a price, otherwise
-   * at the highest price for each token type among the prices in force and the list prices of
-   * registered models with none.
+   * the price of the model that message_start named, if it has one and no fallback started midway.
+   * Otherwise at the highest price for each token type among the prices in force and the list
+   * prices of registered models with none.
    */
   async function recordIncomplete(
     prepared: Prepared<M>,
@@ -958,7 +958,9 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
         reservation: false,
         replaces: reservation.id,
         // message_start names the model that will answer (after an early fallback, the other one).
-        modelResponded: partial?.model ?? null,
+        // When the fallback starts midway, the SDK renames the snapshot to the second model, and the
+        // first one's attempt would count at the second one's price. Null takes the highest price.
+        modelResponded: partial && !partial.content.some((block) => block.type === 'fallback') ? partial.model : null,
         inputTokens: measured.input,
         outputTokens: measured.output,
         cacheReadTokens: measured.cacheRead,
