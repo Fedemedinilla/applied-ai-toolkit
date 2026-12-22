@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
@@ -45,6 +45,7 @@ describe('applyTestEnv', () => {
     expect(envLeaks(root, POLICY, env)).toEqual([
       'ANTHROPIC_API_KEY: comes from the session environment',
       'ANTHROPIC_BASE_URL: comes from the session environment',
+      "ANTHROPIC_CONFIG_DIR: does not hold the test file's value",
       'ANTHROPIC_CUSTOM_HEADERS: comes from the session environment',
       'ANTHROPIC_LOG: comes from the session environment',
       "APP_ANTHROPIC_KEY: does not hold the test file's value",
@@ -56,6 +57,7 @@ describe('applyTestEnv', () => {
     applyTestEnv(root, POLICY, env);
 
     expect(env).toEqual({
+      ANTHROPIC_CONFIG_DIR: join(root, '.no-anthropic-profile'),
       APP_ANTHROPIC_KEY: 'placeholder-test',
       SUPABASE_SECRET_KEY: 'placeholder-test',
       SUPABASE_EXPERIMENTAL_STACK: '1',
@@ -145,7 +147,7 @@ describe('the Anthropic SDK and the session environment', () => {
       process.env['ANTHROPIC_LOG'] = 'debug';
       const env: NodeJS.ProcessEnv = { ANTHROPIC_BASE_URL: process.env['ANTHROPIC_BASE_URL'], ANTHROPIC_LOG: process.env['ANTHROPIC_LOG'] };
       applyTestEnv(root, DEFAULT_POLICY, env);
-      expect(Object.keys(env)).toEqual(['APP_ANTHROPIC_KEY']);
+      expect(Object.keys(env).sort()).toEqual(['ANTHROPIC_CONFIG_DIR', 'APP_ANTHROPIC_KEY']);
       for (const name of NAMES) {
         const value = env[name];
         if (value === undefined) delete process.env[name];
@@ -157,6 +159,79 @@ describe('the Anthropic SDK and the session environment', () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+// With every ANTHROPIC_* variable gone, the SDK looks for the profile a person or an agent signed in
+// with, by default under the home folder, and a client built without a key sends its token.
+describe('the Anthropic SDK and a profile signed in on disk', () => {
+  const saved = { ...process.env };
+  let home: string;
+
+  /** A folder with one signed-in profile, as the SDK reads it. The token is fake. */
+  const signIn = (config: string): void => {
+    mkdirSync(join(config, 'configs'), { recursive: true });
+    mkdirSync(join(config, 'credentials'), { recursive: true, mode: 0o700 });
+    writeFileSync(join(config, 'configs/default.json'), JSON.stringify({ version: '1.0', authentication: { type: 'user_oauth' } }));
+    const credentials = { version: '1.0', type: 'oauth_token', access_token: 'fake-profile-token', expires_at: Math.floor(Date.now() / 1000) + 3600 };
+    writeFileSync(join(config, 'credentials/default.json'), JSON.stringify(credentials), { mode: 0o600 });
+  };
+
+  /** The credential a client built without a key puts on its request. The fetch is a fake. */
+  const credentialSent = async (): Promise<string | null> => {
+    let sent: string | null = null;
+    const client = new Anthropic({
+      maxRetries: 0,
+      fetch: async (_url, init) => {
+        const headers = new Headers(init?.headers);
+        sent = headers.get('authorization') ?? headers.get('x-api-key');
+        return Response.json({}, { status: 400 });
+      },
+    });
+    await client.models.list().catch(() => undefined);
+    return sent;
+  };
+
+  beforeEach(() => {
+    home = mkdtempSync(join(tmpdir(), 'agent-playbook-profile-'));
+    writeFileSync(join(home, '.env.test'), 'APP_ANTHROPIC_KEY=placeholder-test\n');
+    for (const name of Object.keys(process.env)) if (name.startsWith('ANTHROPIC_') || name === 'XDG_CONFIG_HOME') delete process.env[name];
+    process.env['HOME'] = home;
+    signIn(join(home, '.config/anthropic'));
+  });
+
+  afterEach(() => {
+    for (const name of Object.keys(process.env)) if (!(name in saved)) delete process.env[name];
+    Object.assign(process.env, saved);
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  it('sends the token of the profile when nothing isolates it, so the tests below are not vacuous', async () => {
+    expect(await credentialSent()).toBe('Bearer fake-profile-token');
+  });
+
+  it('sends no credential once applyTestEnv has run', async () => {
+    applyTestEnv(home, DEFAULT_POLICY, process.env);
+    expect(await credentialSent()).toBeNull();
+    expect(envLeaks(home, DEFAULT_POLICY, process.env)).toEqual([]);
+  });
+
+  it('sends none either when the session had pointed the SDK at an empty folder, which the cleaning removes', async () => {
+    process.env['ANTHROPIC_CONFIG_DIR'] = join(home, 'empty');
+    expect(await credentialSent()).toBeNull();
+    applyTestEnv(home, DEFAULT_POLICY, process.env);
+    expect(await credentialSent()).toBeNull();
+  });
+
+  it('keeps a folder that a test file names on purpose, and leaves it alone when the policy does not isolate the SDK', () => {
+    writeFileSync(join(home, '.env.test.local'), `ANTHROPIC_CONFIG_DIR=${join(home, 'on-purpose')}\n`);
+    const named: NodeJS.ProcessEnv = {};
+    applyTestEnv(home, DEFAULT_POLICY, named);
+    expect(named['ANTHROPIC_CONFIG_DIR']).toBe(join(home, 'on-purpose'));
+    rmSync(join(home, '.env.test.local'));
+    const other: NodeJS.ProcessEnv = {};
+    applyTestEnv(home, { ...DEFAULT_POLICY, prefixes: ['CLAUDE_'] }, other);
+    expect(Object.keys(other)).toEqual(['APP_ANTHROPIC_KEY']);
   });
 });
 
