@@ -8,11 +8,11 @@
  * a person's request outside CI. This module turns that arrangement into findings a test can
  * assert empty, so adding a secret to CI fails the suite and forces the decision to be revisited.
  *
- * The parser is line-based on purpose: the checks look for keys and expressions that are
- * recognizable on one line, and it needs no YAML dependency. It reads block-style YAML as GitHub's
- * own examples write it; a workflow written in flow style ({ a: b }) is out of scope. Permissions
- * are the exception, since the rule that keeps id-token apart from repository writes depends on
- * them: a flow mapping and quoted keys are read, and a value the check cannot read is a finding.
+ * The parser is line-based on purpose: the checks look for keys that are recognizable on one line,
+ * and it needs no YAML dependency. It reads block-style YAML as GitHub's own examples write it, with
+ * keys in quotes or not and with anchors; a workflow written in flow style ({ a: b }) is out of
+ * scope. Permissions are the exception, since the rule that keeps id-token apart from repository
+ * writes depends on them: a flow mapping is read, and a value the check cannot read is a finding.
  */
 
 export interface WorkflowPolicy {
@@ -82,18 +82,34 @@ export interface Finding {
 
 const CREDENTIAL_NAME = /(KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE)/i;
 const PINNED = /@[0-9a-f]{40}(\s|$)/;
+/** A container image is pinned by its digest; a tag such as :latest can be replaced upstream. */
+const IMAGE_PINNED = /@sha256:[0-9a-f]{64}$/;
 /** The password of a URL with credentials in it, as in scheme://user:password@host. */
 const URL_PASSWORD = /:\/\/[^/\s:@]+:([^@\s]+)@/;
 
 interface Line {
   readonly number: number;
   readonly indent: number;
-  /** Without the comment and the trailing spaces. */
+  /** As written, without the comment and the trailing spaces. */
+  readonly text: string;
+  /** The text as the checks of a key read it (see plainKey). Inside a block scalar, the same text. */
   readonly code: string;
 }
 
 /** A key whose value is a block scalar (`run: |`, `body: >-`); group 1 runs up to the key. */
 const BLOCK_SCALAR = /^(\s*(?:-\s+)?)\S[^:]*:\s*[|>][-+0-9]*\s*$/;
+
+/**
+ * The line with its key out of quotes and without YAML anchors or tags, which GitHub reads through:
+ * `- &step "uses": &pin a/b@v1` becomes `- uses: a/b@v1`.
+ */
+function plainKey(text: string): string {
+  return text
+    .replace(/^(\s*(?:-\s+)*)(?:[&!][^\s{}[\],]*\s+)+/, '$1')
+    .replace(/^(\s*(?:-\s+)*)(['"])([\w-]+)\2(\s*:)/, '$1$3$4')
+    .replace(/^(\s*(?:-\s+)*[\w-]+\s*:\s+)(?:[&!][^\s{}[\],]*(?:\s+|$))+/, '$1')
+    .trimEnd();
+}
 
 function lines(text: string): Line[] {
   // The column of the key that opened the block scalar being read, or -1 outside one.
@@ -102,14 +118,15 @@ function lines(text: string): Line[] {
     const indent = raw.length - raw.trimStart().length;
     if (scalarKey >= 0 && (raw.trim() === '' || indent > scalarKey)) {
       // Inside a block scalar a # is text, and GitHub still fills in the expressions on that line.
-      return { number: i + 1, indent, code: raw.trimEnd() };
+      return { number: i + 1, indent, text: raw.trimEnd(), code: raw.trimEnd() };
     }
     // A # starts a comment at the line start or after a space, outside quotes. Workflow values
     // rarely quote a #, and a false cut only hides text from the checks after it.
-    const code = raw.replace(/(^|\s)#.*$/, '').trimEnd();
+    const uncommented = raw.replace(/(^|\s)#.*$/, '').trimEnd();
+    const code = plainKey(uncommented);
     const scalar = BLOCK_SCALAR.exec(code);
     scalarKey = scalar?.[1] === undefined ? -1 : scalar[1].length;
-    return { number: i + 1, indent, code };
+    return { number: i + 1, indent, text: uncommented, code };
   });
 }
 
@@ -118,8 +135,9 @@ function blockUnder(all: readonly Line[], at: number): Line[] {
   const head = all[at];
   if (head === undefined) return [];
   const out: Line[] = [];
-  for (const line of all.slice(at + 1)) {
-    if (line.code.trim() === '') continue;
+  for (let i = at + 1; i < all.length; i += 1) {
+    const line = all[i];
+    if (line === undefined || line.code.trim() === '') continue;
     if (line.indent <= head.indent) break;
     out.push(line);
   }
@@ -150,12 +168,12 @@ const PERMISSIONS = /^\s*(['"]?)permissions\1\s*:(.*)$/;
 const KEY_VALUE = /^\s*(['"]?)([\w-]+)\1\s*:(.*)$/;
 
 /**
- * The bodies of the ${{ }} expressions on a line. Each runs to the "}}" that closes it outside a
- * string literal ('...' with '' for a quote, as GitHub writes them), so neither a '}' in
- * format('{0}', secrets.X) nor a '}}' in format('}}', secrets.X) ends it early.
+ * The bodies of the ${{ }} expressions in a text, and where each opens. Each runs to the "}}" that
+ * closes it outside a string literal ('...' with '' for a quote, as GitHub writes them), so neither
+ * a '}' in format('{0}', secrets.X) nor a '}}' in format('}}', secrets.X) ends it early.
  */
-function expressionBodies(code: string): string[] {
-  const bodies: string[] = [];
+function expressionBodies(code: string): Array<{ at: number; body: string }> {
+  const bodies: Array<{ at: number; body: string }> = [];
   let at = code.indexOf('${{');
   while (at !== -1) {
     let i = at + 3;
@@ -164,34 +182,68 @@ function expressionBodies(code: string): string[] {
       if (code[i] === "'") quoted = !quoted;
       i++;
     }
-    bodies.push(code.slice(at + 3, i));
+    bodies.push({ at, body: code.slice(at + 3, i) });
     at = code.indexOf('${{', i + 2);
   }
   return bodies;
 }
 
 /**
- * True when a ${{ }} expression on the line reads a secret or the job token. GitHub resolves
- * context and property names in any letter case, so SECRETS.X and GitHub.Token count too. The
- * token is matched as github.token and as github['token'].
+ * True when the body of an expression reads a secret or the job token. GitHub resolves context and
+ * property names in any letter case, so SECRETS.X and GitHub.Token count too. The token is matched
+ * as github.token and as github['token']. The github context holds it, so the whole context, as in
+ * toJSON(github) or github.*, and an index the check cannot read count as well.
  */
-function readsSecret(code: string): boolean {
-  return expressionBodies(code).some(
-    (body) => /\bsecrets\b/i.test(body) || /\bgithub\s*(?:\.\s*token\b|\[\s*(['"])token\1\s*\])/i.test(body),
-  );
+function readsSecret(body: string): boolean {
+  if (/\bsecrets\b/i.test(body) || /\bgithub\s*(?:\.\s*token\b|\[\s*(['"])token\1\s*\])/i.test(body)) return true;
+  const code = body.replace(/'(?:[^']|'')*'/g, "''");
+  return /(?<![\w.-])github\b(?!-|\s*\.\s*\w|\s*\[\s*(?:''|"[^"]*")\s*\])/i.test(code);
+}
+
+/**
+ * The numbers of the lines where an expression that reads a secret opens. The text is read whole,
+ * because an expression can close on a later line.
+ */
+function secretLines(all: readonly Line[]): Set<number> {
+  const text = all.map((line) => line.text).join('\n');
+  const found = new Set<number>();
+  let number = 1;
+  let from = 0;
+  for (const { at, body } of expressionBodies(text)) {
+    number += text.slice(from, at).split('\n').length - 1;
+    from = at;
+    if (readsSecret(body)) found.add(number);
+  }
+  return found;
+}
+
+/**
+ * The lines that name an image a job runs in without its digest: a job's container: and the image:
+ * under it or under a service. One the check cannot read, such as an expression, is on the list.
+ */
+function unpinnedImages(all: readonly Line[]): Set<Line> {
+  const under = (line: Line): Line[] => entriesUnder(all, line.number - 1);
+  const named = (entries: readonly Line[], name: string): Line[] => entries.filter((line) => KEY_VALUE.exec(line.code)?.[2] === name);
+  const value = (line: Line): string => unquote(KEY_VALUE.exec(line.code)?.[3] ?? '');
+  const jobKeys = named(all.filter((line) => line.indent === 0), 'jobs').flatMap(under).flatMap(under);
+  const runsIn = [...named(jobKeys, 'container'), ...named(jobKeys, 'services').flatMap(under)];
+  const images = runsIn.map((line) => (value(line) === '' ? (named(under(line), 'image')[0] ?? line) : line));
+  return new Set(images.filter((line) => !IMAGE_PINNED.test(value(line))));
 }
 
 export function workflowFindings(text: string, policy: WorkflowPolicy = DEFAULT_WORKFLOW_POLICY): Finding[] {
   const all = lines(text);
   const findings: Finding[] = [];
   const add = (line: Line, rule: Finding['rule']): void => {
-    findings.push({ line: line.number, rule, text: line.code.trim() });
+    findings.push({ line: line.number, rule, text: line.text.trim() });
   };
 
+  const secrets = secretLines(all);
+  const images = unpinnedImages(all);
   let topPermissions = false;
   all.forEach((line, i) => {
     const code = line.code;
-    if (readsSecret(code) || /^\s*secrets\s*:/.test(code)) add(line, 'secret-expression');
+    if (secrets.has(line.number) || /^\s*secrets\s*:/.test(code)) add(line, 'secret-expression');
     const environment = /^\s*environment\s*:(.*)$/.exec(code)?.[1];
     if (environment !== undefined) {
       // `environment: name` or a block with `name: name` under it.
@@ -232,11 +284,10 @@ export function workflowFindings(text: string, policy: WorkflowPolicy = DEFAULT_
       }
     }
 
-    const usesRaw = /^\s*(?:-\s*)?uses\s*:\s*(.+)$/.exec(code)?.[1];
+    const usesRaw = /^\s*(?:-\s*)?uses\s*:\s*(.*)$/.exec(code)?.[1];
     const uses = usesRaw === undefined ? undefined : unquote(usesRaw);
-    // A container image is pinned by its digest; a tag such as :latest can be replaced upstream.
-    const pinned = uses?.startsWith('docker://') === true ? /@sha256:[0-9a-f]{64}$/.test(uses) : PINNED.test(`${uses ?? ''} `);
-    if (uses !== undefined && !uses.startsWith('./') && !pinned) {
+    const pinned = uses?.startsWith('docker://') === true ? IMAGE_PINNED.test(uses) : PINNED.test(`${uses ?? ''} `);
+    if ((uses !== undefined && !uses.startsWith('./') && !pinned) || images.has(line)) {
       add(line, 'unpinned-action');
     }
     // actions/checkout keeps the job's token in .git/config unless the step says otherwise.
@@ -257,7 +308,7 @@ export function workflowFindings(text: string, policy: WorkflowPolicy = DEFAULT_
 
     // An env: block, or the registry login of a container or service (credentials: with username
     // and password under it).
-    if (/^\s*(env|credentials)\s*:\s*$/.test(code)) {
+    if (/^\s*(?:-\s+)?(env|credentials)\s*:\s*$/.test(code)) {
       // Each entry, the name quoted or not. An entry the check cannot read is a finding, so it
       // fails closed as the permissions check does; the lines of a multi-line value are skipped.
       for (const entry of entriesUnder(all, i)) {
