@@ -15,7 +15,14 @@
 --      revoke from PUBLIC. Prices are loaded with the migration or admin role, so the role that
 --      makes calls cannot lower the price that values them, and the ledger stays append-only.
 --      It grants nothing on the tables: give the reads with the grants at the end of schema.sql.
---   4. Fails if the role can still write, through a grant made by another role or one it
+--   4. Takes from anon and authenticated, where those roles exist, every privilege on the five
+--      tables and EXECUTE on the three functions. In a Supabase project default privileges can
+--      grant them every new object of public, and the publishable key in the browser resolves to
+--      anon. If -v app_role names one of the two, that one keeps what point 3 leaves it. A grant
+--      you gave on purpose goes too, such as a SELECT that shows users their own rows under row
+--      level security: give it again after the run. service_role, the role of the secret key,
+--      keeps its grants.
+--   5. Fails if the role can still write, through a grant made by another role or one it
 --      inherits. A revoke only removes grants made by the role that runs it.
 -- One transaction: on any error nothing changes. Adding a check scans its table under an
 -- ACCESS EXCLUSIVE lock, so the gateway's writes wait until the commit; run it when traffic is
@@ -301,8 +308,24 @@ revoke insert, update, delete, truncate, references, trigger
   from :"app_role";
 revoke update, delete, truncate, references, trigger on public.llm_usage from :"app_role";
 
--- What the revokes above could not remove: a grant made by another role, or one inherited.
 select set_config('upgrade.app_role', :'app_role', false);
+-- As schema.sql does, except for the application role when it is one of the two. It runs after the
+-- block that moves the EXECUTE grants, which copies those of anon and authenticated as well.
+do $$
+declare
+  r text;
+begin
+  for r in
+    select rolname from pg_catalog.pg_roles
+     where rolname in ('anon', 'authenticated') and rolname <> current_setting('upgrade.app_role')
+  loop
+    execute pg_catalog.format('revoke all on table public.model_prices, public.llm_global_caps, public.llm_task_config, public.llm_account_caps, public.llm_usage from %I', r);
+    execute pg_catalog.format('revoke execute on function public.require_current_price(), public.usage_for_caps(timestamptz, timestamptz, uuid, uuid, uuid, jsonb), public.reserve_usage(uuid, uuid, text, uuid, public.llm_effort, text, text, integer, integer, timestamptz, timestamptz, jsonb) from %I', r);
+  end loop;
+end;
+$$;
+
+-- What the revokes above could not remove: a grant made by another role, or one inherited.
 do $$
 declare
   r text := current_setting('upgrade.app_role');
