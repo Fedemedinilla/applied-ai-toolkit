@@ -86,3 +86,21 @@ describe('the time of Markdown mode on one line', () => {
     expect(quotedRanges(quoted).map(([a, b]) => quoted.slice(a, b))).toEqual(['“una cosa”', '«otra cosa»', '"otra más"']);
   });
 });
+
+describe('a short list in a mail is a list however wide the space after its markers', () => {
+  const lists = (text: string) => lint(text, { lang: 'en', genre: 'email' }).findings.filter((f) => f.ruleId === 'FMT-01-LIST').map((f) => f.line);
+
+  it.each([
+    ['two items after two spaces', 'Hi:\n-  SQL\n-  Python\n'],
+    ['two numbered items after two spaces', 'Hi:\n1.  SQL\n2.  Python\n'],
+    ['three items after three spaces', 'Hi:\n-   SQL\n-   Python\n-   dbt\n'],
+    ['two items after a space and a tab', 'Hi:\n- \tSQL\n- \tPython\n'],
+  ])('%s: not reported', (_what, text) => {
+    expect(lists(text)).toEqual([]);
+  });
+
+  it('and one item or four are still reported, at the first', () => {
+    expect(lists('Hi:\n-  SQL\n')).toEqual([2]);
+    expect(lists('Hi:\n-  SQL\n-  Python\n-  dbt\n-  Go\n')).toEqual([2]);
+  });
+});
