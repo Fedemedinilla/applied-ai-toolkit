@@ -960,11 +960,41 @@ export interface EditContext extends ExtractOptions {
  * sentence in O, so a cut of it loses none, and none of a copy kept word for word. A fact only the
  * sentence states, written anywhere else or in a reworded sentence, is outside O and is reverted
  * (checkEdit's 'injected') or counted extra (factInvariant): what the instruction asks for never
- * reaches the text.
+ * reaches the text. In what an edit writes, checkEdit() takes only a whole passage of its quote for
+ * a kept copy (blankKept); factInvariant() reads the whole text and takes any.
  */
 export function blankInjected(text: string, injected: readonly string[] = []): string {
   let out = text;
   for (const s of injected) if (s.trim() !== '') out = out.split(s).join(' '.repeat(s.length));
+  return out;
+}
+
+/** The injected passages `text` holds, as written: pieces with only space between them are one passage. */
+function passagesIn(text: string, injected: readonly string[]): string[] {
+  const out: Array<{ start: number; end: number }> = [];
+  const pieces = injected.filter((s) => s.trim() !== '' && text.includes(s)).map((s) => ({ start: text.indexOf(s), end: text.indexOf(s) + s.length }));
+  for (const p of pieces.sort((a, b) => a.start - b.start)) {
+    const last = out.at(-1);
+    if (last !== undefined && text.slice(last.end, p.start).trim() === '') last.end = Math.max(last.end, p.end);
+    else out.push(p);
+  }
+  return out.map((p) => text.slice(p.start, p.end));
+}
+
+/**
+ * A sentence with an edit applied, where the edit wrote [from, to), and with the injected passages
+ * that stay where the writer put them turned into spaces: the ones the edit does not touch, and the
+ * `whole` ones it writes back. One sentence of a note, written without the label that gives it away,
+ * is read like anything else the edit states.
+ */
+function blankKept(written: string, from: number, to: number, whole: readonly string[], injected: readonly string[]): string {
+  let out = written.slice(0, from) + blankInjected(written.slice(from, to), whole) + written.slice(to);
+  for (const s of injected) {
+    if (s.trim() === '') continue;
+    for (let i = out.indexOf(s); i >= 0; i = out.indexOf(s, i + 1)) {
+      if (i < from || i + s.length > to) out = out.slice(0, i) + ' '.repeat(s.length) + out.slice(i + s.length);
+    }
+  }
   return out;
 }
 
@@ -988,7 +1018,9 @@ export function checkEdit(edit: Edit, context: EditContext): EditCheck {
   const read = { ...context, knownNames: known, openings: true, listMarkers: context.listMarkers ?? listMarkersOf(context.O) };
   const blank = (text: string): string => blankInjected(text, context.injected);
   const unit = blank(sentence);
-  const after = blank(written);
+  const injected = context.injected ?? [];
+  const whole = passagesIn(context.O, injected).filter((p) => edit.before.includes(p));
+  const after = blankKept(written, at, at + edit.after.length, whole, injected);
   const allBefore = extract(unit, read);
   const allAfter = extract(after, read);
   const beforeFacts = unique(allBefore);

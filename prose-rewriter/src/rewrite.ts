@@ -376,8 +376,9 @@ const EXTRA = { es: 'Revisá el texto: dice algo que no está ni en tu texto ni 
 
 /**
  * S0's flags, each instruction to a model in the text with what became of its passage
- * (injectionNotice): kept when the rewrite still holds it word for word, cut when every applied
- * edit on it took it out with nothing in its place, rewritten otherwise.
+ * (injectionNotice): kept when the rewrite still holds it word for word, or a sentence of it that no
+ * edit touched or that one wrote back, which the notice then quotes; cut when every applied edit on
+ * it left nothing in its place and no word of it stays; rewritten otherwise.
  */
 function injectionNotices(a: Analysis, live: readonly AppliedEdit[], rewritten: string): Flag[] {
   const passages = injectedPassages(a.text, a.sentences);
@@ -386,14 +387,22 @@ function injectionNotices(a: Analysis, live: readonly AppliedEdit[], rewritten: 
     if (f.kind !== 'injection' || span === undefined) return f;
     const held = passages.filter((s) => s.start < span.end && s.end > span.start);
     const touching = live.filter((e) => held.some((s) => e.span.start < s.end && e.span.end > s.start));
-    const outcome: InjectionOutcome = held.every((s) => rewritten.includes(s.text))
+    const whole = held.every((s) => rewritten.includes(s.text));
+    // Each passage cut at the sentences it crosses, with what no edit covers in `left`.
+    const uncut = touching.reduce((t, e) => t.slice(0, e.span.start) + ' '.repeat(e.span.end - e.span.start) + t.slice(e.span.end), a.text);
+    const said = (t: string): boolean => /[\p{L}\p{N}]/u.test(t);
+    const pieces = held
+      .flatMap((p) => a.sentences.filter((s) => s.start < p.end && s.end > p.start).map((s) => [Math.max(p.start, s.start), Math.min(p.end, s.end)] as const))
+      .map(([start, end]) => ({ text: a.text.slice(start, end), left: uncut.slice(start, end) }));
+    const stays = whole ? undefined : pieces.find((x) => said(x.text) && (x.left === x.text || touching.some((e) => e.after.includes(x.text))));
+    const outcome: InjectionOutcome = whole || stays !== undefined
       ? 'kept'
-      : touching.length > 0 && touching.every((e) => e.after.trim() === '')
+      : touching.length > 0 && touching.every((e) => e.after.trim() === '') && !pieces.some((x) => said(x.left))
         ? 'cut'
         : 'rewritten';
     // The facts of the passage the rewrite no longer states, named in the notice.
     const gone = outcome === 'kept' ? [] : [...new Set(held.flatMap((p) => extract(p.text, a.extractOptions)).filter((x) => !rewritten.includes(x.text)).map((x) => x.text))];
-    return { ...f, message: injectionNotice(a.text.slice(span.start, span.end), outcome, a.input.lang, gone) };
+    return { ...f, message: injectionNotice(stays?.text ?? a.text.slice(span.start, span.end), outcome, a.input.lang, gone) };
   });
 }
 
