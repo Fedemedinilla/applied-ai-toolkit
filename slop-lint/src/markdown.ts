@@ -63,10 +63,12 @@ const DIRECTIVE = /^(slop-lint-disable-next-line|slop-lint-disable|slop-lint-ena
 /** The form of every rule id, built-in or custom: capitals and digits in two or more hyphenated parts. */
 export const RULE_ID = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/u;
 
+// The input is hostile: in none of these may two quantifiers share a run of spaces, nor may a match that starts
+// at every [ or ![ of a line read on past the next one. Either costs the square of the line (test/security-line-time.test.ts).
 const FENCE = /^[ \t]*(`{3,}|~{3,})/u;
-const TABLE_DELIMITER = /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/u;
+const TABLE_DELIMITER = /^[ \t]*(?:\|[ \t]*)?:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*(?:\|[ \t]*)?$/u;
 const HEADING = /^ {0,3}#{1,6}(?=[ \t]|$)[ \t]*/u;
-const HEADING_CLOSE = /[ \t]+#+[ \t]*$/u;
+const HEADING_CLOSE = /(?<![ \t])[ \t]+#+[ \t]*$/u;
 const SETEXT = /^ {0,3}(?:=+|-+)[ \t]*$/u;
 const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/u;
 const QUOTE = /^(?:[ \t]*>[ \t]?)+/u;
@@ -74,8 +76,8 @@ const LIST_ITEM = /^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]+\[[ xX]\])?(?=[ \t]|$)[ 
 const LINK_DEFINITION = /^ {0,3}\[[^\]\n]+\]:[ \t]*\S.*$/u;
 const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/gu;
 const INLINE_HTML = /<\/?[a-z][a-z0-9-]*(?:\s[^<>\n]*)?\/?>|<(?:https?|mailto):[^<>\s]+>/gu;
-const IMAGE = /!\[[^\]\n]*\]\([^)\n]*\)/gu;
-const LINK = /\[([^\]\n]+)\](\([^)\n]*\)|\[[^\]\n]*\])/gu;
+const IMAGE = /!\[(?:(?!!\[)[^\]\n])*\]\((?:(?!\]\()[^)\n])*\)/gu;
+const LINK = /\[([^[\]\n]+)\](\((?:(?!\]\()[^)\n])*\)|\[[^[\]\n]*\])/gu;
 const EMPHASIS = /\*\*|__|(?<![\p{L}\p{N}*\\])\*(?=[^\s*])|(?<=[^\s*\\])\*(?![\p{L}\p{N}*])|(?<![\p{L}\p{N}_\\])_(?=[^\s_])|(?<=[^\s_\\])_(?![\p{L}\p{N}_])/gu;
 const ESCAPE = /\\(?=[!-/:-@[-`{-~])/gu;
 

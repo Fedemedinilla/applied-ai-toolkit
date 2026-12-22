@@ -193,8 +193,9 @@ const MAX_QUOTE = 80;
  * exempt the sentences between them.
  */
 export function quotedRanges(text: string): Array<[number, number]> {
-  const inner = (close: string) => `(?:[^${close}\\n.!?…]|[.!?…](?!\\s))*`;
-  const re = new RegExp(`"${inner('"')}"|“${inner('”')}”|«${inner('»')}»`, 'gu');
+  // The opening mark is left out too, so a run of them is not read to the end of the line from each one.
+  const inner = (marks: string) => `(?:[^${marks}\\n.!?…]|[.!?…](?!\\s))*`;
+  const re = new RegExp(`"${inner('"')}"|“${inner('“”')}”|«${inner('«»')}»`, 'gu');
   return [...text.matchAll(re)].filter((m) => m[0].length <= MAX_QUOTE).map((m) => [m.index, m.index + m[0].length]);
 }
 

@@ -18,9 +18,10 @@ import type { PatternRule, Rule, StructuralRule } from './types.ts';
 /**
  * FMT-04's bracket branch: a capital first, then letters and underscores, up to five
  * words, 40 characters at most. "[Company Name]" and "[Nombre de la empresa]" match;
- * "[sic]", "[2023]", "[12]" and "[pandas, numpy]" do not.
+ * "[sic]", "[2023]", "[12]" and "[pandas, numpy]" do not. The braces branch stops at the next
+ * "{{", so a run of braces is not read to the end of the line from each one.
  */
-const PLACEHOLDER = String.raw`\[(?=[^\]\n]{2,40}\])\p{Lu}[\p{L}_]*(?: [\p{L}_]+){0,4}\]|\{\{[^}\n]+\}\}`;
+const PLACEHOLDER = String.raw`\[(?=[^\]\n]{2,40}\])\p{Lu}[\p{L}_]*(?: [\p{L}_]+){0,4}\]|\{\{(?:(?!\{\{[^}])[^}\n])+\}\}`;
 
 /** The list itself. The title without the namespace holds an article about the list. */
 const WIKI = 'Wikipedia, Signs of AI writing (en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing)';
@@ -451,8 +452,8 @@ const structure: PatternRule[] = [
     severity: 'medium',
     budget: 1,
     patterns: {
-      es: String.raw`(?<![\p{L}])\p{L}+(?:ción|sión|dad|miento|ncia|ismo)\s*,\s*\p{L}+(?:ción|sión|dad|miento|ncia|ismo)\s*,?\s*(?:y|e)\s+\p{L}+(?:ción|sión|dad|miento|ncia|ismo)(?![\p{L}])`,
-      en: String.raw`(?<![\p{L}])\p{L}+(?:tion|sion|ity|ness|ment|ence|ance|ism)\s*,\s*\p{L}+(?:tion|sion|ity|ness|ment|ence|ance|ism)\s*,?\s*and\s+\p{L}+(?:tion|sion|ity|ness|ment|ence|ance|ism)(?![\p{L}])`,
+      es: String.raw`(?<![\p{L}])\p{L}+(?:ción|sión|dad|miento|ncia|ismo)\s*,\s*\p{L}+(?:ción|sión|dad|miento|ncia|ismo)\s*(?:,\s*)?(?:y|e)\s+\p{L}+(?:ción|sión|dad|miento|ncia|ismo)(?![\p{L}])`,
+      en: String.raw`(?<![\p{L}])\p{L}+(?:tion|sion|ity|ness|ment|ence|ance|ism)\s*,\s*\p{L}+(?:tion|sion|ity|ness|ment|ence|ance|ism)\s*(?:,\s*)?and\s+\p{L}+(?:tion|sion|ity|ness|ment|ence|ance|ism)(?![\p{L}])`,
     },
     flags: 'giu',
     message: 'Three abstract nouns in a row. One per text is tolerated; lists of concrete tools do not count.',
@@ -528,10 +529,11 @@ const structure: PatternRule[] = [
     level: 2,
     severity: 'low',
     patterns: {
-      es: String.raw`(?<![\p{L}])[Dd]esde\s+(?!\d|\p{Lu}|(?:${NUM}|${MONTHS})(?![\p{L}]))[^,.;\n]{2,40}\s+hasta\s+(?!\d|\p{Lu}|(?:${NUM}|${MONTHS})(?![\p{L}]))`,
-      en: String.raw`(?<![\p{L}])[Ff]rom\s+(?!\d|\p{Lu}|(?:${NUM}|${MONTHS})(?![\p{L}]))[^,.;\n]{2,40}(?<!${MOVING_EN})\s+to\s+(?!\d|\p{Lu}|(?:${NUM}|${MONTHS})(?![\p{L}]))`,
+      es: String.raw`(?<![\p{L}])[Dd]esde\s+(?!\s{4}|\d|\p{Lu}|(?:${NUM}|${MONTHS})(?![\p{L}]))[^,.;\n]{2,40}\s+hasta\s+(?!\d|\p{Lu}|(?:${NUM}|${MONTHS})(?![\p{L}]))`,
+      en: String.raw`(?<![\p{L}])[Ff]rom\s+(?!\s{4}|\d|\p{Lu}|(?:${NUM}|${MONTHS})(?![\p{L}]))[^,.;\n]{2,40}(?<!${MOVING_EN})\s+to\s+(?!\d|\p{Lu}|(?:${NUM}|${MONTHS})(?![\p{L}]))`,
     },
-    // No "i": \p{Lu} has to see case, so "From" and "Desde" are spelled out.
+    // No "i": \p{Lu} has to see case, so "From" and "Desde" are spelled out. \s{4}: the text between the
+    // two words may take the last three spaces of the run before it, as masked code needs, and never more.
     flags: 'gu',
     message: '"From X to Y" with abstract ends, which suggests a scale that does not exist.',
     suggestion: 'List what was actually done.',
@@ -918,7 +920,7 @@ const spanishGrammar: PatternRule[] = [
     level: 2,
     severity: 'low',
     patterns: {
-      es: String.raw`(?<![\p{L}])mis?\s+\p{L}+(?:\s+\p{L}+){0,2}\s*,\s*mis?\s+\p{L}+(?:\s+\p{L}+){0,2}\s*,?\s*(?:y|e)\s+mis?\s+\p{L}+`,
+      es: String.raw`(?<![\p{L}])mis?\s+\p{L}+(?:\s+\p{L}+){0,2}\s*,\s*mis?\s+\p{L}+(?:\s+\p{L}+){0,2}\s*(?:,\s*)?(?:y|e)\s+mis?\s+\p{L}+`,
     },
     flags: 'giu',
     deviation: 'Each item may run to three words ("mi capacidad analítica, mi atención al detalle y mi orientación"), from the section 15 neutral letter.',

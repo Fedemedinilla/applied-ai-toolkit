@@ -84,9 +84,9 @@ const LIST_ITEM = String.raw`^[ \t]*(?:[-*•]|\d+[.)])[ \t]+`;
 /**
  * From the end of an item's marker to the start of the next line that is not part of the item:
  * the rest of its line, the indented lines it wraps onto, and blank lines. `\r` is allowed so
- * that CRLF text reads the same.
+ * that CRLF text reads the same. The marker takes every space after it, so a run of them is read once.
  */
-const ITEM_REST = String.raw`[^\n]*\n(?:(?!${LIST_ITEM})[ \t]+\S[^\n]*\n)*(?:[ \t]*\r?\n)*`;
+const ITEM_REST = String.raw`(?![ \t])[^\n]*\n(?:(?!${LIST_ITEM})[ \t]+\S[^\n]*\n)*(?:[ \t]*\r?\n)*`;
 /** From the end of an item's marker on: the rest of the item and the next item's marker. */
 const NEXT_ITEM = String.raw`${ITEM_REST}${LIST_ITEM}`;
 /**
