@@ -78,6 +78,21 @@ final class HostileTextTest extends TestCase
         }
     }
 
+    /**
+     * This check runs in Site Health, inside a web request. A line of 200,000 characters took 7 s of
+     * CPU and grew with the square of its length, and the audit reads up to 1 MiB of the file.
+     */
+    public function testALongLineDoesNotStallTheCheck(): void
+    {
+        $line = 'AddType ' . str_repeat('php', 66_000);
+        $before = getrusage();
+        $found = Audit::suspiciousLines($line . "\nAddHandler application/x-httpd-php jpg", false);
+        $after = getrusage();
+        self::assertSame([[2, 'PHP handler for an image or text extension']], $found);
+        $seconds = $after['ru_utime.tv_sec'] - $before['ru_utime.tv_sec'] + ($after['ru_utime.tv_usec'] - $before['ru_utime.tv_usec']) / 1e6;
+        self::assertLessThan(1.0, $seconds);
+    }
+
     public function testOrdinaryRulesAreNotReported(): void
     {
         $ordinary = [
