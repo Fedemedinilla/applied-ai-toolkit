@@ -55,7 +55,7 @@ No test enforces these. They are how Federico wants the work done.
 - The key is `TOOLKIT_EVALS_API_KEY`. Never read, print or log it. Pass it to the process alone: `ANTHROPIC_API_KEY="$TOOLKIT_EVALS_API_KEY" node prose-rewriter/evals/cli.ts --live ...`.
 - Run `--dry-run` first, then `--live` with `--max-usd` and `--monthly-cap`. Federico sets the monthly cap. The spend is in `~/.applied-ai-toolkit/eval-spend.json`.
 - The exit codes are 0 pass, 1 stopped by a cap, 2 blocked, 3 usage, 4 no key and 5 inconclusive.
-- A background task stops after two hours. The 111 redaccion cases (`--cases email,follow-up,whatsapp`, three variants) took about 80 minutes for the pieces, and the judges did not finish inside the two hours. If a run stops after its pieces, judge only the missing pairs with `judgePieces()` and its `rubrics` option over the recorded `pieces.jsonl`. Paying for the pieces again is not needed.
+- A background task stops after two hours. In the run of 2026-12-01 over the 111 redaccion cases (`--cases email,follow-up,whatsapp`, three variants), every piece was recorded inside the two hours and the judges did not finish (`prose-rewriter/README.md`, "Redaccion on 111 cases"). If a run stops after its pieces, judge only the missing pairs with `judgePieces()` and its `rubrics` option over the recorded `pieces.jsonl`. Paying for the pieces again is not needed.
 - A result worth keeping goes into the "Measured" section of its folder's README, with the date and the cost.
 
 ## Lessons
@@ -63,5 +63,5 @@ No test enforces these. They are how Federico wants the work done.
 - A fact check that reads every word of the text as a fact also protects an injected instruction. Blank such passages before the checks read them (`blankInjected()`, `prose-rewriter/src/facts.ts`).
 - A judge that fails a piece for a `[COMPLETAR: ...]` slot counts the same slot twice. Cohesion and channel-fit read a slot as filled, and `slotReport()` counts the slots apart.
 - The sentence splitter joins a bracket with no period to the sentence after it. Mark the bracket, not the sentence (`injectedPassages()`).
-- Measure before claiming. A regex suspected of quadratic time took 146 ms on 400,000 characters.
+- Measure before claiming. A regex suspected of quadratic time took 146 ms on 400,000 characters of whitespace ([pull request #47](https://github.com/Fedemedinilla/applied-ai-toolkit/pull/47), 2026-12-02).
 - Run the tests after `git add`. `test/audit-scope/units.test.ts` reads the files git tracks, so a new file passes locally while it is untracked and fails in CI until it belongs to an audit unit in `test/audit-scope/units.ts`.
