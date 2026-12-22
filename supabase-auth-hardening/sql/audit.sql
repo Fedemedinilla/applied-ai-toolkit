@@ -116,6 +116,13 @@ where r.relkind in ('v', 'm')
        ))
 
 union all
+-- Postgres refuses row level security on a foreign table, so whoever may select from one reads every
+-- row. Keep it closed to authenticated, or in a schema the Data API does not expose.
+select 'foreign table readable by authenticated, which RLS cannot cover', r.name
+from relations as r
+where r.relkind = 'f' and pg_catalog.has_any_column_privilege('authenticated', r.oid, 'SELECT')
+
+union all
 select 'table without a comment', r.name
 from relations as r
 where r.relkind in ('r', 'p') and pg_catalog.obj_description(r.oid, 'pg_class') is null
