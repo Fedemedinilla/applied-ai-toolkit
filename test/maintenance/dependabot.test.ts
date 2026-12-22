@@ -134,3 +134,35 @@ describe('.github/dependabot.yml', () => {
     expect(text).not.toMatch(/^\s+labels:/m);
   });
 });
+
+/** A workflow's jobs, by name, each as its own text without comments. */
+function jobsOf(file: string): Array<{ name: string; text: string }> {
+  const text = readFileSync(new URL(`../../.github/workflows/${file}`, import.meta.url), 'utf8').replace(/(^|\s)#.*$/gm, '');
+  return (text.split(/^jobs:\n/m)[1] ?? '').split(/^ {2}(?=[\w-]+:$)/m).slice(1).map((job) => ({ name: job.split(':')[0] ?? '', text: job }));
+}
+
+const SCRIPTS = (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { scripts: Record<string, string> }).scripts;
+/** `text` with each `npm run <name>` replaced by that script, so an install inside a script counts too. */
+const expand = (text: string): string => text.replace(/\bnpm run ([\w:-]+)/g, (all, name: string) => (SCRIPTS[name] === undefined ? all : expand(SCRIPTS[name])));
+/** The npm installs a job runs, one command each. */
+const installsOf = (job: string): string[] =>
+  expand(job).split(/\n|&&|;/).filter((command) => /\bnpm (?:--prefix \S+ )?(?:ci|install|i)\b/.test(command)).map((command) => command.trim());
+
+// Dependabot moves hundreds of packages in the lockfiles, and npm runs the install scripts of all of
+// them, with a warning at most. In these two workflows such a script would run before the step that
+// holds a token that can push, in the job that builds what npm publishes, or in the job that builds
+// the public site. Without scripts, only the packages those jobs load can run code there.
+describe('the installs of the workflows that publish', () => {
+  it('are all seen, those inside a package.json script too', () => {
+    const counts = (file: string) => Object.fromEntries(jobsOf(file).map((job) => [job.name, installsOf(job.text).length]));
+    expect(counts('release.yml')).toEqual({ 'select-mode': 1, version: 2, pack: 1, publish: 1 });
+    expect(counts('pages.yml')).toEqual({ build: 2, deploy: 0 });
+  });
+
+  it.each(['release.yml', 'pages.yml'])('run no install script of a dependency in %s', (file) => {
+    const scripted = jobsOf(file)
+      .filter((job) => !/^ {4}env:\n(?: {6}.*\n)*? {6}NPM_CONFIG_IGNORE_SCRIPTS: 'true'\n/m.test(job.text))
+      .flatMap((job) => installsOf(job.text).filter((command) => !/ --ignore-scripts\b/.test(command)).map((command) => `${job.name}: ${command}`));
+    expect(scripted).toEqual([]);
+  });
+});
