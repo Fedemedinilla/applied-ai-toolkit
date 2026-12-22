@@ -31,6 +31,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from . import fmt
+
 if TYPE_CHECKING:
     from .httpclient import Response
 
@@ -147,7 +149,7 @@ def _unwrap_cdata(text: str) -> str:
 
 def _clean(text: str) -> str:
     """Unwrap CDATA, unescape entities, collapse whitespace."""
-    return _WS_RE.sub(" ", html.unescape(_unwrap_cdata(text))).strip()
+    return _WS_RE.sub(" ", html.unescape(fmt.short_charrefs(_unwrap_cdata(text)))).strip()
 
 
 def _first(tag: str, text: str) -> str | None:

@@ -43,6 +43,9 @@ _DASH_CHARS = "\u2010\u2011\u2012\u2013\u2014\u2015\u2212"
 _DOUBLE_QUOTES = '"“”„‟'
 _EMAIL_RE = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")  # lookbehind: linear, same matches
 _SPACE_RE = re.compile(r"\s+")
+# html.unescape turns the digits of "&#241;" into an int, and int() raises ValueError past a limit
+# (4,300 digits by default, 640 at the least). No character needs that many.
+_HUGE_CHARREF_RE = re.compile(r"&#[0-9]{640,};?")
 # A URL in site text: any scheme with "://", the common bare schemes, or www.
 _URL_RE = re.compile(r"(?:\b[a-z][a-z0-9+.-]*://|\b(?:javascript|data|mailto|tel|vbscript):|\bwww\.)[^\s<>\"'«»()\[\]]*", re.IGNORECASE)
 
@@ -213,10 +216,19 @@ def sanitize_site_url(text: str, max_len: int = 120) -> str:
     return _sanitize(text, max_len, keep_urls=True)
 
 
+def short_charrefs(text: str) -> str:
+    """``text`` with every numeric reference too long to be a character replaced by U+FFFD.
+
+    That is what html.unescape returns for a number that is no character. Every text of the
+    site passes through here before html.unescape or html.parser reads it.
+    """
+    return _HUGE_CHARREF_RE.sub("\ufffd", text)
+
+
 def _sanitize(text: str, max_len: int, *, keep_urls: bool) -> str:
     if not text:
         return ""
-    t = html.unescape(text)
+    t = html.unescape(short_charrefs(text))
     for ch in _DASH_CHARS:
         t = t.replace(ch, "-")
     t = _strip_controls(t)

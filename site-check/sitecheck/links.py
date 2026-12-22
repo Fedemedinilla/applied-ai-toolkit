@@ -39,7 +39,7 @@ from html.parser import HTMLParser
 from typing import TYPE_CHECKING
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import domains
+from . import domains, fmt
 from .robots import is_allowed
 from .scope import matches_deny_pattern
 
@@ -256,7 +256,7 @@ def discover_links(html: str, page_url: str) -> LinkSet:
     """
     c = _Collector()
     try:
-        c.feed(html)
+        c.feed(fmt.short_charrefs(html))
         c.close()
     except Exception:  # html.parser is tolerant; never let a page stop the run
         pass
