@@ -268,8 +268,6 @@ function applyCorrections(s: Sentence): Sentence {
 
 // ── 4. Whole-sentence shapes that make the amount undeterminable ─────────────────────────────
 
-const looksLikeMoney = (t: Token | undefined) => t?.value !== undefined && (t.scaled === true || t.value >= 100);
-
 function sentenceAmbiguity(s: Sentence): ParsedAmount | undefined {
   const { tokens, words, numeric, clean } = s;
 
@@ -280,6 +278,7 @@ function sentenceAmbiguity(s: Sentence): ParsedAmount | undefined {
   // sit right against their preposition, so "3 cuotas de 40 mil a partir de marzo" stays a
   // purchase. At least one end has to look like money: "de 8 a 12" is a shift, not a budget, and
   // classifyNumbers() keeps its hours out of the amount.
+  const looksLikeMoney = (t: Token | undefined) => t?.value !== undefined && (t.scaled === true || t.value >= 100);
   const fromTo = tokens.some(
     (t, i) =>
       t.text === 'de' &&
@@ -431,8 +430,10 @@ function isNotMoney(s: Sentence, i: number): boolean {
   return next === '%' || (next === 'por' && next2 === 'ciento');
 }
 
+const atLeast = (value: number) => (c: Candidate) => c.token.value! >= value;
+
 /** The words around an hour, written "#": "a las #", "de # a 12", "desde 8 hasta #". */
-const AROUND_AN_HOUR = /\blas? #|\bde(sde)? (# (a|hasta)\b|\S+ (a|hasta) #)/;
+const AROUND_AN_HOUR = /\blas #|\bde(sde)? (# (a|hasta)\b|\S+ (a|hasta) #)/;
 
 function classifyNumbers(s: Sentence): Reading | null {
   const { tokens, words } = s;
@@ -488,17 +489,17 @@ function classifyNumbers(s: Sentence): Reading | null {
     });
   }
 
-  // An hour is not an amount beside a figure that looks like money: "trabaje de 8 a 12 y cobre 40
-  // mil" is 40 mil, not 40.012. With no such figure the hour stays, and the sentence asks as before.
-  const hasMoney = candidates.some((c) => looksLikeMoney(c.token));
-  const isHour = ({ index, token, perUnit }: Candidate) =>
-    hasMoney &&
-    !perUnit &&
-    !looksLikeMoney(token) &&
-    token.value! <= 24 &&
-    AROUND_AN_HOUR.test([...words.slice(Math.max(0, index - 3), index), '#', words[index + 1]].join(' '));
   // A lone "un"/"una" is not an amount: "vendi una mesa" has no money in it.
-  const pool = candidates.filter((c) => !(c.token.fromWords && c.token.value === 1 && !c.token.scaled) && !isHour(c));
+  const named = candidates.filter((c) => !(c.token.fromWords && c.token.value === 1 && !c.token.scaled));
+  // An hour is not an amount beside one: "trabaje de 8 a 12 y cobre 40 mil" is 40 mil, not 40.012. The
+  // hours go only when every other figure is in the thousands. Otherwise all stay, and sums() asks.
+  const amounts = named.filter(
+    ({ index, token }) =>
+      token.value! > 24 ||
+      tokens.some((t) => COUNT_NOUNS.has(t.text)) ||
+      !AROUND_AN_HOUR.test(tokens.map((t, i) => (i === index ? '#' : t.text)).join(' ')),
+  );
+  const pool = amounts.length && amounts.every(atLeast(1000)) ? amounts : named;
 
   // "gaste 3500 ayer", "pague 8000 efectivo": the word after the figure made it look like a count,
   // and it was the only figure. Right after a verb whose object is money, it is the amount. Not
@@ -754,6 +755,11 @@ function sums({ s, pool }: Reading): ParsedAmount | undefined {
   // "cobre 120 mil, 40 mil de sena": one figure is a piece of another, not an item beside it.
   const decomposed = sorted.some((c) => words[c.index + 1] === 'de' && PART_OF_THE_WHOLE.has(words[c.index + 2] ?? ''));
   if (!(chained(pool) || chained(sorted)) || decomposed) return undefined;
+  // "las 9 menos 10", "la 3 de 12": a figure this small beside a real amount is a time or a number of
+  // something, not money to add.
+  if (pool.some(atLeast(100)) && !pool.every(atLeast(60))) {
+    return undetermined(s, 'unit_or_total', s.clean);
+  }
 
   return computed(
     s,
