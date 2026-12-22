@@ -84,7 +84,7 @@ const MAGNITUDES: Readonly<Record<string, number>> = {
 };
 const MAG = String.raw`(${Object.keys(MAGNITUDES).sort((a, b) => b.length - a.length).join('|')})${E}`;
 const AMOUNT_BEFORE = new RegExp(String.raw`(?<![\p{L}\p{N}])(US\$|U\$S|u\$s|USD|ARS|EUR|€|\$)\s?(${NUM})(?:\s?${MAG})?`, 'gu');
-const AMOUNT_AFTER = new RegExp(String.raw`(${NUM})(?:\s?${MAG}(?:\s+de)?)?\s?((?i:USD|ARS|EUR|€|dólares|dolares|dollars|pesos|euros))${E}`, 'gu');
+const AMOUNT_AFTER = new RegExp(String.raw`(?<!\d)(?<!\d[.,])(${NUM})(?:\s?${MAG}(?:\s+de)?)?\s?((?i:USD|ARS|EUR|€|dólares|dolares|dollars|pesos|euros))${E}`, 'gu');
 const NUMBER_MAGNITUDE = new RegExp(String.raw`(?<![\p{L}\p{N}.,])(${NUM})\s?${MAG}`, 'gu');
 /** "9 am", "3 p.m.": a 12-hour time on the hour. */
 const HOUR_AMPM = new RegExp(String.raw`${B}(\d{1,2})\s?([ap])\.?\s?m\.?(?![\p{L}\p{N}])`, 'giu');
@@ -625,6 +625,12 @@ function sentenceSpans(text: string): Array<{ start: number; text: string; after
   return out.filter((s) => s.text.trim() !== '');
 }
 
+/** Whether what comes after `before` opens a sentence or a line. */
+function opensSentence(before: string): boolean {
+  const said = before.trimEnd();
+  return before === '' || /[.!?…]/u.test(said.slice(-1)) || before.includes('\n', said.length);
+}
+
 /** Every `[COMPLETAR ...]` marker in the text, as written. None of them is a fact. */
 export function placeholders(text: string): string[] {
   return [...text.matchAll(PLACEHOLDER_ANY)].map((m) => m[0]);
@@ -700,7 +706,7 @@ export function extract(text: string, options: ExtractOptions): Fact[] {
   pass(DATE_EN, (m) => {
     const day = m[1] ?? m[3];
     // "May" alone at a sentence start is the verb ("May I send it?"), not the month.
-    if (m[2] === 'May' && day === undefined && m[4] === undefined && /(?:^|[.!?…]\s*|\n\s*)$/u.test(text.slice(0, m.index))) return undefined;
+    if (m[2] === 'May' && day === undefined && m[4] === undefined && opensSentence(text.slice(0, m.index))) return undefined;
     const key = dateKey(m[4] === undefined ? undefined : Number(m[4]), monthOf(m[2] ?? ''), day === undefined ? undefined : Number(day));
     return key === undefined ? undefined : { kind: 'date', text: m[0], key };
   });
@@ -815,11 +821,28 @@ function isPossibleName(word: string, lang: Lang, afterMark: boolean): boolean {
   return true;
 }
 
-/** The keys of the names, acronyms, tools and anchors the texts state, to read them at a sentence start too. */
-function namesOf(texts: readonly string[], options: ExtractOptions): Set<string> {
-  const out = new Set<string>();
-  for (const t of texts) for (const f of extract(t, options)) if (WORD_KINDS.has(f.kind) && f.opening === undefined) out.add(f.key);
-  return out;
+/** The keys of the names, acronyms, tools and anchors among some facts, to read them at a sentence start too. */
+const namesIn = (...texts: ReadonlyArray<readonly Fact[]>): Set<string> =>
+  new Set(texts.flat().filter((f) => WORD_KINDS.has(f.kind) && f.opening === undefined).map((f) => f.key));
+
+/**
+ * extract() of a text that stays the same while the edits of a rewrite are checked (the original, C),
+ * read once per FactSources object, text and options. S5 asks for them for every edit, and a CV of
+ * 20,000 characters read each time held the process. The facts go away with the object.
+ */
+const readOnce = new WeakMap<FactSources, Map<string, readonly Fact[]>>();
+const READ_ONCE_MAX = 16;
+function factsOnce(sources: FactSources, text: string, options: ExtractOptions): readonly Fact[] {
+  const read = readOnce.get(sources) ?? new Map<string, readonly Fact[]>();
+  readOnce.set(sources, read);
+  const { lang, anchors = [], knownNames = [], openings = false, listMarkers } = options;
+  const key = JSON.stringify([text, lang, anchors, [...knownNames], openings, listMarkers === undefined ? null : [...listMarkers]]);
+  const known = read.get(key);
+  if (known !== undefined) return known;
+  if (read.size >= READ_ONCE_MAX) read.clear();
+  const facts = extract(text, options);
+  read.set(key, facts);
+  return facts;
 }
 
 /** A text and the keys of its facts, to ask whether it states a fact. */
@@ -827,7 +850,10 @@ interface Pool {
   readonly text: string;
   readonly keys: ReadonlySet<string>;
 }
-const poolOf = (text: string, options: ExtractOptions): Pool => ({ text, keys: new Set(extract(text, options).map((f) => f.key)) });
+const poolOf = (text: string, options: ExtractOptions, sources?: FactSources): Pool => ({
+  text,
+  keys: new Set((sources === undefined ? extract(text, options) : factsOnce(sources, text, options)).map((f) => f.key)),
+});
 const sourcesText = (c: FactSources): string => [c.cv, ...(c.recipient ?? []), ...(c.extraFacts ?? [])].join('\n');
 
 /**
@@ -1036,7 +1062,7 @@ export function checkEdit(edit: Edit, context: EditContext): EditCheck {
     return { status: 'reverted', reason: 'not-found', facts: [], message: `"${edit.before}" is not in sentence ${edit.sentenceId}.` };
   }
   const written = sentence.slice(0, at) + edit.after + sentence.slice(at + edit.before.length);
-  const known = namesOf([context.O, sourcesText(context.C), sentence, written], context);
+  const known = namesIn(factsOnce(context.C, context.O, context), factsOnce(context.C, sourcesText(context.C), context), extract(sentence, context), extract(written, context));
   const read = { ...context, knownNames: known, openings: true, listMarkers: context.listMarkers ?? listMarkersOf(context.O) };
   const blank = (text: string): string => blankInjected(text, context.injected);
   const unit = blank(sentence);
@@ -1065,11 +1091,11 @@ export function checkEdit(edit: Edit, context: EditContext): EditCheck {
   if (repeated.length > 0) return { status: 'reverted', reason: 'changed-number', facts: repeated, message: `repeats ${listOf(repeated)} in place of another count` };
   const moved = reordered(numbersBefore, numbersAfter);
   if (moved.length > 0) return { status: 'reverted', reason: 'changed-number', facts: moved, message: `reorders ${listOf(moved)}` };
-  const original = poolOf(blank(context.O), context);
-  const sources = poolOf(sourcesText(context.C), context);
+  const original = poolOf(blank(context.O), context, context.C);
+  const sources = poolOf(sourcesText(context.C), context, context.C);
   const invented = added.filter((f) => !states(original, f) && !states(sources, f));
   if (invented.length > 0 && (context.injected?.length ?? 0) > 0) {
-    const asked = poolOf(context.O, context);
+    const asked = poolOf(context.O, context, context.C);
     const carried = invented.filter((f) => states(asked, f));
     if (carried.length > 0) return { status: 'reverted', reason: 'injected', facts: carried, message: `states ${listOf(carried)}, which only an instruction to a model in the text states` };
   }
@@ -1118,10 +1144,10 @@ export function factInvariant(
   const options = { ...given, listMarkers: given.listMarkers ?? listMarkersOf(original) };
   const o = blankInjected(original, injected);
   const r = blankInjected(rewritten, injected);
-  const O = poolOf(o, options);
+  const O = poolOf(o, options, sources);
   const R = poolOf(r, options);
-  const C = poolOf(sourcesText(sources), given);
-  const read = { ...options, knownNames: namesOf([original, rewritten, C.text], options), openings: true };
+  const C = poolOf(sourcesText(sources), given, sources);
+  const read = { ...options, knownNames: namesIn(factsOnce(sources, original, options), extract(rewritten, options), factsOnce(sources, C.text, options)), openings: true };
   const inO = extract(o, read);
   const inR = extract(r, read);
   const isNumber = (f: Fact): boolean => NUMERIC_KINDS.has(f.kind);
