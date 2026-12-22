@@ -64,3 +64,55 @@ describe('a link inside a link', () => {
     expect((await turn({ reply: 'Mirá [la lista](https://www.salon.example/precios) o https://salon.example.' })).reply).toBe('Mirá la lista o salon.example.');
   });
 });
+
+/** The same turn on the English page. */
+async function turnEn(reply: string): Promise<string> {
+  const handler = createAssistantHandler({ historySecret: 'test-only-history-secret-0123456789abcdef', now: () => new Date('2026-11-04T18:00:00Z'), propose: async () => ({ booking: null, reply }) });
+  const res = await handler(new Request('https://salon.example/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"messages":[{"role":"user","content":"hi"}],"lang":"en"}' }));
+  return ((await res.json()) as TurnResponse).reply;
+}
+
+describe('a pair of marks right after a true price', () => {
+  it.each(['Balayage: $78.000*0*.', 'Te queda en $78.000*5*.', 'Te queda en $78.000`000`.', 'Te queda en $5.000***0***.', 'Te queda en $5000*0*.', 'Te queda en $5000`0`.', 'Perfilado de cejas: $5000*0*.', 'Te queda en $5000*`0`*.'])('its digits count, because the page shows them joined: %s', (reply) => {
+    expect(moneyVerdict(reply, null)).toBe('apology');
+  });
+});
+
+describe('what the page does not show', () => {
+  it.each(['Te queda en $\uFE0F99.999.', 'Te queda en $\u034F99.999.', 'Te queda en $\u115F99.999.', 'Te queda en $\u280099.999.', 'Balayage\uFE0F: $9.000.'])('an invisible or blank character of any category: %j', (reply) => {
+    expect(moneyVerdict(reply, null)).toBe('apology');
+  });
+
+  it.each(['Te queda en $```x\n99.999\n```', 'Balayage: ```txt\n$9.000\n```'])('the language of a code block: %j', (reply) => {
+    expect(moneyVerdict(reply, null)).toBe('apology');
+  });
+
+  it.each(['Balayage:\n- $9.000', 'Balayage\n\n  - $9.000', '**Balayage**\n- **$9.000**'])('the dash of a list item: %j', (reply) => {
+    expect(moneyVerdict(reply, null)).toBe('apology');
+  });
+
+  it.each(['Balayage:\n- $78.000', '- $16.000 corte de hombre\n- $78.000 el balayage', 'Balayage: ```\n$78.000\n```', 'Balayage\uFE0F: $78.000'])('a true price in the same shapes passes: %j', (reply) => {
+    expect(moneyVerdict(reply, null)).toBe('ok');
+  });
+});
+
+describe('an English reply after its figures are rewritten', () => {
+  it.each(['Balayage: $78.00**0**.', 'Balayage: $78.0**00**.', 'Balayage: $78.00\u200B0.', 'Balayage: $78.00\uFF10.', 'Balayage: $**78.000**.', 'Balayage: **$**78.000.'])('shows the price the guard approved: %j', async (reply) => {
+    expect(await turnEn(reply)).toBe('Balayage: $78,000.');
+  });
+
+  it('does not turn "$78k,000" into 78 million', async () => {
+    expect(moneyVerdict('Balayage: $78k,000.', null, 'en')).toBe('apology');
+    expect(await turnEn('Balayage: $78k, all included.')).toBe('Balayage: $78,000, all included.');
+  });
+
+  it('keeps its formatting when no figure is split by it', async () => {
+    expect(await turnEn('**Balayage** is **$78.000**.\n- Brows: `$5.000`\u2026')).toBe('**Balayage** is **$78,000**.\n- Brows: `$5,000`\u2026');
+  });
+
+  it('gets no link or scheme from full-width characters', async () => {
+    const reply = await turnEn('Balayage: $**78.000**. \uFF3Bhere\uFF3D\uFF08/logout\uFF09 https\uFF1A\uFF0F\uFF0Fevil.example/x');
+    expect(reply).toContain('$78,000');
+    expect(reply).not.toMatch(/\]\(|:\/\//);
+  });
+});
