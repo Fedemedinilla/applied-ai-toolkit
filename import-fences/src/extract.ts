@@ -99,12 +99,26 @@ function excerpt(file: ts.SourceFile, node: ts.Node): string {
 }
 
 /** The text of a string literal or a template without ${}; null when the value is computed. */
-function literalText(node: ts.Node | undefined): string | null {
+function literalText(expression: ts.Expression | undefined): string | null {
+  const node = expression === undefined ? undefined : unwrap(expression);
   return node !== undefined && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) ? node.text : null;
 }
 
-function isImportMeta(node: ts.Node): boolean {
+function isImportMeta(expression: ts.Expression): boolean {
+  const node = unwrap(expression);
   return ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword && node.name.text === 'meta';
+}
+
+function isImportMetaUrl(expression: ts.Expression): boolean {
+  const node = unwrap(expression);
+  return ts.isPropertyAccessExpression(node) && isImportMeta(node.expression) && node.name.text === 'url';
+}
+
+/** `import(x)`, `import.defer(x)` or `import.source(x)`. TypeScript parses the last two as calls of a meta property. */
+function isImportCall(node: ts.Node): node is ts.CallExpression {
+  if (!ts.isCallExpression(node)) return false;
+  const callee = node.expression;
+  return callee.kind === ts.SyntaxKind.ImportKeyword || (ts.isMetaProperty(callee) && callee.keywordToken === ts.SyntaxKind.ImportKeyword && callee.name.text !== 'meta');
 }
 
 /**
@@ -143,9 +157,19 @@ export function hasOnlyInlineTypes(node: ts.ImportDeclaration | ts.ExportDeclara
 const MODULE_MODULE = new Set(['module', 'node:module']);
 const requireCalleeCache = new WeakMap<ts.SourceFile, (callee: ts.Expression) => boolean>();
 
+/** Without the parentheses and what the compiler erases around a value: `x as T`, `x satisfies T`, `x!`, `<T>x`, `x<T>`. */
 function unwrap(node: ts.Expression): ts.Expression {
   let current = node;
-  while (ts.isParenthesizedExpression(current)) current = current.expression;
+  while (
+    ts.isParenthesizedExpression(current) ||
+    ts.isAsExpression(current) ||
+    ts.isSatisfiesExpression(current) ||
+    ts.isNonNullExpression(current) ||
+    ts.isTypeAssertionExpression(current) ||
+    ts.isExpressionWithTypeArguments(current)
+  ) {
+    current = current.expression;
+  }
   return current;
 }
 
@@ -208,7 +232,7 @@ function requireCallee(file: ts.SourceFile): (callee: ts.Expression) => boolean 
 export function moduleRefs(file: ts.SourceFile): ModuleRef[] {
   const isRequire = requireCallee(file);
   const refs: ModuleRef[] = [];
-  const add = (kind: RefKind, node: ts.Node, arg: ts.Node | undefined, typeOnly: boolean, inlineTypesOnly = false) => {
+  const add = (kind: RefKind, node: ts.Node, arg: ts.Expression | undefined, typeOnly: boolean, inlineTypesOnly = false) => {
     refs.push({ kind, specifier: literalText(arg), typeOnly, inlineTypesOnly, ...position(file, node) });
   };
   const visit = (node: ts.Node): void => {
@@ -221,7 +245,7 @@ export function moduleRefs(file: ts.SourceFile): ModuleRef[] {
     } else if (ts.isImportTypeNode(node)) {
       const arg = ts.isLiteralTypeNode(node.argument) ? node.argument.literal : undefined;
       add('import-type', node, arg, true);
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+    } else if (isImportCall(node)) {
       add('dynamic', node, node.arguments[0], false);
     } else if (ts.isCallExpression(node) && node.arguments.length > 0 && isRequire(node.expression)) {
       add('require', node, node.arguments[0], false);
@@ -230,9 +254,7 @@ export function moduleRefs(file: ts.SourceFile): ModuleRef[] {
       ts.isIdentifier(node.expression) &&
       node.expression.text === 'URL' &&
       node.arguments?.[1] !== undefined &&
-      ts.isPropertyAccessExpression(node.arguments[1]) &&
-      isImportMeta(node.arguments[1].expression) &&
-      node.arguments[1].name.text === 'url'
+      isImportMetaUrl(node.arguments[1])
     ) {
       add('url', node, node.arguments[0], false);
     } else if (ts.isPropertyAccessExpression(node) && isImportMeta(node.expression) && node.name.text === 'glob') {
