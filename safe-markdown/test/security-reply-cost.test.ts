@@ -40,6 +40,20 @@ describe('a table whose rows are shorter than its header', () => {
     expect(html).toContain('<tr><td>first</td><td>second</td>');
   });
 
+  it.each([
+    ['fills every row when 5,000 cells are missing in all', 51, 0],
+    ['fills 5,000 cells and ends the last row one short when 5,001 are missing', 52, 1],
+  ])('%s', (_name, lastWidth, short) => {
+    // 99 rows that miss 50 cells of 101, and one more that misses the rest up to 5,000 or 5,001.
+    const row = (n: number) => '|x'.repeat(n) + '|';
+    const reply = [row(101), '|-|', ...Array.from({ length: 99 }, () => row(51)), row(102 - lastWidth)].join('\n');
+    const rows = renderMarkdown(reply, opts).split('<tr>').slice(2);
+    expect(rows).toHaveLength(100);
+    for (const r of rows.slice(0, 99)) expect(cells(r)).toBe(101);
+    expect(cells(rows[99] ?? '')).toBe(101 - short);
+    expect(rows.join('').split('<td></td>').length - 1).toBe(5_000);
+  });
+
   it('still fills an ordinary short row, and still drops cells past the header', () => {
     expect(renderMarkdown('| a | b |\n|---|---|\n| 1 |\n| 1 | 2 | 3 |', opts)).toContain(
       '<tbody><tr><td>1</td><td></td></tr><tr><td>1</td><td>2</td></tr></tbody>',
