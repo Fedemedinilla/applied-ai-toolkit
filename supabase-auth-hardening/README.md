@@ -80,7 +80,7 @@ switch (data) {
 
 **Addresses are normalized once, and the list rejects anything else.** A check constraint keeps `allowed_emails.email` lowercase and trimmed. The hook, the trigger and the attempt cap lowercase and trim the incoming address before comparing it. `auth.users` does not require a normalized address, so the cap compares `lower(u.email)` there.
 
-**Every name is qualified and every function sets `search_path = ''`.** A definer function with a mutable search path can be redirected to a table someone else created. Qualified names also avoid a trap the source app hit. The "Allow by Domain" example in Supabase's hook documentation failed with `column reference "domain" is ambiguous` on PostgreSQL 16.16 on 2026-12-22.
+**Every name is qualified and every function sets `search_path = ''`.** A definer function with a mutable search path can be redirected to a table someone else created. An empty search path does not cover types, which Postgres looks up in the caller's temporary schema first, so `reserve_otp_attempt` declares its variables as `pg_catalog.text` and `pg_catalog.bytea`. Qualified names also avoid a trap the source app hit. The "Allow by Domain" example in Supabase's hook documentation failed with `column reference "domain" is ambiguous` on PostgreSQL 16.16 on 2026-12-22.
 
 **Error messages carry the user id, never the address.** A raise from a trigger ends up in the Auth logs. A test checks that the refusal message contains the id and not the address.
 
@@ -115,7 +115,7 @@ The source's pgTAP tests ran as `postgres`, which cannot take the `supabase_auth
    done
    ```
 
-2. Apply them with `supabase db reset` on a local stack, then `supabase db push` (or your usual path) to the project.
+2. Apply them with `supabase db reset` on a local stack, then `supabase db push` (or your usual path) to the project. If you applied `0005_otp_attempt_cap.sql` before its variables were declared as `pg_catalog.text` and `pg_catalog.bytea`, add a migration with the same function as `create or replace function`. The grants stay as they are.
 3. Turn on "Confirm email" in the Email provider settings (`enable_confirmations = true` under `[auth.email]` in `config.toml`). The password control depends on it.
 4. Register the hook after the migrations, since the function must exist first: Authentication, Hooks, Before User Created, type Postgres, function `public.before_user_created_hook`. Locally:
 
@@ -160,6 +160,9 @@ All the tests run offline.
 - `no_code` for 30 made-up addresses, with no rows; a listed address with no user; a user whose address left the list, matched in lowercase.
 - The sha256 of the normalized address, its length check, and no column that could hold the address.
 - The 24-hour window (rows one second past it free their slots), its cleanup and the exact edge; one advisory lock per address, held until commit; the refusal under REPEATABLE READ; 22004 for a missing address; privileges for every role.
+
+`test/security-definer-temp-types.test.ts`
+- `reserve_otp_attempt` called from a session that has its own temporary `text` or `bytea`: the caller's code does not run as the owner, and the count stays.
 
 `test/conventions.test.ts`
 - The exact tables, functions, enums and triggers the migrations create.

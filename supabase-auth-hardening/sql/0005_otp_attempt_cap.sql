@@ -71,8 +71,10 @@ declare
   -- Changing the cap or the window is a new migration.
   c_cap constant integer := 20;
   c_window constant interval := interval '24 hours';
-  v_email text;
-  v_hash bytea;
+  -- Qualified: a plain text or bytea resolves in the caller's temporary schema first, and the check
+  -- of a domain put there would run as the owner.
+  v_email pg_catalog.text;
+  v_hash pg_catalog.bytea;
   v_used integer;
 begin
   if p_email is null or pg_catalog.btrim(p_email) = '' then
