@@ -134,13 +134,28 @@ function formatFor(file: string, explicit: Format | undefined): Format {
   return explicit ?? (file !== '-' && file.toLowerCase().endsWith('.md') ? 'markdown' : 'text');
 }
 
-const location = (file: string, f: Finding): string => `${file}:${f.line}:${f.column}`;
+/**
+ * What a terminal or a CI runner acts on, or a reader cannot see: the control characters but the line break and the
+ * tab, the marks that reorder text on screen, and the bracket of ##[, GitHub's older workflow command, which works
+ * anywhere in a line. Whoever wrote the linted file wrote these; \u escapes are also what JSON uses.
+ */
+const ACTIVE = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200E\u200F\u2028-\u202E\u2066-\u2069]|(?<=##)\[/gu;
+const inert = (s: string): string => s.replace(ACTIVE, (c) => `\\u${(c.codePointAt(0) ?? 0).toString(16).padStart(4, '0')}`);
+/** Text from a linted file, a file name or a config file, for the inside of a line. */
+const quoted = (s: string): string => inert(s.replace(/\r\n?|\n/gu, ' '));
+/** The same for the start of a line, where :: opens a workflow command. "./" also keeps a file name a path. */
+const lineStart = (s: string): string => quoted(s).replace(/^(?=\s*::)/u, './');
+
+/** A problem on stderr, on one line. */
+const complain = (message: string): void => void process.stderr.write(`${lineStart(message)}\n`);
+
+const location = (file: string, f: Finding): string => `${lineStart(file)}:${f.line}:${f.column}`;
 
 /** One finding in the editor-friendly file:line:col form, padded so the columns line up. */
 function formatFinding(file: string, f: Finding, width: number): string {
   const detail = f.detail ? ` (${f.detail})` : '';
   const shown = f.match.length > 60 ? `${f.match.slice(0, 57)}...` : f.match;
-  return `${location(file, f).padEnd(width)}  L${f.level} ${f.severity.padEnd(10)} ${f.ruleId.padEnd(9)} ${f.message}${detail}\n    "${shown.replace(/\n/gu, ' ')}" -> ${f.suggestion}`;
+  return `${location(file, f).padEnd(width)}  L${f.level} ${f.severity.padEnd(10)} ${f.ruleId.padEnd(9)} ${quoted(f.message + detail)}\n    "${quoted(shown)}" -> ${quoted(f.suggestion)}`;
 }
 
 function summary(result: LintResult): string {
@@ -172,16 +187,16 @@ function listRules(settings: Settings, configFile: string | null, json: boolean)
       ...(changed ? { default: { level: original.level, severity: original.severity } } : {}),
     };
   });
-  if (json) return `${JSON.stringify({ config: configFile, rules: rows, off: settings.off }, null, 2)}\n`;
+  if (json) return `${inert(JSON.stringify({ config: configFile, rules: rows, off: settings.off }, null, 2))}\n`;
   const idWidth = Math.max(2, ...rows.map((r) => r.id.length));
   const lines = [`${pad('id', idWidth)}  level  severity    lang  kind        source    name`];
   for (const r of rows) {
     const was = r.default ? ` (default: level ${r.default.level}, ${r.default.severity})` : '';
-    lines.push(`${pad(r.id, idWidth)}  ${pad(r.level, 5)}  ${pad(r.severity, 10)}  ${pad(r.lang, 4)}  ${pad(r.kind, 10)}  ${pad(r.source, 8)}  ${r.name}${was}`);
+    lines.push(`${pad(r.id, idWidth)}  ${pad(r.level, 5)}  ${pad(r.severity, 10)}  ${pad(r.lang, 4)}  ${pad(r.kind, 10)}  ${pad(r.source, 8)}  ${quoted(r.name)}${was}`);
   }
   const custom = rows.filter((r) => r.source === 'config').length;
   lines.push(`${rows.length} rules: ${rows.length - custom} built-in, ${custom} from the config; ${settings.off.length} off${settings.off.length > 0 ? ` (${settings.off.join(', ')})` : ''}`);
-  lines.push(configFile === null ? 'no config file' : `config: ${configFile}`);
+  lines.push(configFile === null ? 'no config file' : `config: ${quoted(configFile)}`);
   return `${lines.join('\n')}\n`;
 }
 
@@ -194,7 +209,8 @@ function main(): number {
   }
   const args = parseArgs(argv);
   if (typeof args === 'string') {
-    process.stderr.write(`${args}\n${USAGE}\n`);
+    complain(args);
+    process.stderr.write(`${USAGE}\n`);
     return 2;
   }
   const cwd = process.cwd();
@@ -207,7 +223,7 @@ function main(): number {
       try {
         loaded = loadConfig(path);
       } catch (error) {
-        process.stderr.write(`${(error as Error).message}\n`);
+        complain((error as Error).message);
         return 2;
       }
     }
@@ -243,7 +259,8 @@ function main(): number {
     const lang = args.lang ?? settings.lang;
     if (lang === undefined) {
       const hint = loaded === undefined ? '' : `; ${shownConfig ?? ''} sets no lang for ${file}`;
-      process.stderr.write(`--lang must be en or es${hint}\n${USAGE}\n`);
+      complain(`--lang must be en or es${hint}`);
+      process.stderr.write(`${USAGE}\n`);
       return 2;
     }
     plans.set(file, { settings, lang });
@@ -255,7 +272,8 @@ function main(): number {
       try {
         uris.set(file, artifactUri(file === '-' ? (args.sarifUri ?? 'stdin') : file, cwd));
       } catch (error) {
-        process.stderr.write(`${(error as Error).message}\n${USAGE}\n`);
+        complain((error as Error).message);
+        process.stderr.write(`${USAGE}\n`);
         return 2;
       }
     }
@@ -265,7 +283,7 @@ function main(): number {
     try {
       previous = readFileSync(args.previous === '-' ? 0 : args.previous, 'utf8').replace(/^\uFEFF/u, '');
     } catch (error) {
-      process.stderr.write(`cannot read ${args.previous}: ${(error as Error).message}\n`);
+      complain(`cannot read ${args.previous}: ${(error as Error).message}`);
       return 2;
     }
   }
@@ -277,7 +295,7 @@ function main(): number {
       // A leading byte order mark is not text: editors do not show it, so it is no column either.
       text = readFileSync(file === '-' ? 0 : file, 'utf8').replace(/^﻿/u, '');
     } catch (error) {
-      process.stderr.write(`cannot read ${file}: ${(error as Error).message}\n`);
+      complain(`cannot read ${file}: ${(error as Error).message}`);
       return 2;
     }
     const plan = plans.get(file);
@@ -288,7 +306,7 @@ function main(): number {
       const guess = guessGenre(text);
       const genre = autoGenre(guess);
       const seen = guess.signals.length > 0 ? guess.signals.join(', ') : 'no signal';
-      if (guess.confidence === 'low') process.stderr.write(`slop-lint: ${file}: unsure of the genre (${seen}); linting it as ${genre}\n`);
+      if (guess.confidence === 'low') complain(`slop-lint: ${file}: unsure of the genre (${seen}); linting it as ${genre}`);
       settings = settingsFor(config, pathOf(file), undefined, { ...flags, genre });
     }
     warnExperimental(settings.genre);
@@ -309,7 +327,7 @@ function main(): number {
     runs.push({ file, format, text, result: lint(text, options), rules });
   }
   if (files.length < args.files.length && files.length === 0) {
-    process.stderr.write(`slop-lint: every input file is ignored by ${shownConfig ?? 'the config file'}\n`);
+    complain(`slop-lint: every input file is ignored by ${shownConfig ?? 'the config file'}`);
   }
   const passes = (r: LintResult): boolean => r.passesTier1 && !(failOnProblems && (r.directiveProblems?.length ?? 0) > 0);
   const code = runs.every((r) => passes(r.result)) ? 0 : 1;
@@ -317,16 +335,16 @@ function main(): number {
   let out: string;
   if (args.sarif) {
     const inputs = runs.map(({ file, text, result, rules }) => ({ uri: uris.get(file) ?? '', text, result, ...(rules === undefined ? {} : { rules }) }));
-    out = `${JSON.stringify(toSarif(inputs), null, 2)}\n`;
+    out = `${inert(JSON.stringify(toSarif(inputs), null, 2))}\n`;
   } else if (args.json) {
     // The text is kept for SARIF regions only; the JSON report never held the files' contents.
-    out = `${JSON.stringify(single ? single.result : runs.map(({ file, format, result }) => ({ file, format, result })), null, 2)}\n`;
+    out = `${inert(JSON.stringify(single ? single.result : runs.map(({ file, format, result }) => ({ file, format, result })), null, 2))}\n`;
   } else {
     out = runs
       .map(({ file, result }) => {
         const rows = [...result.findings, ...(result.directiveProblems ?? [])];
         const width = rows.reduce((max, f) => Math.max(max, location(file, f).length), 0);
-        const prefix = single ? '' : `${file}: `;
+        const prefix = single ? '' : `${lineStart(file)}: `;
         return rows.map((f) => `${formatFinding(file, f, width)}\n`).join('') + `${prefix}${summary(result)}\n`;
       })
       .join('');
