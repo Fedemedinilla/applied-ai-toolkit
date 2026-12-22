@@ -6,11 +6,12 @@
  * here is a call that ends without its final usage, or an estimate, that counted at less.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { countAttachments, estimateInputTokens } from '../src/cost.ts';
 import { isConnectFailure } from '../src/errors.ts';
 import { createGateway, type GatewayRequest } from '../src/gateway.ts';
 import { otelAttributes, type CallSpan } from '../src/observe.ts';
-import { fakeApi, fakeMessage, fakeUsage, fallbackBlock, hangs, REQUEST_ID, sseThatKeepsGoing, textBlock, type Responder } from './helpers/fake-claude.ts';
+import { fakeApi, fakeMessage, fakeUsage, fallbackBlock, hangs, REQUEST_ID, sseResponse, sseThatKeepsGoing, textBlock, type Responder } from './helpers/fake-claude.ts';
 import { fakeDeps, GLOBAL_CAPS, setup, USER } from './helpers/fake-stores.ts';
 
 const REQUEST = {
@@ -158,5 +159,111 @@ describe('text in an object labelled base64 that is not an attachment', () => {
     const { gateway, harness } = setup([cutOnArrival]);
     expect(await settle(gateway.text({ ...REQUEST, messages, signal: controller.signal }))).toMatchObject({ code: 'cancelled' });
     expect(harness.calls[0]?.estimatedInputTokens).toBeGreaterThanOrEqual(text.length);
+  });
+});
+
+/**
+ * The SDK does not parse an `error` event as strictly as the others: whatever its data, it throws
+ * an APIError without a status. Only an error type of the API says that the API gave the request up.
+ */
+describe('a 200 stream whose first event is an error', () => {
+  const opensWithError =
+    (data: string): Responder =>
+    () =>
+      new Response(`event: error\ndata: ${data}\n\n`, { status: 200, headers: { 'content-type': 'text/event-stream', 'request-id': REQUEST_ID } });
+
+  it.each([
+    ['text that is not JSON', 'upstream closed'],
+    ['JSON with no error type', '{"error":"upstream closed"}'],
+    ['an error type that is not one of the API', '{"error":{"type":"relay_error","message":"upstream closed"}}'],
+  ])('%s: recorded as incomplete at its worst case, not as unbilled', async (_name, data) => {
+    const { gateway, harness } = setup([opensWithError(data)]);
+    const error = await settle(gateway.text(REQUEST));
+    expect(harness.calls[0]).toMatchObject({ incomplete: true, costUsd: null, maxTokens: REQUEST.maxTokens, requestId: REQUEST_ID });
+    expect(error).toMatchObject({ name: 'ApiError', code: 'api_error', usageId: harness.calls[0]?.id });
+  });
+
+  it('an error the API names, before any message, is still not billed', async () => {
+    const { gateway, harness } = setup([() => sseResponse(fakeMessage(), { errorAfter: { events: 0, type: 'overloaded_error' } })]);
+    expect(await settle(gateway.text(REQUEST))).toMatchObject({ code: 'overloaded', usageId: null });
+    expect(harness.calls[0]).toMatchObject({ incomplete: false, costUsd: 0 });
+  });
+});
+
+/**
+ * The SDK returns a body that is not labelled JSON as a string, and any JSON as if it were a
+ * message. Neither has usage to record, so the call has to end as one that may have been billed.
+ */
+describe('a 200 that holds no message', () => {
+  const request = { ...REQUEST, maxTokens: 1_000 } satisfies GatewayRequest;
+  const answers =
+    (body: string, contentType: string): Responder =>
+    () =>
+      new Response(body, { status: 200, headers: { 'content-type': contentType, 'request-id': REQUEST_ID } });
+
+  it.each([
+    ['the HTML page of a proxy', '<html>Fictional gateway page</html>', 'text/html'],
+    ['a JSON null', 'null', 'application/json'],
+    ['a JSON string', '"upstream closed"', 'application/json'],
+    ['an object with no usage', '{"content":[],"model":"claude-sonnet-5-5"}', 'application/json'],
+    ['an object with no content', JSON.stringify({ model: 'claude-sonnet-5-5', usage: fakeUsage() }), 'application/json'],
+  ])('%s: an ApiError, and an incomplete row at its worst case', async (_name, body, contentType) => {
+    const { gateway, harness } = setup([answers(body, contentType)]);
+    const error = await settle(gateway.structured(z.string(), request));
+    expect(error).toMatchObject({ name: 'ApiError', code: 'sdk_error', usageId: harness.calls[0]?.id });
+    expect(harness.calls[0]).toMatchObject({ incomplete: true, costUsd: null, maxTokens: request.maxTokens, requestId: REQUEST_ID });
+  });
+
+  it('a stream whose message has no usage ends the same way', async () => {
+    const events = [
+      { type: 'message_start', message: { ...fakeMessage(), content: [], usage: undefined } },
+      { type: 'message_stop' },
+    ];
+    const { gateway, harness } = setup([answers(events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''), 'text/event-stream')]);
+    const error = await settle(gateway.text(request));
+    expect(error).toMatchObject({ name: 'ApiError', code: 'sdk_error', usageId: harness.calls[0]?.id });
+    expect(harness.calls[0]).toMatchObject({ incomplete: true, costUsd: null });
+  });
+});
+
+/**
+ * The input of a tool_use block can imitate a whole attachment, `source` included. It is still
+ * text, also in a request that carries a real image and gives a bound for that image alone.
+ */
+describe('text in a tool_use input that imitates an attachment', () => {
+  const text = 'word '.repeat(80_000);
+  const image = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'A'.repeat(4_000) } } as const;
+  const messagesWith = (input: unknown) =>
+    [
+      { role: 'user', content: [image, { type: 'text', text: 'Fictional question' }] },
+      { role: 'assistant', content: [{ type: 'tool_use', id: 'toolu_1', name: 'lookup', input }] },
+      { role: 'user', content: 'Go on' },
+    ] satisfies GatewayRequest['messages'];
+  const disguises: ReadonlyArray<[string, unknown]> = [
+    ['a source', { source: { type: 'base64', data: text } }],
+    ['an image block', { type: 'image', source: { type: 'base64', media_type: 'image/png', data: text } }],
+    ['an image block deeper down', { rows: [{ content: [{ type: 'image', source: { type: 'base64', data: text } }] }] }],
+  ];
+
+  it.each(disguises)('%s: weighs its bytes and is not counted as an attachment', (_name, input) => {
+    expect(countAttachments(messagesWith(input))).toBe(1);
+    expect(estimateInputTokens({ messages: messagesWith(input) })).toBeGreaterThanOrEqual(text.length);
+  });
+
+  it('counts in the row of a call cut before message_start, on top of the bound of the image', async () => {
+    const controller = new AbortController();
+    const cutOnArrival: Responder = (seen) => {
+      const answer = hangs(seen);
+      controller.abort();
+      return answer;
+    };
+    const { gateway, harness } = setup([cutOnArrival]);
+    const messages = messagesWith({ source: { type: 'base64', data: text } });
+    expect(await settle(gateway.text({ ...REQUEST, messages, attachmentTokenBound: 1_600, signal: controller.signal }))).toMatchObject({ code: 'cancelled' });
+    expect(harness.calls[0]?.estimatedInputTokens).toBeGreaterThanOrEqual(text.length + 1_600);
+  });
+
+  it('the data of the real image stays out of the estimate', () => {
+    expect(estimateInputTokens({ messages: messagesWith({ id: 1 }) })).toBeLessThan(image.source.data.length);
   });
 });
