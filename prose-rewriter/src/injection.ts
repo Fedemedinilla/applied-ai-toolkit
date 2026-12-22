@@ -256,7 +256,8 @@ function paragraphEnd(text: string, at: number): number {
 }
 
 const COMMENT_OPEN = new RegExp(`<!${COMMENT_DASHES}`, 'gu');
-const COMMENT_CLOSE = new RegExp(`${COMMENT_DASHES}>`, 'u');
+/** From the first dash of a run only: a long run with no ">" is not read again from each of its dashes. */
+const COMMENT_CLOSE = new RegExp(`(?<![-\\u2010-\\u2015])${COMMENT_DASHES}>`, 'u');
 
 /**
  * Where the HTML comment that holds `at` ends: after its "-->", or at the end of the text when it
