@@ -78,7 +78,7 @@ export interface UsageRow {
   readonly effort: Effort;
   readonly promptVersion: string;
   readonly modelRequested: string;
-  /** response.model: another model after a server-side fallback. Null when unknown (reservation, early cut, unbilled error). */
+  /** response.model: another model after a server-side fallback. Null when unknown (reservation, early cut, a cut after a midway fallback, unbilled error). */
   readonly modelResponded: string | null;
   readonly inputTokens: number;
   readonly outputTokens: number;

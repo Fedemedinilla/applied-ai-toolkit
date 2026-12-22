@@ -200,12 +200,12 @@ export class ApiError extends GatewayError {
   readonly retryAfterSec: number | null;
   readonly requestId: string | null;
   /**
-   * The ledger row for what the call may have spent: a stream cut after message_start, or a cut
-   * (timeout, signal, dropped connection) of a request that may have reached the API. If that row
-   * could not be written, this is the reservation, which keeps counting at its worst case. Null
-   * when the request never left (an aborted signal, a connection that never opened) or when the
-   * API answered with an HTTP error, which is not billed: the reservation was closed with a
-   * zero-usage row.
+   * The ledger row for what the call may have spent: a stream cut after message_start, a request
+   * that may have reached the API and was cut (timeout, signal, dropped connection), or a 200 the
+   * SDK could not read. If that row could not be written, this is the reservation, which keeps
+   * counting at its worst case. Null when the request never left (an aborted signal, a connection
+   * that never opened) or when the API answered with an HTTP error, which is not billed: the
+   * reservation was closed with a zero-usage row.
    */
   readonly usageId: string | null;
 
@@ -325,6 +325,9 @@ const RESET_BEFORE_HANDSHAKE = 'Client network socket disconnected before secure
 /** Node system calls that fail before a connection exists: `connect ETIMEDOUT`, `getaddrinfo ENOTFOUND`. */
 const CONNECT_SYSCALLS: ReadonlySet<unknown> = new Set(['connect', 'getaddrinfo']);
 
+/** On a socket that was already open. Linux reports a lost route there too, as `read EHOSTUNREACH`. */
+const OPEN_SOCKET_SYSCALLS: ReadonlySet<unknown> = new Set(['read', 'write']);
+
 export const CONNECTION_NOT_OPENED = 'CONNECTION_NOT_OPENED';
 
 /**
@@ -349,6 +352,7 @@ export class ConnectionNotOpenedError extends Error {
 
 function saysNotOpened(error: object): boolean {
   if (error instanceof ConnectionNotOpenedError) return true;
+  if ('syscall' in error && OPEN_SOCKET_SYSCALLS.has(error.syscall)) return false;
   if ('code' in error && typeof error.code === 'string' && CONNECT_CODE.test(error.code)) return true;
   if (error instanceof Error && 'code' in error && error.code === 'ECONNRESET' && error.message === RESET_BEFORE_HANDSHAKE) return true;
   if ('syscall' in error && CONNECT_SYSCALLS.has(error.syscall)) return true;
