@@ -190,6 +190,8 @@ const quote = (s: string): string => JSON.stringify(s);
  */
 const UNPRINTABLE = /\r(?!\n)|[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
 const printable = (s: string): string => s.replace(UNPRINTABLE, (c) => `\\u${(c.codePointAt(0) ?? 0).toString(16).padStart(4, '0')}`);
+/** A field of one line of the report. With its line breaks, a model's reason could write "Status: ok" on a line of its own. */
+const oneLine = (s: string): string => s.replace(/\r?\n|[\u2028\u2029]/gu, ' ');
 
 /**
  * The human-readable report: the text first, then the changes, the facts, the flags and the status.
@@ -200,14 +202,14 @@ export function formatResult(result: RewriteResult): string {
   if (result.message !== undefined) lines.push(result.message, '');
   lines.push(`Changes (${result.changes.length}):`);
   for (const c of result.changes) {
-    const tag = [c.stage, c.ruleId, c.principleId].filter((x) => x !== undefined).join(', ');
+    const tag = [c.stage, c.ruleId, c.principleId].filter((x) => x !== undefined).map(oneLine).join(', ');
     lines.push(`  [${c.status}] ${c.id} (${tag}): ${quote(c.before)} -> ${quote(c.after)}`);
-    lines.push(`      ${c.reason}${c.revertReason === undefined ? '' : ` | reverted: ${c.revertReason}`}`);
+    lines.push(`      ${oneLine(c.reason)}${c.revertReason === undefined ? '' : ` | reverted: ${oneLine(c.revertReason)}`}`);
   }
-  const list = (xs: readonly string[]): string => (xs.length === 0 ? '-' : xs.join('; '));
+  const list = (xs: readonly string[]): string => (xs.length === 0 ? '-' : xs.map(oneLine).join('; '));
   lines.push('Facts:', `  from the CV: ${list(result.facts.fromCv)}`, `  not in the CV: ${list(result.facts.notInCv)}`, `  placeholders: ${list(result.facts.placeholders)}`);
   lines.push(`Flags (${result.flags.length}):`);
-  for (const f of result.flags) lines.push(`  [${f.kind}] ${f.message}`);
+  for (const f of result.flags) lines.push(`  [${f.kind}] ${oneLine(f.message)}`);
   const cost = result.usage.costUsd === null ? 'cost unknown' : `US$${result.usage.costUsd.toFixed(4)}`;
   lines.push(`Status: ${result.status} (${result.usage.calls} model calls, ${cost})`);
   return printable(`${lines.join('\n')}\n`);
