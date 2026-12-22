@@ -37,7 +37,8 @@ export interface PageParts {
   /**
    * `<meta>` policies the browser ignores: outside `<head>` (CSP3 applies a meta policy only when
    * the element is a child of head), inside `<noscript>` (raw text when scripts run) or inside
-   * `<template>` (inert content). They are not in `metaPolicies`.
+   * `<template>` (inert content). Also those after a template that this reader cannot follow
+   * (see UNFOLLOWED). They are not in `metaPolicies`.
    */
   readonly ignoredMetaPolicies: ReadonlyArray<{ readonly content: string; readonly where: string }>;
   /** Text of inline scripts that run as JavaScript (classic or module), for import and syntax scans. */
@@ -100,6 +101,13 @@ export function hashSources(text: string): InlineItem['hashes'] {
 
 // Elements the parser keeps in <head>. Any other start tag (and <body>) begins the body.
 const HEAD_ELEMENTS = new Set(['base', 'basefont', 'bgsound', 'link', 'meta', 'noframes', 'noscript', 'script', 'style', 'template', 'title']);
+
+// Start tags after which the parser may read <title> or <![CDATA[ in another way than readTags(): it
+// drops the <title>, or takes it as an SVG element, and what follows is markup and not text. Anywhere
+// else in the head they open the body, but inside a <template> they change where </template> closes it.
+const UNFOLLOWED_TAGS = new Set(['col', 'math', 'select', 'svg']);
+/** The place of a `<meta>` policy after a `<template>` that holds one of those tags. */
+export const UNFOLLOWED = 'after a <template> that holds <col>, <math>, <select> or <svg>';
 
 // The tokenizer of the HTML standard (13.2.5), reduced to where each tag starts and ends. A tag that
 // never closes reads on to the end of the file and is dropped, as in the browser, so no text is read
@@ -167,16 +175,24 @@ interface Tag {
   readonly attrs: Map<string, string>;
   /** What a text element holds, such as a script. */
   readonly text: string;
+  /** True when text that is not whitespace stands between the previous tag and this one. */
+  readonly afterText: boolean;
   readonly inNoscript: boolean;
 }
 
 /** The tags of a page in document order, without the ones written inside comments and text elements. */
 function* readTags(html: string, inNoscript = false): Generator<Tag> {
   let end = 0;
+  let afterText = false;
+  // An entity can stand for whitespace, such as &#32;. The whitespace is the parser's, without U+00A0.
+  const isText = (text: string) => /[^\t\n\f\r ]/.test(decodeEntities(text));
   for (let at = html.indexOf('<'); at !== -1; at = html.indexOf('<', end)) {
+    afterText ||= isText(html.slice(end, at));
     const open = matchAt(TAG_NAME, html, at);
     if (open === null) {
-      end = at + (matchAt(COMMENT, html, at)?.[0].length ?? 1);
+      const comment = matchAt(COMMENT, html, at);
+      afterText ||= comment === null; // A "<" that opens nothing is text.
+      end = at + (comment?.[0].length ?? 1);
       continue;
     }
     const tag = readAttributes(html, at + open[0].length);
@@ -189,7 +205,8 @@ function* readTags(html: string, inNoscript = false): Generator<Tag> {
     if (textEnd !== undefined) end = matchAt(textEnd, html, end)?.index ?? html.length;
     else if (!closing && name === 'script') end = scriptEnd(html, end);
     const text = html.slice(tag.end, end);
-    yield { closing, name, attrs: tag.attrs, text, inNoscript };
+    yield { closing, name, attrs: tag.attrs, text, afterText, inNoscript };
+    afterText = false;
     if (textEnd !== undefined && name === 'noscript') yield* readTags(text, true);
   }
 }
@@ -205,17 +222,19 @@ export function parsePage(html: string): PageParts {
   const ignoredMetaPolicies: Array<{ content: string; where: string }> = [];
   const inlineJs: string[] = [];
   // Where the tree builder is, reduced to what decides whether a <meta> lands in <head>: before or
-  // in head, after </head> (a head element there still goes into head), or in the body. Text is not
-  // tracked, so non-whitespace text before the first body tag does not end the head here.
+  // in head, after </head> (a head element there still goes into head), or in the body.
   let where: 'head' | 'after-head' | 'body' = 'head';
   let template = 0;
+  let unfollowed = false;
   let contentSeen = false;
   let metaAfterContent = false;
   const add = (kind: InlineKind, text: string, label: string) => inline.push({ kind, text, label, hashes: hashSources(text) });
 
   // The HTML parser turns CRLF and lone CR into LF before tokenizing, so element content and
   // attribute values alike are hashed with LF. A CR written as &#13; is decoded later and stays.
-  for (const { closing, name: tagName, attrs, text, inNoscript } of readTags(html.replace(/\r\n?/g, '\n'))) {
+  // The byte order mark at the start of a file is not text.
+  for (const { closing, name: tagName, attrs, text, afterText, inNoscript } of readTags(html.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'))) {
+    if (afterText && template === 0 && !inNoscript) where = 'body';
     if (closing) {
       if (inNoscript) continue;
       if (tagName === 'template') template = Math.max(0, template - 1);
@@ -226,10 +245,11 @@ export function parsePage(html: string): PageParts {
       continue;
     }
     // Inside a template nothing joins the document, so the head does not end there.
-    const metaPlace = template ? 'inside <template>' : inNoscript ? 'inside <noscript>' : where === 'body' ? 'outside <head>' : undefined;
+    const metaPlace = template ? 'inside <template>' : inNoscript ? 'inside <noscript>' : unfollowed ? UNFOLLOWED : where === 'body' ? 'outside <head>' : undefined;
     const inHead = HEAD_ELEMENTS.has(tagName) && !(tagName === 'noscript' && where === 'after-head');
     if (template === 0 && tagName !== 'html' && tagName !== 'head' && !inHead) where = 'body';
     if (tagName === 'template' && !inNoscript) template++;
+    if (template > 0 && where !== 'body' && UNFOLLOWED_TAGS.has(tagName)) unfollowed = true;
 
     for (const [name, value] of attrs) {
       if (/^on[a-z]+$/.test(name)) add('script-attr', value, `<${tagName} ${name}>`);
