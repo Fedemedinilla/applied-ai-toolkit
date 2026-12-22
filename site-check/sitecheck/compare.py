@@ -59,6 +59,7 @@ from .model import COLOUR_STYLES, Colour
 from . import runformat
 from .outputs import dumps_datos, read_datos, run_file_of, write_text
 from .render_report import number_word
+from .scope import strip_controls
 from .textlint import lint_text
 
 REPORT = "comparison.md"
@@ -933,7 +934,7 @@ def run_compare(before_path: Path, after_path: Path, *, stdout: IO[str], stderr:
     if problems:
         print("The two runs cannot be compared, so nothing was written:", file=stderr)
         for problem in problems:
-            print(f"  - {problem}", file=stderr)
+            print(f"  - {strip_controls(problem)}", file=stderr)  # it quotes the runs, which may be someone else's
         print("Measure again with the same options, or compare runs taken with the same ones.", file=stderr)
         return ExitCode.NOT_COMPARABLE
 
@@ -946,7 +947,7 @@ def run_compare(before_path: Path, after_path: Path, *, stdout: IO[str], stderr:
     for issue in issues:
         print(f"Text control: {issue['archivo']}:{issue['linea']} {runformat.TEXT_RULES.get(issue['regla'], issue['regla'])}: {issue['extracto']}", file=stderr)
     total_b, total_a = comp.counts_before["TOTAL"], comp.counts_after["TOTAL"]
-    print(f"site-check compare {after.meta.get('dominio')}: exit {int(code)}.", file=stdout)
+    print(f"site-check compare {strip_controls(str(after.meta.get('dominio')))}: exit {int(code)}.", file=stdout)
     print(f"Report: {after.folder / REPORT}", file=stdout)
     print(f"Checks passed: {total_b['aprobados']}/{total_b['aplicables']} before, "
           f"{total_a['aprobados']}/{total_a['aplicables']} after; {len(comp.transitions)} colour changes.", file=stdout)
