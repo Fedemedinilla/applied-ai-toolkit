@@ -68,6 +68,8 @@ final class LoginLimiter implements Control
             // A proxy appends the address it saw, so the last entry is the one it vouches for.
             $entries = array_map('trim', explode(',', $value));
             $candidate = $header === 'HTTP_X_FORWARDED_FOR' ? end($entries) : $entries[0];
+            // Some proxies (Azure Application Gateway) write address:port, or [address]:port for IPv6.
+            $candidate = preg_replace('/^(?:(\d+(?:\.\d+){3})|\[([0-9a-f:.]+)\])(?::\d+)?$/i', '$1$2', $candidate);
         } elseif (\is_string($server['REMOTE_ADDR'] ?? null)) {
             $candidate = trim($server['REMOTE_ADDR']);
         }
