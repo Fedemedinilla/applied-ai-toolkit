@@ -48,12 +48,16 @@ const server = createServer((req, res) => {
   const port = req.socket.localPort;
   // Node accepts targets such as `//[` that `new URL` throws on. This listener is not inside any
   // promise, so a throw here would end the process.
+  const base = new URL(`http://127.0.0.1:${port}`);
   let url: URL;
   try {
-    url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
+    url = new URL(req.url ?? '/', base);
   } catch {
     return failed(res, 400);
   }
+  // `//evil.example/api/contact` is another host for the parser. The handler accepts the origin of the
+  // URL it gets, so a form on that site could send mail from here with the right Host.
+  if (url.origin !== base.origin) return failed(res, 400);
   // A page whose domain resolves to 127.0.0.1 is same-origin with this server, so it could send mail
   // with the key above. It still sends its own name in Host.
   if (req.headers.host !== `127.0.0.1:${port}` && req.headers.host !== `localhost:${port}`) return failed(res, 403);
