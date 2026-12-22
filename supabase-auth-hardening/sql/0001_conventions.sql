@@ -24,7 +24,8 @@
 --
 -- Rules 2, 3 and 5 are this folder's strict profile. An app that lets authenticated write behind a
 -- policy breaks rule 2 on purpose; see the README before running sql/audit.sql on such a project.
--- sql/audit.sql checks rules 1 to 5 over the whole public schema.
+-- sql/audit.sql checks rules 1 to 5 over the whole public schema, except that names and types are
+-- qualified (rule 4): it does not read function bodies.
 
 -- Invoker: it needs no privilege beyond the update that fires it.
 create function public.set_updated_at()
