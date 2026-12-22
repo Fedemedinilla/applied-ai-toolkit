@@ -48,6 +48,12 @@ function ignoreMatcher(ignore: readonly string[]): { file: (path: string) => boo
   return { file, folder };
 }
 
+/** The text of a source by its byte order mark, as tsc reads it: UTF-16 in either order, or UTF-8. The mark stays in the text. */
+function decode(bytes: Buffer): string {
+  const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : null;
+  return utf16 === null ? bytes.toString('utf8') : new TextDecoder(utf16, { ignoreBOM: true }).decode(bytes);
+}
+
 export function diskSource(root: string, ignore: readonly string[] = DEFAULT_IGNORE): FileSource {
   const ignored = ignoreMatcher(ignore);
   let listed: string[] | undefined;
@@ -71,7 +77,7 @@ export function diskSource(root: string, ignore: readonly string[] = DEFAULT_IGN
     },
     read(path) {
       try {
-        return readFileSync(join(root, path), 'utf8');
+        return decode(readFileSync(join(root, path)));
       } catch (error) {
         if (error instanceof Error && 'code' in error && ['ENOENT', 'EISDIR', 'ENOTDIR'].includes(String(error.code))) return null;
         throw error;
