@@ -107,3 +107,43 @@ describe('a handle in lower case', () => {
     expect(check('Trabajé en marketing @Contoso dos años.', '@Contoso', 'en Contoso')).toMatchObject({ status: 'accepted' });
   });
 });
+
+describe('a link an edit adds, when the CV states something that holds it', () => {
+  const adds = (link: string, cv: string) => check(PLAIN, PLAIN, `Te dejo mi link: ${link} para ver.`, cv);
+
+  it.each([
+    ['github.com/vsosa', 'Perfil: github.com/vsosa/proyecto-x'],
+    ['bit.ly/abc', 'Portfolio: https://bit.ly/abc/def'],
+    ['docs.example.com/d', 'Archivo: docs.example.com/d/1AbC/edit'],
+    ['valeria-sosa.com/cv', 'CV: valeria-sosa.com/cv?lang=en'],
+    ['valeria-sosa.com/cv', 'CV: valeria-sosa.com/cv/#trabajos'],
+    ['valeria-sosa.com/cv?a=1', 'CV: valeria-sosa.com/cv?a=1&b=2'],
+    ['maps.example.com/@-34.6', 'Mapa: maps.example.com/@-34.6,-58.4'],
+  ])('is another link when its path is cut short: %s (CV: %s)', (link, cv) => {
+    expect(adds(link, cv)).toMatchObject({ status: 'reverted', reason: 'invented' });
+  });
+
+  it.each([
+    ['the first half of an email', 'Mail: vsosa.dev@gmail.example'],
+    ['a handle', 'Instagram: @vsosa.dev'],
+    ['a handle in a path', 'Videos: youtube.com/@vsosa.dev'],
+    ['the path of another link', 'Instagram: instagram.com/vsosa.dev'],
+    ['a value in another link', 'Perfil: https://redes.example/ir?u=vsosa.dev'],
+    ['a link inside another link', 'Archivo: https://archivo.example/web/https://vsosa.dev'],
+  ])('is no host of the CV when there it is %s', (_name, cv) => {
+    expect(adds('vsosa.dev', cv)).toMatchObject({ status: 'reverted', reason: 'invented' });
+  });
+
+  it.each([
+    ['github.com/vsosa', 'Perfil: https://github.com/vsosa/ y mail'],
+    ['github.com/vsosa', '[GitHub](https://github.com/vsosa)'],
+    ['github.com/vsosa', '<a href="https://github.com/vsosa">GitHub</a>'],
+    ['github.com/vsosa', 'Perfil:https://www.github.com/vsosa.'],
+    ['vsosa.dev', '**https://vsosa.dev**'],
+    ['vsosa.dev', 'Sitio (https://vsosa.dev/trabajos?x=1).'],
+    ['vsosa.dev', 'Mail:hola@vsosa.dev'],
+    ['vsosa.dev', '//Vsosa.dev'],
+  ])('comes from the CV as it is written there: %s (CV: %s)', (link, cv) => {
+    expect(adds(link, cv)).toMatchObject({ status: 'accepted' });
+  });
+});
