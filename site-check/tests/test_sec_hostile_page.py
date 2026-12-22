@@ -23,6 +23,7 @@ from fixhelp import run_e2e
 from sitefixtures import default_apis, school_scenario
 
 from sitecheck import collect, fmt, gate, httpclient, sitemapfeed, wpapi
+from sitecheck.artifacts import mask_personal_data
 from sitecheck.checks import a11y, content, security
 from sitecheck.htmlextract import extract_page, parse_link_header
 from sitecheck.links import discover_links, select_interna, select_link_checks
@@ -134,6 +135,21 @@ class PatternTimeTest(_CostTest):
 
     def test_the_version_in_a_130_kb_asset_address(self) -> None:
         self.fast(lambda: wpapi.core_version_from_assets([BASE + "/wp-includes/" * 10_000]))
+
+
+class EvidenceMaskTimeTest(_CostTest):
+    """The mask runs over every page, feed and sitemap that is stored."""
+
+    def test_forty_thousand_author_tags_without_an_end(self) -> None:
+        for tag in ("<author ", "<dc:creator "):
+            with self.subTest(tag=tag):
+                self.fast(lambda: mask_personal_data(tag * 40_000))
+
+    def test_control_the_name_in_an_author_tag_is_masked(self) -> None:
+        for tag in ("<author>", '<author x="<">', "<dc:creator\n>"):
+            with self.subTest(tag=tag):
+                end = "</author>" if "author" in tag else "</dc:creator>"
+                self.assertEqual(mask_personal_data(f"{tag}Ana Ruiz{end}<b>"), f"{tag}[autor]{end}<b>")
 
 
 class PageStructureCostTest(_CostTest):

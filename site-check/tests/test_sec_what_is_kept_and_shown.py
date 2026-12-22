@@ -83,6 +83,16 @@ class PersonalDataShapesTest(unittest.TestCase):
             }
         )
 
+    def test_user_names_with_letters_that_json_escapes(self) -> None:
+        self._masked(
+            {
+                '"https:\\/\\/a.test\\/author\\/\\u00e1lvaro\\/"': '"https:\\/\\/a.test\\/author\\/[usuario]\\/"',
+                "/author/jos\\u00e9-perez/": "/author/[usuario]/",
+                "/?author=Jos\\u00e9": "/?author=[usuario]",
+                "/?author_name=jos\\u00e9-perez\\n": "/?author_name=[usuario]\\n",
+            }
+        )
+
     def test_control_what_is_no_personal_data_stays(self) -> None:
         for text in (
             "\u00a9 2019\u20132026 Colegio",
@@ -142,6 +152,12 @@ class CompareConsoleTest(unittest.TestCase):
     def test_the_reason_a_run_cannot_be_compared_is_printed_without_them(self) -> None:
         code, printed = self._compare(code=self.TERMINAL)
         self.assertEqual(code, ExitCode.NOT_COMPARABLE)
+        self._assert_plain(printed)
+
+    def test_the_text_the_control_quotes_is_printed_without_them(self) -> None:
+        code, printed = self._compare(domain=self.TERMINAL + " \u2014 x")
+        self.assertEqual(code, ExitCode.TEXT_CONTROL)
+        self.assertIn("Text control: ", printed)
         self._assert_plain(printed)
 
     def test_control_an_ordinary_comparison_prints_the_same_lines(self) -> None:
