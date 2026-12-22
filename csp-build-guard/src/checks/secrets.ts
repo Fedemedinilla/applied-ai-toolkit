@@ -1,7 +1,8 @@
 /**
  * Check 3. The value of each named environment variable must not appear in any file under --dir,
  * in plain form or in the encodings a bundler or a serializer produces. Compressed copies (.gz,
- * .br) are searched after decompression. Values are never printed, only variable names.
+ * .br) are searched after decompression. Values are never printed, only variable names, and
+ * hideSecrets() keeps them out of what the other checks print.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -41,6 +42,31 @@ export function embeddedBase64Needles(value: string): Array<{ form: string; byte
   return out.filter(({ bytes: b }) => b.length > 0 && !seen.has(b.toString()) && seen.add(b.toString()));
 }
 
+function allNeedles(value: string): Array<{ form: string; bytes: Buffer }> {
+  const standalone = needlesFor(value);
+  return [...standalone, ...embeddedBase64Needles(value).filter((n) => !standalone.some((m) => m.bytes.equals(n.bytes)))];
+}
+
+/**
+ * Replaces each value this check searches for with <NAME> in the text of a result. The other checks
+ * quote script URLs, policy sources and header values, and one of those may be where a value leaked.
+ */
+export function hideSecrets({ config, env }: Pick<Context, 'config' | 'env'>): (result: CheckResult) => CheckResult {
+  const { env: names, minLength } = config.secrets ?? { env: [], minLength: 0 };
+  const needles = names
+    .flatMap((name) => ((env[name] ?? '').length < minLength ? [] : allNeedles(env[name] ?? '').map(({ bytes }) => ({ name, text: bytes.toString() }))))
+    // The longest first, so a value that contains another one is hidden whole.
+    .sort((a, b) => b.text.length - a.text.length);
+  if (needles.length === 0) return (result) => result;
+  const hide = (text: string) => needles.reduce((t, n) => t.replaceAll(n.text, () => `<${n.name}>`), text);
+  return (result) => ({
+    ...result,
+    summary: hide(result.summary),
+    failures: result.failures.map((f) => ({ ...f, message: hide(f.message) })),
+    ...(result.details === undefined ? {} : { details: JSON.parse(JSON.stringify(result.details), (_key, v) => (typeof v === 'string' ? hide(v) : v)) as unknown }),
+  });
+}
+
 function contentsOf(path: string): Buffer[] {
   const raw = readFileSync(path);
   const out = [raw];
@@ -67,9 +93,7 @@ export function checkSecrets(ctx: Context): CheckResult {
       else skipped.push(`${name} (${why})`);
       continue;
     }
-    const standalone = needlesFor(value);
-    const embedded = embeddedBase64Needles(value).filter((n) => !standalone.some((m) => m.bytes.equals(n.bytes)));
-    searched.push({ name, needles: [...standalone, ...embedded] });
+    searched.push({ name, needles: allNeedles(value) });
   }
   const files = listFiles(ctx.site.dir);
   for (const file of files) {

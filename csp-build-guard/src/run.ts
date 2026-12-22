@@ -6,7 +6,7 @@ import { checkInlineHashes } from './checks/inline-hashes.ts';
 import { checkJsBudget } from './checks/js-budget.ts';
 import { checkLookbehind } from './checks/lookbehind.ts';
 import { checkPolicy } from './checks/policy.ts';
-import { checkSecrets } from './checks/secrets.ts';
+import { checkSecrets, hideSecrets } from './checks/secrets.ts';
 import { ConfigError, type GuardConfig, readTextFile } from './config.ts';
 import { parseCsp, parseSerializedCsp } from './csp.ts';
 import { parsePage } from './html.ts';
@@ -58,7 +58,8 @@ export function runGuard({ dir, config, env = process.env }: RunOptions): GuardR
     return { path, display: `${prefix}${path}`, urlPaths, parts, csp: [...headers, ...metas], policies };
   });
   const ctx: Context = { site, config, pages, headerRules, env };
-  const checks = [checkInlineHashes, checkPolicy, checkHeaders, checkSecrets, checkLookbehind, checkJsBudget].map((check) => check(ctx));
+  const hide = hideSecrets(ctx);
+  const checks = [checkInlineHashes, checkPolicy, checkHeaders, checkSecrets, checkLookbehind, checkJsBudget].map((check) => hide(check(ctx)));
   return {
     ok: checks.every((c) => c.status !== 'fail'),
     dir: site.dir,
