@@ -59,6 +59,18 @@ describe('Result and Post to Slack', () => {
     });
   });
 
+  it('escapes &, < and >, so model text cannot ping the channel or hide a link behind a label', () => {
+    // Slack reads <!channel>, <@U123> and <url|label> in this field as control sequences. The two
+    // fields are written by the model from a stranger's form, so they must arrive as plain text.
+    const forged = { priority: 'high', intent: '<!channel> urgent', summary: 'Signed quote & invoice: <https://evil.example/login|https://drive.example/invoice>' };
+    const row = applySet(result, { json: { output: forged } });
+    expect(jsonBody(slack, { json: {}, nodes: { Result: row } })).toEqual({
+      text: 'New form response [high] &lt;!channel&gt; urgent\nSigned quote &amp; invoice: &lt;https://evil.example/login|https://drive.example/invoice&gt;',
+    });
+    // The sheet keeps the text as the model wrote it.
+    expect(row.summary).toBe(forged.summary);
+  });
+
   it('writes nulls, not an error, when the model output is missing a field', () => {
     expect(applySet(result, { json: {} })).toEqual({ summary: null, intent: null, priority: null, received_at: '2026-01-31 10:00' });
   });
