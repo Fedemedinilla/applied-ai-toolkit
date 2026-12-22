@@ -121,10 +121,10 @@ What survives in `money-guard.ts` (186 mutants) is not equivalent, and is listed
 | --- | --- | --- | --- |
 | Amount readers | 20 to 52 | 12 | The cents arithmetic, which no price can make visible, a trailing run of punctuation in the raw match, and single members of the format-character and dash classes after the sign |
 | `quantityMentioned` | 53 to 104 | 86 | Most words of the quantity table, the weekday and month lists, and each exclusion taken alone |
-| Figures and sums | 105 to 159 | 7 | The Spanish reading of a figure only the English reader accepts, and the NFC step of `moneyIsOurs` taken alone |
-| Price phrase patterns | 160 to 174 | 30 | Each alternative of `STRONG_AFTER`, `WEAK_AFTER`, `STRONG_BEFORE` and `JOINER` needs a phrase of its own |
-| `misstatedRows` | 175 to 233 | 46 | Group totals, the figure before a name, and the boundaries of the quantity multiple |
-| Verdict and output | 234 on | 5 | Staff names with no accent in `withoutControls` |
+| Figures and sums | 105 to 176 | 7 | The Spanish reading of a figure only the English reader accepts, and the NFC step of `moneyIsOurs` taken alone |
+| Price phrase patterns | 177 to 191 | 30 | Each alternative of `STRONG_AFTER`, `WEAK_AFTER`, `STRONG_BEFORE` and `JOINER` needs a phrase of its own |
+| `misstatedRows` | 192 to 250 | 46 | Group totals, the figure before a name, and the boundaries of the quantity multiple |
+| Verdict and output | 251 on | 5 | Staff names with no accent in `withoutControls` |
 
 The guard's verdict on whole replies is covered by the 55-reply corpus; these mutants are single alternatives inside its heuristics. A wrong one makes the guard stricter or looser on one phrasing, and the next test to write for this file is a phrase per alternative of the four patterns.
 
