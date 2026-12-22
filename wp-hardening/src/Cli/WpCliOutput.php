@@ -13,7 +13,21 @@ final class WpCliOutput implements Output
 
     public function table(array $rows, array $fields): void
     {
-        \WP_CLI\Utils\format_items('table', $rows, $fields);
+        $visible = static fn (mixed $cell): mixed => \is_string($cell) ? self::visible($cell) : $cell;
+        \WP_CLI\Utils\format_items('table', array_map(static fn (array $row): array => array_map($visible, $row), $rows), $fields);
+    }
+
+    /**
+     * Control characters written as \x1b. Evidence holds file names from disk, and an escape
+     * sequence in one could erase the row that reports it. JSON output escapes them already.
+     */
+    private static function visible(string $text): string
+    {
+        return (string) preg_replace_callback(
+            '/[\x00-\x1F\x7F]|\xC2[\x80-\x9F]/',
+            static fn (array $m): string => \sprintf('\x%02x', \ord(substr($m[0], -1))),
+            $text,
+        );
     }
 
     public function json(mixed $data): void

@@ -170,7 +170,7 @@ final class Settings
             if (IpAddress::isValidRange($line)) {
                 $list[] = $line;
             } else {
-                $errors[] = 'Not an IP address or range, dropped from the allowlist: ' . substr($line, 0, 64);
+                $errors[] = 'Not an IP address or range, dropped from the allowlist: ' . mb_substr($line, 0, 64);
             }
         }
         $out['login_allowlist'] = array_values(array_unique($list));
