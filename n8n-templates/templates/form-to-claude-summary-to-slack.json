@@ -210,7 +210,7 @@
         "url": "https://hooks.slack.com/services/YOUR/WEBHOOK/URL",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ text: 'New form response [' + $('Result').item.json.priority + '] ' + $('Result').item.json.intent + '\\n' + $('Result').item.json.summary }) }}",
+        "jsonBody": "={{ JSON.stringify({ text: 'New form response [' + $('Result').item.json.priority + '] ' + String($('Result').item.json.intent).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '\\n' + String($('Result').item.json.summary).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }) }}",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
@@ -270,8 +270,8 @@
     },
     {
       "parameters": {
-        "content": "## 3. Sheets and Slack\n\n**Sheets:** connect Google, pick the document and the sheet, automatic mapping. Headers: **summary, intent, priority, received_at**.\n\n**Slack:** create an *Incoming Webhook* in your workspace and paste its URL in *Post to Slack*. The URL is the credential: keep it out of screenshots and shared exports.\n\nThe Slack body is built with `JSON.stringify`, so quotes or line breaks in the summary cannot break the JSON.",
-        "height": 396,
+        "content": "## 3. Sheets and Slack\n\n**Sheets:** connect Google, pick the document and the sheet, automatic mapping. Headers: **summary, intent, priority, received_at**.\n\n**Slack:** create an *Incoming Webhook* in your workspace and paste its URL in *Post to Slack*. The URL is the credential: keep it out of screenshots and shared exports.\n\nThe Slack body is built with `JSON.stringify`, so quotes or line breaks in the summary cannot break the JSON. `&`, `<` and `>` are escaped, so the text cannot ping the channel or hide a link behind a label.",
+        "height": 438,
         "width": 320,
         "color": 4
       },
