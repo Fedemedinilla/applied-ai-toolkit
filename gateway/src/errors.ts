@@ -428,6 +428,9 @@ export function classifyApiError(error: unknown, signals: CutSignals, nowMs: num
     if (error.cause === undefined) return noHttp('connection');
     return noHttp(isNetworkDrop(error.cause) ? 'connection' : 'sdk_error');
   }
+  // A 200 whose body is not JSON. The message of JSON.parse quotes the body, so the gateway must
+  // not rethrow this one as is.
+  if (error instanceof SyntaxError) return noHttp('sdk_error');
   // Outside the SDK: undici throws a TypeError if the connection drops while a non-streaming body
   // arrives. Anything else is a bug.
   return isNetworkDrop(error) ? noHttp('connection') : null;

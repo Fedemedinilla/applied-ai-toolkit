@@ -41,6 +41,17 @@ function withConnectFailureMarked(base: Fetch): Fetch {
 }
 
 /**
+ * The console without the details the SDK passes as further arguments. For a stream event it cannot
+ * parse, those are the event's raw text: model output.
+ */
+const MESSAGE_ONLY: NonNullable<ClientOptions['logger']> = {
+  error: (message) => console.error(message),
+  warn: (message) => console.warn(message),
+  info: (message) => console.info(message),
+  debug: (message) => console.debug(message),
+};
+
+/**
  * The Anthropic client the gateway uses. Everything the SDK would otherwise read from the
  * environment is pinned here, so the host's environment cannot change where or how calls go:
  * - apiKey is explicit, so the SDK does not look for ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN;
@@ -60,6 +71,7 @@ export function createClaudeClient(options: ClaudeClientOptions): Anthropic {
     maxRetries: 0,
     timeout: requireTimeoutMs(options.timeoutMs, 'timeoutMs of the Claude client'),
     logLevel: 'warn',
+    logger: MESSAGE_ONLY,
     openTelemetry: { traces: { contentMode: 'metadata_only' } },
     fetch: withConnectFailureMarked(options.fetch ?? globalThis.fetch),
   });
