@@ -15,7 +15,7 @@
  */
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { checkCatalog, formatProblem } from './catalog.ts';
+import { checkCatalog, formatProblem, printable } from './catalog.ts';
 import { ForgeError } from './errors.ts';
 import { loadCatalog } from './files.ts';
 import { generate } from './generate.ts';
@@ -122,7 +122,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
         if (rest.length > 0) return usage('stats takes no arguments');
         const { reports, invalid } = await loadReports(dir);
         for (const line of formatStats(summarize(reports))) io.out(line);
-        for (const file of invalid) io.err(`not a valid report, not counted: ${file}`);
+        for (const file of invalid) io.err(`not a valid report, not counted: ${printable(file)}`);
         return 0;
       }
       default:

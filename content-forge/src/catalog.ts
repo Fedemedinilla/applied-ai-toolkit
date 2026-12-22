@@ -28,7 +28,14 @@ export interface Problem {
 
 export type CatalogResult = { readonly ok: true; readonly index: CatalogIndex } | { readonly ok: false; readonly problems: readonly Problem[] };
 
-export const formatProblem = (p: Problem): string => `${p.where}: ${p.path === '' ? '' : `${p.path}: `}${p.message}`;
+/**
+ * C0 and C1 control characters, shown escaped. The commands print text a person did not check: a
+ * problem quotes a file that is not valid, and a report can quote what the model wrote.
+ */
+export const printable = (line: string): string =>
+  line.replace(/[\u0000-\u001f\u007f-\u009f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
+export const formatProblem = (p: Problem): string => printable(`${p.where}: ${p.path === '' ? '' : `${p.path}: `}${p.message}`);
 
 export const emptyRaw = (): { [E in EntityName]: RawEntry[] } => ({ keyword: [], faction: [], set: [], card: [], deck: [] });
 
