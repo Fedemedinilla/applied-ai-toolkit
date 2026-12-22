@@ -51,19 +51,61 @@ export function matchesSpecifier(specifier: string, pattern: string): boolean {
 
 const isRelative = (specifier: string) => specifier === '.' || specifier === '..' || specifier.startsWith('./') || specifier.startsWith('../');
 const isPathLike = (specifier: string) => isRelative(specifier) || specifier.startsWith('/');
-/** Vite's `?raw`, `?url`, `?worker` and a `#hash` do not change which file is read. */
-const withoutQuery = (specifier: string) => specifier.replace(/[?#].*$/, '');
+/** Vite's `?raw`, `?url`, `?worker` and a `#hash` do not change which file is read. A `#` that comes first is part of the name. */
+function withoutQuery(specifier: string): string {
+  const end = specifier.slice(1).search(/[?#]/);
+  return end === -1 ? specifier : specifier.slice(0, end + 1);
+}
+
+/** Percent-decoded, as Node reads the path of an import and of a URL; as written when it does not decode. */
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
 
 function packageName(specifier: string): string {
   const parts = specifier.split('/');
   return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? specifier);
 }
 
-/** The repository path a path-like specifier names, or null when it leaves the root. */
-function target(from: string, specifier: string): string | null {
-  const bare = withoutQuery(specifier);
-  const joined = bare.startsWith('/') ? posix.normalize(bare.slice(1)) : posix.join(posix.dirname(from), bare);
+/** A path written in the file `from`, relative to the root; it starts with `..` when it leaves it. Vite reads `//x` as `/x`. */
+function fromRoot(from: string, path: string): string {
+  return path.startsWith('/') ? posix.normalize(path.replace(/^\/+/, '')) : posix.join(posix.dirname(from), path);
+}
+
+/** The repository path that `path` names, or null when it leaves the root. */
+function target(from: string, path: string): string | null {
+  const joined = fromRoot(from, path);
   return joined === '..' || joined.startsWith('../') ? null : joined.replace(/\/$/, '');
+}
+
+/** Stands for the root in a URL. No repository path starts with it, so a URL that leaves the root is seen to leave. */
+const URL_ROOT = '/@root@/';
+
+/**
+ * The path that new URL(x, import.meta.url) names, under URL_ROOT, or null when it is no file (`https:`, `data:`, or text
+ * that is not a URL). The first argument is a URL and not a module specifier, so `server/db.ts` is relative and `%2e%2e` is
+ * `..`. A leading `/` is the root, as in Vite.
+ */
+function urlPath(from: string, reference: string): string | null {
+  const base = reference.startsWith('/') ? '' : from.split('/').map(encodeURIComponent).join('/');
+  const url = URL.parse(reference.replace(/^\/+/, './'), `file://${URL_ROOT}${base}`);
+  return url?.protocol === 'file:' ? posix.normalize(decoded(url.pathname)) : null;
+}
+
+/**
+ * The package behind a path or a query, as a bare specifier: `sdk/x.js` for `../node_modules/sdk/x.js`, `plain/../sdk/x.js`
+ * and `sdk/x.js?url`. Null for a file of the repository, which `plain/../../x.js` is too.
+ */
+function packageBehind(from: string, specifier: string, kind: ModuleRef['kind']): string | null {
+  const bare = decoded(withoutQuery(specifier));
+  const path = kind === 'url' ? urlPath(from, specifier) : isPathLike(specifier) ? fromRoot(from, bare) : posix.normalize(`node_modules/${bare}`);
+  const folder = '/node_modules/';
+  const at = path === null ? -1 : `/${path}`.lastIndexOf(folder);
+  return path === null || at === -1 ? null : path.slice(at + folder.length - 1);
 }
 
 const INLINE_TYPES_NOTE = 'the module still runs; write import type to erase it';
@@ -75,25 +117,47 @@ function relativeSpecifier(from: string, to: string): string {
 }
 
 const SOURCE_FOR_OUTPUT: Readonly<Record<string, readonly string[]>> = {
-  '.js': ['.ts', '.tsx', '.d.ts'],
+  '.js': ['.ts', '.tsx'],
   '.mjs': ['.mts'],
   '.cjs': ['.cts'],
   '.jsx': ['.tsx'],
 };
 const BUNDLER_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
 
-/** How a bundler or tsc would resolve it: the exact file, `.js` written for `.ts`, no extension, or an index. */
-function resolveLoosely(path: string, files: FileSource): string | null {
-  if (files.isFile(path)) return path;
+/**
+ * Every file a path may load, from the first step that finds any: the exact file with the source its `.js` is written for, the
+ * types beside a `.js`, a missing extension, an index file. Two files can answer to one path, and the tools disagree on which.
+ * With x.ts next to x.js, `./x.js` is x.js for Node and x.ts for tsc, and `./x` is x.js for Vite.
+ */
+function loadable(path: string, files: FileSource): string[] {
   const ext = posix.extname(path);
-  for (const alternative of SOURCE_FOR_OUTPUT[ext] ?? []) {
-    const candidate = path.slice(0, -ext.length) + alternative;
-    if (files.isFile(candidate)) return candidate;
+  const stem = path.slice(0, path.length - ext.length);
+  const steps = [
+    [path, ...(SOURCE_FOR_OUTPUT[ext] ?? []).map((e) => stem + e)],
+    ext === '.js' ? [`${stem}.d.ts`] : [],
+    BUNDLER_EXTENSIONS.map((e) => path + e),
+    BUNDLER_EXTENSIONS.map((e) => `${path}/index${e}`),
+  ];
+  for (const step of steps) {
+    const found = step.filter((p) => files.isFile(p));
+    if (found.length > 0) return found;
   }
-  for (const candidate of [...BUNDLER_EXTENSIONS.map((e) => path + e), ...BUNDLER_EXTENSIONS.map((e) => `${path}/index${e}`)]) {
-    if (files.isFile(candidate)) return candidate;
-  }
-  return null;
+  return [];
+}
+
+/** The files an import of a path may load. require() reads ? and # as part of the path, so both spellings are tried. */
+function importTargets(from: string, specifier: string, files: FileSource): string[] {
+  if (!isPathLike(specifier)) return [];
+  const named = [...new Set([specifier, withoutQuery(specifier)])].map((spelling) => target(from, spelling));
+  return [...new Set(named.flatMap((path) => (path === null ? [] : loadable(path, files))))];
+}
+
+/** The path a new URL() names, which is an asset or a folder and need not exist to be forbidden, and the files it may load. */
+function urlTargets(from: string, reference: string, files: FileSource): string[] {
+  const path = urlPath(from, reference);
+  if (path === null || !path.startsWith(URL_ROOT)) return [];
+  const named = path.slice(URL_ROOT.length).replace(/\/$/, '');
+  return [...new Set([named, ...loadable(named, files)])];
 }
 
 function list(paths: readonly string[]): string {
@@ -245,34 +309,35 @@ function forbiddenImport(
         continue;
       }
       const specifier = ref.specifier;
-      if (ref.kind === 'url') {
-        // An asset or a folder, not a module: checked against the forbidden paths, followed only if it is code.
-        const path = isPathLike(specifier) ? target(current, specifier) : null;
-        if (path !== null && forbiddenPath(path)) {
-          report({ ...at, rule: 'forbidden-import', reason: `points new URL() at ${path}, a path forbidden in group "${rule.group}"${via(chain)}` });
-        } else if (path !== null && rule.transitive && files.isFile(path) && !chains.has(path)) {
-          chains.set(path, [...chain, path]);
-          queue.push(path);
-        }
+      const isUrl = ref.kind === 'url';
+      const verb = isUrl ? 'points new URL() at' : 'imports';
+      const reached = isUrl ? urlTargets(current, specifier, files) : importTargets(current, specifier, files);
+      // new URL('sdk/worker.js') is a path first. It is a package when no file answers to it, as in Vite.
+      const isBare = !isPathLike(specifier) && (!isUrl || (!reached.some((p) => files.isFile(p)) && installed(current, packageName(specifier))));
+      const behind = packageBehind(current, specifier, ref.kind);
+      if (rule.specifiers.some((p) => (isBare && matchesSpecifier(specifier, p)) || (behind !== null && matchesSpecifier(behind, p)))) {
+        report({ ...at, rule: 'forbidden-import', reason: `${verb} ${specifier}, forbidden in group "${rule.group}"${typeNote(ref)}${via(chain)}` });
         continue;
       }
-      if (!isPathLike(specifier)) {
-        if (rule.specifiers.some((p) => matchesSpecifier(specifier, p))) {
-          report({ ...at, rule: 'forbidden-import', reason: `imports ${specifier}, forbidden in group "${rule.group}"${typeNote(ref)}${via(chain)}` });
-        } else if (!isBuiltin(specifier) && !external(specifier) && !installed(current, packageName(specifier))) {
+      if (isBare && !isUrl) {
+        if (!isBuiltin(specifier) && !external(specifier) && (behind === null || !installed(current, packageName(behind)))) {
           report({ ...at, rule: 'unresolved-import', reason: `imports ${specifier}, which is not a built-in or an installed package; declare it in "external" if it is a virtual module${via(chain)}` });
         }
         continue;
       }
-      const path = target(current, specifier);
-      const resolved = path === null ? null : resolveLoosely(path, files);
-      if (resolved === null) {
+      if (reached.length === 0 && !isUrl) {
         report({ ...at, rule: 'unresolved-import', reason: `imports ${specifier}, which names no file in the repository${via(chain)}` });
-      } else if (forbiddenPath(resolved)) {
-        report({ ...at, rule: 'forbidden-import', reason: `imports ${resolved}, a path forbidden in group "${rule.group}"${typeNote(ref)}${via(chain)}` });
-      } else if (rule.transitive && !chains.has(resolved)) {
-        chains.set(resolved, [...chain, resolved]);
-        queue.push(resolved);
+      }
+      let crossed = false;
+      for (const path of reached) {
+        if (forbiddenPath(path)) {
+          // One violation per import, whatever the number of forbidden files that answer to it.
+          if (!crossed) report({ ...at, rule: 'forbidden-import', reason: `${verb} ${path}, a path forbidden in group "${rule.group}"${typeNote(ref)}${via(chain)}` });
+          crossed = true;
+        } else if (rule.transitive && files.isFile(path) && !chains.has(path)) {
+          chains.set(path, [...chain, path]);
+          queue.push(path);
+        }
       }
     }
   }
@@ -288,13 +353,16 @@ function forbiddenImport(
 
 function singleImporter(rule: RuleOf<'single-importer'>, inGroup: readonly string[], get: Get, report: Report, configLabel: string): void {
   const allowed = globMatcher(rule.allow);
-  const isTarget = (s: string) => matchesSpecifier(s, rule.package);
+  const isTarget = (from: string, specifier: string, kind: ModuleRef['kind'] = 'import') => {
+    const behind = packageBehind(from, specifier, kind);
+    return matchesSpecifier(specifier, rule.package) || (behind !== null && matchesSpecifier(behind, rule.package));
+  };
   const allowedSeen = new Set<string>();
   for (const path of inGroup) {
     const file = get(path);
     if (file === null) continue;
     for (const ref of file.refs) {
-      if (ref.specifier === null || !isTarget(ref.specifier)) continue;
+      if (ref.specifier === null || !isTarget(path, ref.specifier, ref.kind)) continue;
       if (ref.typeOnly && rule.typeOnly === 'allow') continue;
       if (allowed(path)) {
         allowedSeen.add(path);
@@ -304,7 +372,7 @@ function singleImporter(rule: RuleOf<'single-importer'>, inGroup: readonly strin
       const note = ref.inlineTypesOnly ? ` (${INLINE_TYPES_NOTE})` : '';
       report({ file: path, line: ref.line, column: ref.column, rule: 'single-importer', reason: `imports ${what} ${ref.specifier}; only ${list(rule.allow)} may${note}` });
     }
-    for (const leak of reexports(file.source, isTarget)) {
+    for (const leak of reexports(file.source, (s) => isTarget(path, s))) {
       report({ file: path, line: leak.line, column: leak.column, rule: 'no-reexport', reason: `re-exports a value of ${rule.package} (${leak.text}), which opens a second way in` });
     }
   }
@@ -365,12 +433,12 @@ function relativeExtension(inGroup: readonly string[], files: FileSource, get: G
     for (const ref of file.refs) {
       if (ref.specifier === null || !MODULE_KINDS.has(ref.kind) || !isRelative(ref.specifier)) continue;
       const at = { file: path, line: ref.line, column: ref.column, rule: 'relative-extension' as const };
-      const named = target(path, ref.specifier);
+      const named = target(path, withoutQuery(ref.specifier));
       if (named === null) {
         report({ ...at, reason: `imports ${ref.specifier}, which leaves the repository root` });
         continue;
       }
-      const loose = resolveLoosely(named, files);
+      const [loose = null] = loadable(named, files);
       if (posix.extname(posix.basename(named)) === '' || ref.specifier.endsWith('/') || /(?:^|\/)\.\.?$/.test(ref.specifier)) {
         const hint = loose === null ? '' : ` (write ${relativeSpecifier(path, loose)})`;
         report({ ...at, reason: `imports ${ref.specifier} without a file extension; Node does not resolve it${hint}` });
