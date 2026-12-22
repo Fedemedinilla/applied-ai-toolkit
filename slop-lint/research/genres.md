@@ -73,7 +73,7 @@ No change. The 52 rules stay as they are, and the cover letter stays the default
 
 - **Email.** No hard limit was sourced. For a follow-up, Grammarly recommends a body under 150 words and UGA a few sentences (see the second pass); both are advice, not measurements. Length thresholds start at the cover-letter values and are measured on the labelled set, as the design asks.
 - **WhatsApp.** Meta documents a technical cap of 4,096 characters for the body of a text message on the WhatsApp Business Platform (see the second pass). It is an API limit, not a style guideline, and no guideline for messages to people was opened.
-- **LinkedIn connection note.** The report gives 200 characters on a free account (section 11, item 8). LinkedIn is outside the four genres for now.
+- **LinkedIn connection note.** The report gives 200 characters on a free account (section 11, item 8). LinkedIn is outside the genres for now.
 
 ## Candidate rules and their status
 
@@ -144,7 +144,7 @@ Each entry gives the page, a quote under 30 words, and the tag. Only pages that 
 ### Still without a source
 
 <!-- slop-lint-disable -->
-- **MAIL-04 in Spanish, and its closers.** No page opened treats "Espero que este mensaje lo encuentre bien" as a sign of generated text or as a cliché, and none was opened for the closers. MAIL-04 reports them on the strength of the live rewriter eval of 17 November 2026 (147 fictional cases), where the register-fit judge named them as the line that decided a failure and no rule had reported them; that is our own measurement with a model as the judge, so they stay at severity low.
+- **MAIL-04 in Spanish, and its closers.** No page opened treats "Espero que este mensaje lo encuentre bien" as a sign of generated text or as a cliché, and none was opened for the closers. MAIL-04 reports them on the strength of the live rewriter eval of 17 November 2026 ([147 fictional cases](../../prose-rewriter/README.md#on-147-cases-d3)), where the register-fit judge named them as the line that decided a failure and no rule had reported them; that is our own measurement with a model as the judge, so they stay at severity low.
 - **WA-02.** Nothing solid on "Estimado", "Saludos cordiales" or a signature of several lines being out of place in WhatsApp. Search results showed WhatsApp Business templates that do use "Estimado [nombre]", so the rule would be a low signal, not an error.
 - **SEG-01, "bumping this".** No page opened names the phrase.
 - **SEG-01, "circling back".** The only page opened (Grammarly) uses it as acceptable. A Vault page did not load its body and The Muse returned 403, so nothing supports flagging it.
