@@ -41,3 +41,17 @@ describe('a label with a backslash in the Markdown of the gate', () => {
     expect(rowOf(gateMarkdown(gate(run('v0', 20), run('a|b_c', 2))), '| candidate')).toContain('| a\\|b\\_c |');
   });
 });
+
+describe('a label, a case id or a rubric with a bare address in the Markdown of the gate', () => {
+  // GitHub links "scheme://" and "www." with no brackets, an address after "@", and notifies "@name".
+  const LIVE = /:\/\/|www\.|@[\p{L}\p{N}]/iu;
+  const ODD = 'v1 https://evil.example/r HTTP://evil.example www.evil.example WWW.evil.example ana@evil.example @someone';
+
+  it('opens no link and notifies no one', () => {
+    const named = (label: string, passes: number): StoredRun => ({ ...run(label, passes, ODD), rubric: { name: ODD, version: ODD } });
+    const md = gateMarkdown(gate(named(ODD, 20), named(ODD, 2)));
+    expect(md).not.toMatch(LIVE);
+    expect(md).toContain('evil.example');
+    expect(md).toContain('someone');
+  });
+});
