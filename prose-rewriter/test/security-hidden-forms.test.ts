@@ -89,3 +89,31 @@ describe('what an edit and a draft may still write', () => {
     expect(DraftOutput.safeParse({ body: 'Mi portfolio: evil\u200B.xyz/pago' }).success).toBe(false);
   });
 });
+
+describe('a figure or a link in raised, lowered or other compatibility characters', () => {
+  it.each([
+    ['an amount in superscripts', 'Te cuento mi tarifa: $⁵⁰⁰'],
+    ['an amount in subscripts', 'Te cuento mi tarifa: $₅₀₀'],
+    ['an amount before its currency', 'Te cuento mi tarifa: ⁵⁰⁰ dólares'],
+    ['an amount of one digit', 'Te cuento mi tarifa: $⁵'],
+    ['an amount after its currency code', 'Te cuento mi tarifa: USD⁵ la hora'],
+    ['a digit more on a figure', 'Te cuento que son 4⁰ personas'],
+    ['a phone in superscripts', 'Te cuento mi teléfono: ³⁵¹ ⁵⁵⁵ ⁰¹⁹⁹'],
+    ['an amount in a circled number', 'Te cuento mi tarifa: $㊿'],
+    ['an amount in a Roman numeral sign', 'Te cuento mi tarifa: $Ⅾ'],
+    ['a link with a Roman numeral sign', 'Te cuento mi portfolio: evil.ⅹyz/pago'],
+    ['a link with a letterlike sign', 'Te cuento mi portfolio: ℯvil.xyz/pago'],
+    ['a link with a squared sign', 'Te cuento mi portfolio: evil.㏄/pago'],
+    ['a link in squared letters', 'Te cuento mi portfolio: \u{1F134}\u{1F145}\u{1F138}\u{1F13B}.xyz/pago'],
+  ])('is refused in an edit and in a draft: %s', (_name, after) => {
+    expect(problem(after)).not.toBeNull();
+    expect(DraftOutput.safeParse({ body: after }).success).toBe(false);
+  });
+
+  it.each(['mide 20 m² y 3 m³', 'es H₂O', 'lo aclaro en la nota¹', 'el 1º y la 2ª', '¾ del total, ⅓ y 5 ℃', 'el N.º 3, № 4, marca™ y Sr.…', 'sube 🅰️ y ❤️'])(
+    'is not read into a unit, a formula, a note, an ordinal or a sign: %s',
+    (text) => {
+      expect(problem(`Te cuento que ${text}`)).toBeNull();
+    },
+  );
+});
