@@ -49,20 +49,24 @@ function allNeedles(value: string): Array<{ form: string; bytes: Buffer }> {
 
 /**
  * Replaces each value this check searches for with <NAME> in the text of a result. The other checks
- * quote script URLs, policy sources and header values, and one of those may be where a value leaked.
+ * quote script URLs, policy sources, header values and file names, and one of those may be where a
+ * value leaked. The policy parser cuts its text at semicolons, commas and spaces and lowercases the
+ * names of directives, so each piece of minLength or more is replaced too, in any case.
  */
 export function hideSecrets({ config, env }: Pick<Context, 'config' | 'env'>): (result: CheckResult) => CheckResult {
   const { env: names, minLength } = config.secrets ?? { env: [], minLength: 0 };
+  const withPieces = (text: string) => [text, ...text.split(/[;,\s]+/).filter((piece) => piece !== text && piece !== '' && piece.length >= minLength)];
   const needles = names
-    .flatMap((name) => ((env[name] ?? '').length < minLength ? [] : allNeedles(env[name] ?? '').map(({ bytes }) => ({ name, text: bytes.toString() }))))
+    .flatMap((name) => ((env[name] ?? '').length < minLength ? [] : allNeedles(env[name] ?? '').flatMap(({ bytes }) => withPieces(bytes.toString()).map((text) => ({ name, text })))))
     // The longest first, so a value that contains another one is hidden whole.
-    .sort((a, b) => b.text.length - a.text.length);
+    .sort((a, b) => b.text.length - a.text.length)
+    .map(({ name, text }) => ({ name, re: new RegExp(text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'), 'gi') }));
   if (needles.length === 0) return (result) => result;
-  const hide = (text: string) => needles.reduce((t, n) => t.replaceAll(n.text, () => `<${n.name}>`), text);
+  const hide = (text: string) => needles.reduce((t, n) => t.replace(n.re, () => `<${n.name}>`), text);
   return (result) => ({
     ...result,
     summary: hide(result.summary),
-    failures: result.failures.map((f) => ({ ...f, message: hide(f.message) })),
+    failures: result.failures.map((f) => ({ ...f, message: hide(f.message), ...(f.file === undefined ? {} : { file: hide(f.file) }) })),
     ...(result.details === undefined ? {} : { details: JSON.parse(JSON.stringify(result.details), (_key, v) => (typeof v === 'string' ? hide(v) : v)) as unknown }),
   });
 }
