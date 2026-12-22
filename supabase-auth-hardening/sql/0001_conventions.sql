@@ -14,7 +14,9 @@
 --    REFERENCES, TRIGGER or MAINTAIN.
 -- 4. Every function sets search_path to '' and qualifies every name, including pg_catalog ones, and
 --    revokes EXECUTE from public, anon, authenticated and service_role. A trigger function is never
---    granted to anyone: it runs as a trigger.
+--    granted to anyone: it runs as a trigger. A security definer function qualifies its types too:
+--    an empty search_path does not stop Postgres from looking for them in the caller's temporary
+--    schema first.
 -- 5. Every table has a comment.
 -- 6. security invoker is the default. security definer is used only where the caller must not have
 --    the privilege itself, and the comment on the function says why.
