@@ -111,9 +111,10 @@ MAX_HREFLANG_ALTERNATES = 3
 MAX_MAIL_DOMAINS = 4
 MAX_ROBOTS_BYTES = 512 * 1024  # Google reads the first 500 KiB of robots.txt
 
+# Bounded: a page can repeat "<meta" thousands of times without closing a tag.
 _WP_GENERATOR_RES = (
-    re.compile(r"""<meta[^>]*name\s*=\s*["']generator["'][^>]*content\s*=\s*["']\s*WordPress\s+(\d+(?:\.\d+){1,2})""", re.IGNORECASE),
-    re.compile(r"""<meta[^>]*content\s*=\s*["']\s*WordPress\s+(\d+(?:\.\d+){1,2})[^>]*name\s*=\s*["']generator["']""", re.IGNORECASE),
+    re.compile(r"""<meta[^<>]{0,500}name\s*=\s*["']generator["'][^<>]{0,500}content\s*=\s*["']\s*WordPress\s+(\d+(?:\.\d+){1,2})""", re.IGNORECASE),
+    re.compile(r"""<meta[^<>]{0,500}content\s*=\s*["']\s*WordPress\s+(\d+(?:\.\d+){1,2})[^<>]{0,500}name\s*=\s*["']generator["']""", re.IGNORECASE),
 )
 
 # Response.error -> VariantProbe/LinkProbe.error (Spanish only where the report shows it as is).

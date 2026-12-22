@@ -126,7 +126,7 @@ LIBRARY_ASSET_HINTS: tuple[str, ...] = (
     "twemoji",
     "/vendor/",
 )
-_WP_INCLUDES_VER_RE = re.compile(r"/wp-includes/[^?#]*\?(?:[^#]*&)?ver=(\d+(?:\.\d+){1,2})(?:&|$)", re.IGNORECASE)
+_WP_INCLUDES_VER_RE = re.compile(r"/wp-includes/[^?#]{0,300}\?(?:[^#]{0,2000}&)?ver=(\d+(?:\.\d+){1,2})(?:&|$)", re.IGNORECASE)
 
 
 def core_version_from_assets(urls: list[str]) -> str | None:

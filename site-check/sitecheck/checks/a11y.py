@@ -67,7 +67,7 @@ REASON_NO_FORMS_FORM_PAGE = "la página indicada no tiene formularios para revis
 REASON_FORMS_BROWSER_HOME = "los campos del formulario de la página principal no se pudieron revisar desde afuera; se revisan en navegador"
 REASON_FORMS_BROWSER_FORM_PAGE = "los campos de la página del formulario no se pudieron revisar desde afuera; se revisan en navegador"
 
-_VIEWPORT_PAIR_RE = re.compile(r"([a-zA-Z-]+)\s*=\s*([^,;\s]+)")
+_VIEWPORT_PAIR_RE = re.compile(r"(?<![a-zA-Z-])([a-zA-Z-]+)\s*=\s*([^,;\s]+)")
 
 
 def _psi_grey(spec_id: str, obs: "Observations", run_date, **fields: Any) -> "Finding":

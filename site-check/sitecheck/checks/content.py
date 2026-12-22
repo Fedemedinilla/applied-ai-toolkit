@@ -142,7 +142,7 @@ _SCRIPT_LANGS: dict[str, frozenset[str]] = {
 _JS_YEAR_AFTER_RE = re.compile("\\s*[-\u2010-\u2015/]?\\s*" + "\ufffc")
 _HISTORICAL_BEFORE_RE = re.compile(r"\b(?:desde|a partir|hasta|durante|en)\s+(?:el|del|de)?\s*$")
 _COPYRIGHT_RE = re.compile(
-    r"(?:©|\(c\)|copyright)(?:\s|©|\(c\)|&copy;)*(?:((?:19|20)\d{2})\s*[-\u2010\u2011\u2013\u2014/]\s*)?((?:19|20)\d{2})\b",
+    r"(?:©|\(c\)|copyright)(?:\s|©|\(c\)|&copy;){0,20}(?:((?:19|20)\d{2})\s*[-\u2010\u2011\u2013\u2014/]\s*)?((?:19|20)\d{2})\b",
     re.IGNORECASE,
 )
 _CICLO_RE = re.compile(r"(ciclo lectivo|inscripciones|inscripcion)\D{0,20}?((?:19|20)\d{2})\b")

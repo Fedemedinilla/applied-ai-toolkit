@@ -99,7 +99,7 @@ _REFRESH_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(?:[;,]\s*(?:url\s*=\s*)?(.*))?
 _JS_REDIRECT_RE = re.compile(
     r"(?:\blocation\s*\.\s*(?:replace|assign)\s*\(\s*|\blocation(?:\s*\.\s*href)?\s*=\s*)([\"'])([^\"'\s]{1,500})\1"
 )
-_FULL_SIZE_RE = re.compile(r"^\s*100\s*(?:%|vh|vw)?\s*$", re.IGNORECASE)
+_FULL_SIZE_RE = re.compile(r"^\s*100(?:\s*(?:%|vh|vw))?\s*$", re.IGNORECASE)
 _STYLE_HEIGHT_RE = re.compile(r"(?:^|;)\s*height\s*:\s*100\s*(?:%|vh)", re.IGNORECASE)
 _STYLE_WIDTH_RE = re.compile(r"(?:^|;)\s*width\s*:\s*100\s*(?:%|vw)", re.IGNORECASE)
 

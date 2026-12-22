@@ -54,6 +54,8 @@ class RobotsGroup:
 class RobotsTxt:
     groups: list[RobotsGroup] = field(default_factory=list)
     sitemaps: list[str] = field(default_factory=list)  # absolute URLs as written
+    # the rules of each user agent asked for, as is_allowed reads them (_index_rules)
+    _index: dict[str, "_RuleIndex"] = field(default_factory=dict, init=False, repr=False, compare=False)
 
 
 def _product_token(value: str) -> str:
@@ -153,28 +155,51 @@ def _select_rules(robots: RobotsTxt, user_agent: str) -> list[tuple[bool, str]]:
     return rules
 
 
+@dataclass
+class _RuleIndex:
+    """Normalized rules. The ones without a wildcard are found by length, not read one by one."""
+
+    plain: dict[int, dict[str, bool]] = field(default_factory=dict)  # length -> pattern -> allow?
+    globs: list[tuple[int, bool, str]] = field(default_factory=list)  # (length, allow?, pattern), longest first
+
+
+def _index_rules(rules: list[tuple[bool, str]]) -> _RuleIndex:
+    index = _RuleIndex()
+    for allow, pattern in dict.fromkeys(rules):
+        normalized = _normalize(pattern)
+        if not normalized.startswith(("/", "*")):
+            normalized = "/" + normalized
+        if "*" in normalized or normalized.endswith("$"):
+            index.globs.append((len(normalized), allow, normalized))
+        else:
+            same_length = index.plain.setdefault(len(normalized), {})
+            same_length[normalized] = allow or same_length.get(normalized, False)
+    index.globs.sort(reverse=True)
+    return index
+
+
 def is_allowed(robots: RobotsTxt, path: str, user_agent: str = "googlebot") -> bool:
     """RFC 9309 decision for ``path`` (path plus optional query) and ``user_agent``.
 
     ``user_agent`` "googlebot" falls back to "*"; "*" uses the "*" group only.
-    Percent-encoding is normalized on both sides before matching.
+    Percent-encoding is normalized on both sides before matching. The longest
+    matching pattern decides; of two as long, the one that allows.
     """
-    rules = _select_rules(robots, user_agent)
-    if not rules:
-        return True
+    index = robots._index.get(user_agent)
+    if index is None:
+        index = robots._index[user_agent] = _index_rules(_select_rules(robots, user_agent))
     target = _normalize(path if path.startswith("/") else "/" + path)
-    best_len = -1
-    best_allow = True
-    for allow, pattern in rules:
-        normalized = _normalize(pattern)
-        if not normalized.startswith("/") and not normalized.startswith("*"):
-            normalized = "/" + normalized
-        if not pattern_matches(normalized, target):
-            continue
-        length = len(normalized)
-        if length > best_len or (length == best_len and allow and not best_allow):
-            best_len, best_allow = length, allow
-    return best_allow if best_len >= 0 else True
+    best = (-1, True)
+    for length, patterns in index.plain.items():
+        if length <= len(target) and (allow := patterns.get(target[:length])) is not None:
+            best = max(best, (length, allow))
+    for length, allow, pattern in index.globs:
+        if (length, allow) <= best:
+            break
+        if pattern_matches(pattern, target):
+            best = (length, allow)
+            break
+    return best[1]
 
 
 def _looks_like_html(body: bytes) -> bool:
