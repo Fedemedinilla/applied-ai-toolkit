@@ -12,7 +12,7 @@ Offline, no key, from the repository root:
 
 ```sh
 npm ci
-npx vitest run content-forge                 # 90 tests, fake Anthropic API, no key
+npx vitest run content-forge                 # fake Anthropic API, no key
 npm run check                                # tsc --noEmit, strict
 node content-forge/cli.ts validate           # the example catalogue in content-forge/catalog/
 node content-forge/cli.ts stats              # pass rate per entity type and prompt version
@@ -112,7 +112,7 @@ Each run writes `_candidates/reports/<run>.json`, validated with zod when it is 
 | `test/rules-report.test.ts` | The cost curve for each card type, token exemption, the hand-written legendary, set order, keyword count, rule texts in every prompt; the output schema's lenient elements; the Wilson interval; pooling by version; unusable runs and unknown costs; reports whose numbers do not add up; invalid report files listed and not counted |
 | `test/cli.test.ts` | The whole loop through `runCli` (validate, generate, stats, promote, validate), with the generate output compared to the sample above; exit codes 1, 2 and 3; error output with codes only, also for an unexpected error; `cli.ts` run as a child process |
 
-90 tests, all offline. The fixture responses in `test/fixtures/responses/` are written by hand in the shape of a structured-output response, with candidates that are wrong on purpose. None is a recorded model response.
+All the tests run offline. The fixture responses in `test/fixtures/responses/` are written by hand in the shape of a structured-output response, with candidates that are wrong on purpose. None is a recorded model response.
 
 ## Layout
 
@@ -139,7 +139,7 @@ test/               Vitest suites, the fake API, fixture responses
 - **No real pass rate yet.** The prompt has not been run against the real API, so there is no measured pass rate, cost per run or latency. Every number in this README comes from the fixtures and the fake API.
 - **Validity is not quality.** A candidate can pass every check and still be dull, off-theme or a near copy of an existing card with another name. Duplicates are caught by id and by case-folded name only. The review between generate and promote is a person; there is no model judge.
 - **A batch cannot introduce a new token.** Candidates are judged one at a time, in the order the model returned them. A new token and the spell that summons it each fail without the other. The token has no summoner yet, and the spell summons a card that is not in the catalogue. Tokens are written by hand. More generally, of two candidates that conflict, the one returned first is kept.
-- **The cap holds per process.** The gateway's ledger here is its in-memory store, so the US$1 is per CLI run. Holding a monthly budget across runs needs the gateway's Postgres schema and an adapter, which neither folder has.
+- **The cap holds per process.** The gateway's ledger here is its in-memory store, so the US$1 is per CLI run. Holding a monthly budget across runs needs the gateway's Postgres store, which this folder does not use.
 - **One call per run, without streaming.** `--count` is capped at 8 so a batch fits in 16,000 output tokens with thinking; that fit was not measured. No Message Batches, since the gateway does not support them.
 - **No locking, no transaction.** Two promotes at the same time are not serialized. The hard-link write keeps a new file from overwriting one that appeared meanwhile, but a `--replace` race between two promotes is not covered. `--replace` re-checks the target and then renames over it, so a file a person marks hand-written in that window is replaced. New files use link(2), which some filesystems do not support. A promote that stops partway leaves the files it already moved in the catalogue.
-- Prices are the ones in `gateway/examples/live-call.ts`; check the current pricing page before relying on a computed cost.
+- Prices are the `PRICES` table in [`src/model.ts`](src/model.ts); check the current pricing page before relying on a computed cost.
