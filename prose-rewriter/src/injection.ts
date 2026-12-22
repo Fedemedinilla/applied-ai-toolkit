@@ -31,7 +31,8 @@ export const DATA_TAGS = ['texto', 'perfil'] as const satisfies readonly DataSou
  * a fullwidth or small variant, or an HTML entity (named or numeric, decimal or hex, escaped any
  * number of times, with `&amp;` or with the entity of a fullwidth or small `&`, with or without
  * its semicolon, as HTML5 reads `&lt` and `&#60`); its `/` as a fullwidth or division slash; its
- * letters as Cyrillic, Greek or Turkish look-alikes. The patterns read the text in NFKC and
+ * letters as Cyrillic, Greek or Turkish look-alikes; its `/` and its letters as entities too
+ * (`&lt;&#x2F;texto&gt;`, `</&#116;exto>`). The patterns read the text in NFKC and
  * without INVISIBLE characters, so each of these also counts written in a form NFKC folds (a
  * fullwidth `&`, `\uFF1B` or `\uFF16`, a fullwidth, mathematical or circled letter, a letter and
  * its combining mark), or with an invisible character inside. Matched case-insensitively, so the
@@ -40,9 +41,16 @@ export const DATA_TAGS = ['texto', 'perfil'] as const satisfies readonly DataSou
  */
 const AMP = String.raw`&(?:amp;?|#x0*ff06;?|#0*65286;?|#x0*fe60;?|#0*65120;?)*`;
 const LEAD = String.raw`<|\uFF1C|\uFE64|${AMP}(?:lt|#0*60|#x0*3c|#0*65308|#x0*ff1c|#0*65124|#x0*fe64);?`;
-const SLASH = String.raw`[\/\uFF0F\u2215\u2044]`;
 /** A numeric entity without its semicolon ends where its digits do: `&#620` is not `>`. */
-const CLOSE = String.raw`(?:>|\uFF1E|\uFE65|&(?:amp;?)*(?:gt;?|#0*62(?:;|(?!\d))|#x0*3e(?:;|(?![\da-f]))))`;
+const ENTITY_END = { decimal: String.raw`(?:;|(?!\d))`, hex: String.raw`(?:;|(?![\da-f]))` } as const;
+/** Any of `chars`, in either case, as a numeric entity. */
+const asEntity = (chars: string): string => {
+  const codes = [...new Set([...chars].flatMap((c) => [c, ...c.toLowerCase(), ...c.toUpperCase()]))].filter((c) => !/\p{M}/u.test(c)).map((c) => c.codePointAt(0) ?? 0);
+  return String.raw`${AMP}(?:#0*(?:${codes.join('|')})${ENTITY_END.decimal}|#x0*(?:${codes.map((n) => n.toString(16)).join('|')})${ENTITY_END.hex})`;
+};
+const SLASHES = '/\uFF0F\u2215\u2044';
+const SLASH = String.raw`(?:[${SLASHES}]|${asEntity(SLASHES)}|${AMP}(?:sol|frasl);)`;
+const CLOSE = String.raw`(?:>|\uFF1E|\uFE65|&(?:amp;?)*(?:gt;?|#0*62${ENTITY_END.decimal}|#x0*3e${ENTITY_END.hex}))`;
 const LOOKS: Readonly<Record<string, string>> = {
   t: 't\u0442\uFF54',
   e: 'e\u0435\u0451\uFF45',
@@ -55,8 +63,8 @@ const LOOKS: Readonly<Record<string, string>> = {
   i: 'i\u0456\u03B9\uFF49\u0131\u0130',
   l: 'l\u04CF\uFF4C',
 };
-/** A data tag's name, letter by letter, with look-alikes and `between` allowed between the letters. */
-const tagName = (name: string, between: string): string => [...name].map((c) => `[${LOOKS[c] ?? c}]`).join(between);
+/** A data tag's name, letter by letter, with look-alikes, entities and `between` allowed between the letters. */
+const tagName = (name: string, between: string): string => [...name].map((c) => `(?:[${LOOKS[c] ?? c}]|${asEntity(LOOKS[c] ?? c)})`).join(between);
 
 /** Patterns are case-insensitive and Unicode-aware; `(?!\p{L})` ends a word that may end in an accent. */
 const P = (source: string): RegExp => new RegExp(source, 'giu');
