@@ -66,6 +66,14 @@ function decoded(text: string): string {
   }
 }
 
+/**
+ * The paths that a specifier may name. import cuts the query and decodes `%2e`; require() reads every character as written, so
+ * `./ok.ts#/../../x.js` is `../x.js` there. The checker reads each of them, whatever the form of the import.
+ */
+function spellings(specifier: string): string[] {
+  return [...new Set([specifier, withoutQuery(specifier)].flatMap((s) => [s, decoded(s)]))];
+}
+
 function packageName(specifier: string): string {
   const parts = specifier.split('/');
   return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? specifier);
@@ -97,15 +105,17 @@ function urlPath(from: string, reference: string): string | null {
 }
 
 /**
- * The package behind a path or a query, as a bare specifier: `sdk/x.js` for `../node_modules/sdk/x.js`, `plain/../sdk/x.js`
- * and `sdk/x.js?url`. Null for a file of the repository, which `plain/../../x.js` is too.
+ * The package behind each path a specifier may name, as a bare specifier: `sdk/x.js` for `../node_modules/sdk/x.js`,
+ * `plain/../sdk/x.js` and `sdk/x.js?url`. Null stands for a file of the repository, which `plain/../../x.js` is too.
  */
-function packageBehind(from: string, specifier: string, kind: ModuleRef['kind']): string | null {
-  const bare = decoded(withoutQuery(specifier));
-  const path = kind === 'url' ? urlPath(from, specifier) : isPathLike(specifier) ? fromRoot(from, bare) : posix.normalize(`node_modules/${bare}`);
+function packagesBehind(from: string, specifier: string, kind: ModuleRef['kind']): (string | null)[] {
+  const paths =
+    kind === 'url' ? [urlPath(from, specifier)] : spellings(specifier).map((s) => (isPathLike(specifier) ? fromRoot(from, s) : posix.normalize(`node_modules/${s}`)));
   const folder = '/node_modules/';
-  const at = path === null ? -1 : `/${path}`.lastIndexOf(folder);
-  return path === null || at === -1 ? null : path.slice(at + folder.length - 1);
+  return paths.map((path) => {
+    const at = path === null ? -1 : `/${path}`.lastIndexOf(folder);
+    return path === null || at === -1 ? null : path.slice(at + folder.length - 1);
+  });
 }
 
 const INLINE_TYPES_NOTE = 'the module still runs; write import type to erase it';
@@ -120,36 +130,37 @@ const SOURCE_FOR_OUTPUT: Readonly<Record<string, readonly string[]>> = {
   '.js': ['.ts', '.tsx'],
   '.mjs': ['.mts'],
   '.cjs': ['.cts'],
-  '.jsx': ['.tsx'],
+  '.jsx': ['.tsx', '.ts'],
 };
 const BUNDLER_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
 
 /**
- * Every file a path may load, from the first step that finds any: the exact file with the source its `.js` is written for, the
- * types beside a `.js`, a missing extension, an index file. Two files can answer to one path, and the tools disagree on which.
- * With x.ts next to x.js, `./x.js` is x.js for Node and x.ts for tsc, and `./x` is x.js for Vite.
+ * Every file a path may load: the exact file, the source its `.js` is written for, a missing extension and an index file. More
+ * than one can answer, and the tools disagree on which. With x.ts next to x.js, `./x.js` is x.js for Node and x.ts for tsc, and
+ * `./x` is x.js for Vite. With a file called x beside them, tsc passes over it. The types beside a `.js` come last, because they
+ * stand for a file that is not there.
  */
 function loadable(path: string, files: FileSource): string[] {
   const ext = posix.extname(path);
   const stem = path.slice(0, path.length - ext.length);
-  const steps = [
-    [path, ...(SOURCE_FOR_OUTPUT[ext] ?? []).map((e) => stem + e)],
-    ext === '.js' ? [`${stem}.d.ts`] : [],
-    BUNDLER_EXTENSIONS.map((e) => path + e),
-    BUNDLER_EXTENSIONS.map((e) => `${path}/index${e}`),
-  ];
-  for (const step of steps) {
-    const found = step.filter((p) => files.isFile(p));
-    if (found.length > 0) return found;
-  }
-  return [];
+  const exact = files.isFile(path);
+  const found = exact ? [path] : [];
+  const add = (candidates: readonly string[]) => found.push(...candidates.filter((p) => files.isFile(p)));
+  add((SOURCE_FOR_OUTPUT[ext] ?? []).map((e) => stem + e));
+  // No tool looks further once a file with a code extension is there.
+  if (exact && BUNDLER_EXTENSIONS.includes(ext)) return found;
+  add(BUNDLER_EXTENSIONS.map((e) => path + e));
+  // join() and not a template: the root is '' or '.', and its index file is `index.ts`.
+  add(BUNDLER_EXTENSIONS.map((e) => posix.join(path, `index${e}`)));
+  if (found.length === 0 && ext === '.js') add([`${stem}.d.ts`]);
+  return found;
 }
 
-/** The files an import of a path may load. require() reads ? and # as part of the path, so both spellings are tried. */
+/** The files an import of a path may load. */
 function importTargets(from: string, specifier: string, files: FileSource): string[] {
   if (!isPathLike(specifier)) return [];
-  const named = [...new Set([specifier, withoutQuery(specifier)])].map((spelling) => target(from, spelling));
-  return [...new Set(named.flatMap((path) => (path === null ? [] : loadable(path, files))))];
+  const named = new Set(spellings(specifier).map((spelling) => target(from, spelling)));
+  return [...new Set([...named].flatMap((path) => (path === null ? [] : loadable(path, files))))];
 }
 
 /** The path a new URL() names, which is an asset or a folder and need not exist to be forbidden, and the files it may load. */
@@ -314,13 +325,14 @@ function forbiddenImport(
       const reached = isUrl ? urlTargets(current, specifier, files) : importTargets(current, specifier, files);
       // new URL('sdk/worker.js') is a path first. It is a package when no file answers to it, as in Vite.
       const isBare = !isPathLike(specifier) && (!isUrl || (!reached.some((p) => files.isFile(p)) && installed(current, packageName(specifier))));
-      const behind = packageBehind(current, specifier, ref.kind);
-      if (rule.specifiers.some((p) => (isBare && matchesSpecifier(specifier, p)) || (behind !== null && matchesSpecifier(behind, p)))) {
+      const behind = packagesBehind(current, specifier, ref.kind);
+      if (rule.specifiers.some((p) => (isBare && matchesSpecifier(specifier, p)) || behind.some((b) => b !== null && matchesSpecifier(b, p)))) {
         report({ ...at, rule: 'forbidden-import', reason: `${verb} ${specifier}, forbidden in group "${rule.group}"${typeNote(ref)}${via(chain)}` });
         continue;
       }
       if (isBare && !isUrl) {
-        if (!isBuiltin(specifier) && !external(specifier) && (behind === null || !installed(current, packageName(behind)))) {
+        const known = !behind.includes(null) && behind.some((b) => b !== null && installed(current, packageName(b)));
+        if (!isBuiltin(specifier) && !external(specifier) && !known) {
           report({ ...at, rule: 'unresolved-import', reason: `imports ${specifier}, which is not a built-in or an installed package; declare it in "external" if it is a virtual module${via(chain)}` });
         }
         continue;
@@ -353,10 +365,8 @@ function forbiddenImport(
 
 function singleImporter(rule: RuleOf<'single-importer'>, inGroup: readonly string[], get: Get, report: Report, configLabel: string): void {
   const allowed = globMatcher(rule.allow);
-  const isTarget = (from: string, specifier: string, kind: ModuleRef['kind'] = 'import') => {
-    const behind = packageBehind(from, specifier, kind);
-    return matchesSpecifier(specifier, rule.package) || (behind !== null && matchesSpecifier(behind, rule.package));
-  };
+  const isTarget = (from: string, specifier: string, kind: ModuleRef['kind'] = 'import') =>
+    [specifier, ...packagesBehind(from, specifier, kind)].some((s) => s !== null && matchesSpecifier(s, rule.package));
   const allowedSeen = new Set<string>();
   for (const path of inGroup) {
     const file = get(path);
