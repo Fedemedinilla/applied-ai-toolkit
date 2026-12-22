@@ -111,7 +111,7 @@ Each run writes `_candidates/reports/<run>.json`, validated with zod when it is 
 | `test/promote-race.test.ts` | A target that changes between the check and the write: a new file that appeared, and a generated target marked hand-written, each stopping promote with the file named and the count already moved |
 | `test/rules-report.test.ts` | The cost curve for each card type, token exemption, the hand-written legendary, set order, keyword count, rule texts in every prompt; the output schema's lenient elements; the Wilson interval; pooling by version; unusable runs and unknown costs; reports whose numbers do not add up; invalid report files listed and not counted |
 | `test/cli.test.ts` | The whole loop through `runCli` (validate, generate, stats, promote, validate), with the generate output compared to the sample above; exit codes 1, 2 and 3; error output with codes only, also for an unexpected error; `cli.ts` run as a child process |
-| `test/security-terminal-output.test.ts` | Terminal escape sequences in an id, an unknown key, a file name, a prompt version and a rule name, printed as text by `validate`, `promote` and `stats` |
+| `test/security-terminal-output.test.ts` | Terminal escape sequences in an id, an unknown key, a file name, a prompt version and a rule name, printed as text by `validate`, `promote` and `stats`; a line break in an id or a key, which stays inside the line of its problem |
 
 All the tests run offline. The fixture responses in `test/fixtures/responses/` are written by hand in the shape of a structured-output response, with candidates that are wrong on purpose. None is a recorded model response.
 
