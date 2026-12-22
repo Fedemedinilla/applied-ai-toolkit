@@ -106,6 +106,8 @@ export function applyDirectives(
   for (const issue of issues) problem(issue.kind === 'invalid' ? 'SUP-03' : 'SUP-02', issue, issue.why);
 
   const ranges: Range[] = [];
+  /** The ranges a finding is looked up in, by rule. An id written twice in one directive adds none: the first takes it. */
+  const byRule = new Map<string, Range[]>();
   const open: Range[] = [];
   for (const d of directives) {
     if (d.kind === 'enable') {
@@ -129,6 +131,9 @@ export function applyDirectives(
         const [from, to] = d.kind === 'disable' ? [d.end, Infinity] : (d.nextLine ?? [d.end, d.end]);
         const range: Range = { id, from, to, directive: d, used: false };
         ranges.push(range);
+        const same = byRule.get(id);
+        if (same === undefined) byRule.set(id, [range]);
+        else if (same.at(-1)?.directive !== d) same.push(range);
         if (d.kind === 'disable') open.push(range);
       }
     }
@@ -141,8 +146,8 @@ export function applyDirectives(
     // directive written for that sentence, with its reason, is the one used. Two ranges of the same
     // width, such as two disables left open to the end, credit the first, as written.
     let range: Range | undefined;
-    for (const r of ranges) {
-      if (r.id !== f.ruleId || f.start < r.from || f.start >= r.to) continue;
+    for (const r of byRule.get(f.ruleId) ?? []) {
+      if (f.start < r.from || f.start >= r.to) continue;
       if (range === undefined || r.to - r.from < range.to - range.from) range = r;
     }
     if (!range) {

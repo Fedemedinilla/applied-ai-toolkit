@@ -325,7 +325,7 @@ function main(): number {
     out = runs
       .map(({ file, result }) => {
         const rows = [...result.findings, ...(result.directiveProblems ?? [])];
-        const width = Math.max(0, ...rows.map((f) => location(file, f).length));
+        const width = rows.reduce((max, f) => Math.max(max, location(file, f).length), 0);
         const prefix = single ? '' : `${file}: `;
         return rows.map((f) => `${formatFinding(file, f, width)}\n`).join('') + `${prefix}${summary(result)}\n`;
       })

@@ -163,10 +163,11 @@ export function maskMarkdown(source: string, options: MaskOptions = {}): Markdow
   const commentSource = current();
   const comments: RegExpExecArray[] = [];
   const commentRe = new RegExp(HTML_COMMENT.source, HTML_COMMENT.flags);
+  let nextSpan = 0;
   for (let m = commentRe.exec(commentSource); m !== null; m = commentRe.exec(commentSource)) {
-    const at = m.index;
-    const span = codeSpans.find(([a, b]) => a < at && at < b);
-    if (span) commentRe.lastIndex = span[1];
+    while ((codeSpans[nextSpan]?.[1] ?? Infinity) <= m.index) nextSpan++;
+    const span = codeSpans[nextSpan];
+    if (span && span[0] < m.index) commentRe.lastIndex = span[1];
     else comments.push(m);
   }
   for (const m of comments) {
@@ -312,15 +313,23 @@ export function maskMarkdown(source: string, options: MaskOptions = {}): Markdow
 function maskInlineCode(text: string, mask: (start: number, end: number) => void): Array<[number, number]> {
   const spans: Array<[number, number]> = [];
   const runs = [...text.matchAll(/`+/gu)];
+  // The next run of the same length, found for every run in one pass from the last one back.
+  const nextSame: number[] = [];
+  const latest = new Map<number, number>();
+  for (let i = runs.length - 1; i >= 0; i--) {
+    const length = runs[i]?.[0].length ?? 0;
+    nextSame[i] = latest.get(length) ?? -1;
+    latest.set(length, i);
+  }
   for (let i = 0; i < runs.length; i++) {
     const open = runs[i];
-    if (!open) continue;
-    const close = runs.slice(i + 1).find((r) => r[0].length === open[0].length);
-    if (!close) continue;
+    const closeAt = nextSame[i] ?? -1;
+    const close = runs[closeAt];
+    if (!open || !close) continue;
     if (/\n[ \t]*\n/u.test(text.slice(open.index, close.index))) continue;
     mask(open.index, close.index + close[0].length);
     spans.push([open.index, close.index + close[0].length]);
-    i = runs.indexOf(close);
+    i = closeAt;
   }
   return spans;
 }
@@ -341,17 +350,26 @@ export function blockSentences(view: MarkdownView): Span[] {
     while (end > start && /\s/u.test(view.text[end - 1] ?? '')) end--;
     if (start < end) out.push({ start, end, text: view.text.slice(start, end) });
   };
+  // Blocks, sentences and code spans are all in order, so each span and each character is read once.
+  let next = 0;
   for (const b of view.blocks) {
     for (const s of splitSentences(view.text.slice(b.start, b.end))) {
       let start = s.start + b.start;
       const end = s.end + b.start;
-      for (const [codeStart] of view.code) {
-        if (codeStart <= start || codeStart >= end) continue;
-        const before = view.text.slice(start, codeStart);
-        if (/[.!?…]["”’»)]*\s+$/u.test(before)) {
-          push(start, codeStart);
-          start = codeStart;
+      let read = start;
+      // What the text read so far ends in: terminal punctuation and closing marks, then spaces, or neither.
+      let tail: 'closed' | 'spaced' | 'open' = 'open';
+      for (let code = view.code[next]; code !== undefined && code[0] < end; code = view.code[++next]) {
+        if (code[0] <= start) continue;
+        for (; read < code[0]; read++) {
+          const ch = view.text[read] ?? '';
+          if (/\s/u.test(ch)) tail = tail === 'open' ? 'open' : 'spaced';
+          else if (!(tail === 'closed' && '"”’»)'.includes(ch))) tail = '.!?…'.includes(ch) ? 'closed' : 'open';
         }
+        if (tail !== 'spaced') continue;
+        push(start, code[0]);
+        start = code[0];
+        tail = 'open';
       }
       push(start, end);
     }
