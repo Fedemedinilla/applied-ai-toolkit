@@ -17,7 +17,7 @@ I extracted it from the assistant demo on [federicomedinilla.com](https://federi
 From the repository root, offline:
 
 ```sh
-npx vitest run grounded-assistant   # 283 tests on 2026-12-22, no key
+npx vitest run grounded-assistant   # 319 tests on 2026-12-22, no key
 npm run check                       # tsc --noEmit, strict
 ```
 
