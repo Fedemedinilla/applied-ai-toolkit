@@ -64,6 +64,18 @@ class ExcludedSubdomainTest(unittest.TestCase):
         sc.routes[f"{OUT}/"] = Route(200, HTML, small_home())
         self.assertEqual(self._run(sc).code, 10)
 
+    def test_a_host_under_it_that_is_no_valid_name_gets_no_request_either(self) -> None:
+        # A browser and the DNS accept these names, and the site chooses them.
+        for label in ("a_b", "-x", "x-", "b.a_b", "a_b.c"):
+            with self.subTest(label=label):
+                there = f"https://{label}.campus.colegio.test"
+                sc = school_scenario()
+                sc.routes[f"{BASE}/robots.txt"] = Route(200, TEXT, f"User-agent: *\nSitemap: {there}/sitemap.xml\n".encode())
+                sc.routes[f"{there}/sitemap.xml"] = Route(200, XML, b"<urlset></urlset>")
+                r = self._run(sc)
+                self.assertEqual([u for u in r.site_urls if "campus" in u], [])
+                self.assertIn(b'"motivo": "excluded"', r.evidence["alcance.json"])
+
     def test_control_the_site_itself_is_measured_as_before(self) -> None:
         listed = run_e2e(school_scenario(), default_apis(), exclude="campus.colegio.test\n")
         plain = run_e2e(school_scenario(), default_apis())
