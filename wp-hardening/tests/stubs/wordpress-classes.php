@@ -43,9 +43,17 @@ final class WP_User
     }
 }
 
+/** Like core's: set_404() keeps the feed flag and the posts the query already read. */
 final class WP_Query
 {
     public bool $is404 = false;
+
+    public bool $is_feed = false;
+
+    /** @var list<mixed> */
+    public array $posts = [];
+
+    public int $post_count = 0;
 
     public function set_404(): void
     {
