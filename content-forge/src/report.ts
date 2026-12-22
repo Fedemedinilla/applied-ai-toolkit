@@ -11,6 +11,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { printable } from './catalog.ts';
 import { parseJson, reportsDir } from './files.ts';
 import { ENTITY_NAMES } from './schemas.ts';
 
@@ -163,10 +164,6 @@ export async function loadReports(dir: string): Promise<LoadedReports> {
 
 const pct = (x: number): string => `${(x * 100).toFixed(0)}%`;
 
-/** C0 and C1 control characters, shown escaped: a report's text can quote what the model wrote. */
-const printable = (line: string): string =>
-  line.replace(/[\u0000-\u001f\u007f-\u009f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
-
 export function formatRun(r: RunReport): string[] {
   return runLines(r).map(printable);
 }
@@ -196,5 +193,5 @@ export function formatStats(stats: readonly VersionStats[]): string[] {
     const [lo, hi] = s.interval;
     const rules = s.topRules.length === 0 ? '' : `; rules broken: ${s.topRules.map(([id, n]) => `${id} ${n}`).join(', ')}`;
     return `${s.entity} ${s.promptVersion}: ${s.accepted}/${s.requested} = ${pct(s.passRate)} (95% CI ${pct(lo)} to ${pct(hi)}) over ${s.runs} run(s), ${s.failedRuns} unusable; rejected at schema ${s.byStage.schema}, rules ${s.byStage.rules}, references ${s.byStage.references}${rules}`;
-  });
+  }).map(printable);
 }
