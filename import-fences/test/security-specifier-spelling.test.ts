@@ -73,6 +73,21 @@ describe('a package or a file named through a path', () => {
     for (const s of ['plain/../../server/db.ts', 'plain/%2e%2e/%2e%2e/server/db.ts']) expect(rules({ ...files, 'web/a.ts': `import x from '${s}';` }, byName), s).toHaveLength(1);
   });
 
+  it('reads the path as require() does too, where ?, # and % are characters of a folder name', () => {
+    for (const s of ['./ok.ts#/../../node_modules/sdk/index.js', './ok.ts?/../../node_modules/sdk/index.js', 'plain/#/../../sdk', 'plain/%2e%2e/../../sdk']) {
+      expect(rules({ ...files, 'web/ok.ts': '', 'web/a.cjs': `require('${s}');` }, byName), s).toEqual(['forbidden-import']);
+      expect(rules({ ...files, 'web/ok.ts': '', 'web/a.cjs': `module.exports = require('${s}');` }, single), s).toEqual(['no-reexport', 'single-importer']);
+    }
+    // This one climbs out of node_modules, to a file that the walk does not follow.
+    expect(rules({ ...files, 'web/a.cjs': "require('plain/#/../../../server/db.cjs');", 'server/db.cjs': '' }, byName)).toEqual(['unresolved-import']);
+  });
+
+  it('reads a percent-encoded path as import does, also when a file has the encoded name', () => {
+    const encoded = { ...files, 'web/a.ts': "import './%2e%2e/server/db.ts';" };
+    expect(rules(encoded)).toEqual(['forbidden-import']);
+    expect(rules({ ...encoded, 'web/%2e%2e/server/db.ts': '' })).toEqual(['forbidden-import']);
+  });
+
   it('still reports a path under node_modules that a rule forbids as a path', () => {
     const byPath = { groups: { web }, rules: [{ ...fence, paths: ['node_modules/sdk/**'] }] };
     expect(rules({ ...files, 'web/a.ts': "import x from '../node_modules/sdk/index.js';" }, byPath)).toEqual(['forbidden-import']);
@@ -104,6 +119,22 @@ describe('a specifier that two files answer to', () => {
     expect(places(run(files, config))).toEqual(['shared/index.js:1 forbidden-import']);
   });
 
+  it('./x with a file called x and x.ts on disk: tsc compiles x.ts', () => {
+    const files = { 'web/a.ts': "import '../shared/x';", 'shared/x': '', 'shared/x.ts': crossing, 'server/db.ts': '' };
+    expect(places(run(files, config))).toEqual(['shared/x.ts:1 forbidden-import']);
+  });
+
+  it('./x.jsx with x.jsx and x.ts on disk: tsc compiles x.ts', () => {
+    const files = { 'web/a.ts': "import '../shared/x.jsx';", 'shared/x.jsx': '', 'shared/x.ts': crossing, 'server/db.ts': '' };
+    expect(places(run(files, config))).toEqual(['shared/x.ts:1 forbidden-import']);
+  });
+
+  it('./x with x.ts and an x folder on disk: ./x/ is the folder for every tool, and so is ./x for require()', () => {
+    const files = { 'shared/x.ts': '', 'shared/x/index.js': "require('../../server/db.ts');", 'server/db.ts': '' };
+    expect(places(run({ ...files, 'web/a.ts': "import '../shared/x/';" }, config))).toEqual(['shared/x/index.js:1 forbidden-import']);
+    expect(places(run({ ...files, 'web/a.cjs': "require('../shared/x');" }, config))).toEqual(['shared/x/index.js:1 forbidden-import']);
+  });
+
   it('is one violation when both files are forbidden, and leaves out the types beside a .js file', () => {
     expect(places(run({ 'web/a.ts': "import '../server/db.js';", 'server/db.js': '', 'server/db.ts': '' }, config))).toEqual(['web/a.ts:1 forbidden-import']);
     expect(rules({ 'web/a.ts': "import '../shared/x.js';", 'shared/x.js': '', 'shared/x.d.ts': "import { Db } from '../server/db.ts';", 'server/db.ts': '' })).toEqual([]);
@@ -129,5 +160,32 @@ describe('? and # in a specifier', () => {
     expect(rules(files)).toEqual(['unresolved-import']);
     const { user, system } = process.cpuUsage(before);
     expect((user + system) / 1000).toBeLessThan(1000);
+  });
+});
+
+/** On disk, because an in-memory tree has no file at `/index.ts` or `./index.ts` and hides a wrong path. */
+describe('the root folder named by its path', () => {
+  const tree = (name: string, files: Record<string, string>) => {
+    for (const [path, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, name, path)), { recursive: true });
+      writeFileSync(join(root, name, path), content);
+    }
+    return diskSource(join(root, name));
+  };
+  const load = { import: "import '..';", url: "new Worker(new URL('..', import.meta.url));" };
+
+  it('is its index file, whose imports are followed', () => {
+    for (const [name, code] of Object.entries(load)) {
+      const source = tree(`follow-${name}`, { 'web/a.ts': code, 'index.ts': "import './server/db.ts';", 'server/db.ts': '' });
+      expect(places(check(parseConfig(config), source).violations), name).toEqual(['index.ts:1 forbidden-import']);
+    }
+  });
+
+  it('is forbidden when its index file is', () => {
+    for (const [name, code] of Object.entries(load)) {
+      const source = tree(`forbid-${name}`, { 'web/a.ts': code, 'index.ts': '' });
+      const byIndex = parseConfig({ groups: { web }, rules: [{ ...fence, paths: ['index.ts'] }] });
+      expect(places(check(byIndex, source).violations), name).toEqual(['web/a.ts:1 forbidden-import']);
+    }
   });
 });
