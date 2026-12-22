@@ -19,7 +19,7 @@ import { ALLOWED_MONEY, foldKeepingLength, SALON_SERVICES, SALON_STAFF, serviceN
  * as 1,600,000, which killed a true reply. The sentence's own full stop is trimmed first.
  */
 function toAmount(raw: string): number {
-  let s = raw.replace(/[^\d.,]/g, '').replace(/[.,]+$/, '');
+  let s = raw.replace(/[^\d.,]/g, '').replace(/(?<![.,])[.,]+$/, '');
   const dec = /,(\d{1,2})$/.exec(s);
   if (dec) s = s.slice(0, -dec[0].length);
   const whole = Number(s.replace(/[.,]/g, '') || '0');
@@ -29,7 +29,7 @@ function toAmount(raw: string): number {
 /** English: either separator with one or two digits at the end is decimals; "$16k" is 16,000. */
 function toAmountEn(raw: string): number {
   const thousands = /k$/i.test(raw.trim());
-  let s = raw.replace(/[^\d.,]/g, '').replace(/[.,]+$/, '');
+  let s = raw.replace(/[^\d.,]/g, '').replace(/(?<![.,])[.,]+$/, '');
   const dec = /[.,](\d{1,2})$/.exec(s);
   if (dec) s = s.slice(0, -dec[0].length);
   const whole = Number(s.replace(/[.,]/g, '') || '0');
@@ -92,7 +92,7 @@ export function quantityMentioned(reply: string, lang: Lang = 'es'): number {
   // A digit: never inside a figure, an hour or a date, and only before "x", "people" or a plural
   // noun, or after "los", "las", "the", "por" or "for".
   for (const m of folded.matchAll(/(?<![\d$.,:/])(1\d|20|[2-9])(?![\d:/]|[.,]\d)/g)) {
-    const [, before2 = '', before = ''] = /(?:(\p{L}+)\s+)?(\p{L}+)\s*$/u.exec(folded.slice(0, m.index)) ?? [];
+    const [, before2 = '', before = ''] = /(?:(?<!\p{L})(\p{L}+)\s+)?(?<!\p{L})(\p{L}+)\s*$/u.exec(folded.slice(0, m.index)) ?? [];
     const after = /^\s*(\p{L}+(?:'s)?)/u.exec(folded.slice(m.index + m[0].length))?.[1] ?? '';
     const hour = before === 'las' || before === 'la' ? HOUR_AFTER_ARTICLE.test(before2) : NOT_BEFORE.has(before);
     if (hour || TIME_UNIT.test(after) || NOT_A_NOUN.has(after)) continue;
@@ -114,7 +114,7 @@ function figuresIn(reply: string, lang: Lang): Figure[] {
     .filter((m) => /\d/.test(m[0]))
     // Without the punctuation the pattern swallows after the number: in "A $24,000, B $38,000" the
     // swallowed comma made B read as a price stated before its name.
-    .map((m) => ({ at: m.index, raw: m[0].replace(/[.,]+$/, ''), n: (lang === 'en' ? toAmountEn : toAmount)(m[0]) }));
+    .map((m) => ({ at: m.index, raw: m[0].replace(/(?<![.,])[.,]+$/, ''), n: (lang === 'en' ? toAmountEn : toAmount)(m[0]) }));
 }
 
 /** The rows a reply shows, as uses: each price as many times as it is written, named or multiplied. */
@@ -188,16 +188,21 @@ export function misstatedRows(text: string, lang: Lang = 'es'): Service[] {
   const found = figures.map((f) => f.n);
   const qty = quantityMentioned(reply, lang);
   const joined = (a: Mention, b: Mention) => JOINER.test(phrase(folded.slice(a.end, b.start)));
+  const uses = shownRows(reply, found, lang);
+  const cap = Math.max(...found);
+  // The sums of every other row shown, once per price: a reply can hold dozens of totals to check.
+  const others = new Map<number, Set<number>>();
+  const sumsBeside = (p: number): Set<number> => {
+    const own = uses.indexOf(p);
+    const sums = others.get(p) ?? reachable(uses.filter((_, k) => k !== own), cap);
+    others.set(p, sums);
+    return sums;
+  };
   const out: Service[] = [];
   for (const [i, m] of mentions.entries()) {
     const p = m.service.price;
     const multiple = (n: number) => n === p || (n % p === 0 && n / p >= 2 && n / p <= qty);
-    const total = (n: number) => {
-      const uses = shownRows(reply, found, lang);
-      const own = uses.indexOf(p);
-      if (own >= 0) uses.splice(own, 1);
-      return multiple(n) || (n > p && reachable(uses, n).has(n - p));
-    };
+    const total = (n: number) => multiple(n) || (n > p && sumsBeside(p).has(n - p));
     const before = mentions[i - 1];
     const after = mentions[i + 1];
     const inGroup = (before !== undefined && joined(before, m)) || (after !== undefined && joined(m, after));
@@ -241,7 +246,7 @@ export function cardInWords(card: Card, lang: Lang): string {
 export function moneyToEn(reply: string): string {
   return reply.replace(MONEY_EN, (m) => {
     if (!/\d/.test(m)) return m;
-    const tail = /k$/i.test(m) ? '' : (/[.,]+$/.exec(m)?.[0] ?? '');
+    const tail = /k$/i.test(m) ? '' : (/(?<![.,])[.,]+$/.exec(m)?.[0] ?? '');
     return pesosEn(toAmountEn(m)) + tail;
   });
 }
@@ -268,5 +273,5 @@ export function withoutControls(reply: string): string {
 
 /** Links and schemes out of the prose: the address is written as plain text, never a link. */
 export function plainText(s: string): string {
-  return s.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/https?:\/\//gi, '').replace(/\bwww\./gi, '');
+  return s.replace(/\[([^[\]]+)\]\([^)]*\)/g, '$1').replace(/https?:\/\//gi, '').replace(/\bwww\./gi, '');
 }
