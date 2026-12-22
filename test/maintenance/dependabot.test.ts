@@ -165,4 +165,14 @@ describe('the installs of the workflows that publish', () => {
       .flatMap((job) => installsOf(job.text).filter((command) => !/ --ignore-scripts\b/.test(command)).map((command) => `${job.name}: ${command}`));
     expect(scripted).toEqual([]);
   });
+
+  // npm also takes the flag with a value, a repeated flag, and the variable in any letter case, set
+  // in a step or before the command. So only the spellings in use pass, and any other one fails.
+  it.each(['release.yml', 'pages.yml'])('have nothing in %s that turns install scripts on again', (file) => {
+    const settings = jobsOf(file).flatMap((job) =>
+      expand(job.text).split(/\n|&&|;/).flatMap((line) => /[\w-]*ignore[-_]scripts.*/i.exec(line)?.[0].trim() ?? []));
+    expect(settings.length).toBeGreaterThan(0);
+    const inUse = /^(?:--ignore-scripts(?: --no-audit| --no-fund)*|NPM_CONFIG_IGNORE_SCRIPTS: 'true')$/;
+    expect(settings.filter((setting) => !inUse.test(setting))).toEqual([]);
+  });
 });
