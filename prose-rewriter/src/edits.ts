@@ -72,7 +72,7 @@ function isUppercaseLetter(ch: string | undefined): boolean {
  * "John F. Kennedy", "el señor J. Pérez") unless one of LETTER_NAMES comes before it: then it is a
  * letter used as a name ("plan B.", "vitamina C.") and closes.
  */
-function abbreviationKind(token: string, previousWord: string): 'holds' | 'closes' | 'none' {
+function abbreviationKind(token: string, previousWord: () => string): 'holds' | 'closes' | 'none' {
   const bare = token.replace(/\.$/u, '').toLowerCase();
   if (ABBREVIATIONS.has(bare)) return 'holds';
   if (CLOSING_ABBREVIATIONS.has(bare)) return 'closes';
@@ -80,9 +80,20 @@ function abbreviationKind(token: string, previousWord: string): 'holds' | 'close
     return /\p{Ll}/u.test(token) || /^(?:\p{L}\.)+\p{L}$/u.test(token) ? 'holds' : 'closes';
   }
   if (/^\p{Lu}$/u.test(token)) {
-    return LETTER_NAMES.has(previousWord.toLowerCase()) ? 'closes' : 'holds';
+    return LETTER_NAMES.has(previousWord().toLowerCase()) ? 'closes' : 'holds';
   }
   return 'none';
+}
+
+/** Where the run of characters that match `kind` and end at `end` starts, looking no further back than `from`. */
+function runStart(text: string, from: number, end: number, kind: RegExp): number {
+  let i = end;
+  while (i > from) {
+    const size = i - 2 >= from && (text.codePointAt(i - 2) ?? 0) > 0xffff ? 2 : 1;
+    if (!kind.test(text.slice(i - size, i))) break;
+    i -= size;
+  }
+  return i;
 }
 
 /** Whether the next word after `from` starts in uppercase, past spaces and opening punctuation. */
@@ -136,10 +147,11 @@ function splitSpans(text: string): Span[] {
         continue;
       }
       if (ch === '.') {
-        const head = text.slice(start, i);
-        const token = /([\p{L}.]+)$/u.exec(head)?.[1] ?? '';
-        const previousWord = /(\p{L}+)\P{L}*$/u.exec(head.slice(0, head.length - token.length))?.[1] ?? '';
-        const kind = token === '' ? 'none' : abbreviationKind(token, previousWord);
+        const from = runStart(text, start, i, /[\p{L}.]/u);
+        const kind = from === i ? 'none' : abbreviationKind(text.slice(from, i), () => {
+          const end = runStart(text, start, from, /\P{L}/u);
+          return text.slice(runStart(text, start, end, /\p{L}/u), end);
+        });
         if (kind === 'holds' || (kind === 'closes' && !nextWordIsCapitalized(text, j))) {
           i = j;
           continue;
