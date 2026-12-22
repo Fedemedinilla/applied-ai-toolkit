@@ -70,6 +70,41 @@ interface Range {
   used: boolean;
 }
 
+/** The ranges of one rule, in the two forms a finding can be looked up in. */
+interface RuleRanges {
+  /**
+   * The disables, in the order of the text. An enable closes every disable of the rule that is open, so
+   * the ends are in order too, and of the disables around a finding the last to start is the narrowest.
+   */
+  disables: Range[];
+  /** The first disable-next-line of each line, by the offset where that line starts. */
+  nextLine: Map<number, Range>;
+}
+
+/**
+ * The narrowest range around a finding that starts at `at`, on the line that starts at `lineStart`.
+ * `firstOpen` is the first disable that nothing closes: those are all alike, and the first one written counts.
+ */
+function narrowest(ranges: RuleRanges | undefined, firstOpen: Range | undefined, at: number, lineStart: number): Range | undefined {
+  if (ranges === undefined) return undefined;
+  // How many disables start at or before the finding: the last of them is the narrowest that can hold it.
+  const { disables } = ranges;
+  let lo = 0;
+  let hi = disables.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if ((disables[mid]?.from ?? 0) <= at) lo = mid + 1;
+    else hi = mid;
+  }
+  const last = disables[lo - 1];
+  const disable = last === undefined || at >= last.to ? undefined : last.to === Infinity ? firstOpen : last;
+  const line = ranges.nextLine.get(lineStart);
+  if (line === undefined || at >= line.to) return disable;
+  if (disable === undefined) return line;
+  const wider = disable.to - disable.from - (line.to - line.from);
+  return wider > 0 || (wider === 0 && line.directive.start < disable.directive.start) ? line : disable;
+}
+
 /**
  * Applies the directives to the findings of one document. `rules` are the rules that ran;
  * `source` is the input and `starts` its line starts, for the positions of the problems.
@@ -105,19 +140,20 @@ export function applyDirectives(
   };
   for (const issue of issues) problem(issue.kind === 'invalid' ? 'SUP-03' : 'SUP-02', issue, issue.why);
 
+  // A text can hold tens of thousands of directives and ids, so each step looks up one rule, never every range.
   const ranges: Range[] = [];
   /** The ranges a finding is looked up in, by rule. An id written twice in one directive adds none: the first takes it. */
-  const byRule = new Map<string, Range[]>();
-  const open: Range[] = [];
+  const byRule = new Map<string, RuleRanges>();
+  /** The disables that no enable has closed yet, by rule. */
+  const open = new Map<string, Range[]>();
   for (const d of directives) {
     if (d.kind === 'enable') {
-      const closing = d.ids.length === 0 ? [...open] : d.ids.flatMap((id) => open.filter((r) => r.id === id));
       for (const id of d.ids) {
-        if (!open.some((r) => r.id === id)) problem('SUP-03', d, `no slop-lint-disable of ${id} is open here`);
+        if (!open.has(id)) problem('SUP-03', d, `no slop-lint-disable of ${id} is open here`);
       }
-      for (const range of closing) {
-        range.to = d.start;
-        open.splice(open.indexOf(range), 1);
+      for (const id of d.ids.length === 0 ? [...open.keys()] : new Set(d.ids)) {
+        for (const range of open.get(id) ?? []) range.to = d.start;
+        open.delete(id);
       }
       continue;
     }
@@ -131,10 +167,16 @@ export function applyDirectives(
         const [from, to] = d.kind === 'disable' ? [d.end, Infinity] : (d.nextLine ?? [d.end, d.end]);
         const range: Range = { id, from, to, directive: d, used: false };
         ranges.push(range);
-        const same = byRule.get(id);
-        if (same === undefined) byRule.set(id, [range]);
-        else if (same.at(-1)?.directive !== d) same.push(range);
-        if (d.kind === 'disable') open.push(range);
+        const same = byRule.get(id) ?? { disables: [], nextLine: new Map<number, Range>() };
+        byRule.set(id, same);
+        if (d.kind === 'disable-next-line') {
+          if (!same.nextLine.has(from)) same.nextLine.set(from, range);
+          continue;
+        }
+        if (same.disables.at(-1)?.directive !== d) same.disables.push(range);
+        const stillOpen = open.get(id);
+        if (stillOpen === undefined) open.set(id, [range]);
+        else stillOpen.push(range);
       }
     }
   }
@@ -145,11 +187,7 @@ export function applyDirectives(
     // With nested disables of one rule, the innermost (narrowest) range takes the finding, so the
     // directive written for that sentence, with its reason, is the one used. Two ranges of the same
     // width, such as two disables left open to the end, credit the first, as written.
-    let range: Range | undefined;
-    for (const r of byRule.get(f.ruleId) ?? []) {
-      if (f.start < r.from || f.start >= r.to) continue;
-      if (range === undefined || r.to - r.from < range.to - range.from) range = r;
-    }
+    const range = narrowest(byRule.get(f.ruleId), open.get(f.ruleId)?.[0], f.start, starts[f.line - 1] ?? 0);
     if (!range) {
       kept.push(f);
       continue;
