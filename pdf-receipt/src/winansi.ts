@@ -121,6 +121,7 @@ export function toWinAnsiParagraphs(value: string): { paragraphs: string[]; drop
   const parts = value.normalize('NFC').split(LINE_BREAK).map(sanitizeRun);
   const paragraphs = parts.map((p) => p.text);
   while (paragraphs.length > 0 && paragraphs[paragraphs.length - 1] === '') paragraphs.pop();
-  while (paragraphs.length > 0 && paragraphs[0] === '') paragraphs.shift();
-  return { paragraphs, dropped: parts.reduce((n, p) => n + p.dropped, 0) };
+  let first = 0;
+  while (first < paragraphs.length && paragraphs[first] === '') first++;
+  return { paragraphs: paragraphs.slice(first), dropped: parts.reduce((n, p) => n + p.dropped, 0) };
 }
