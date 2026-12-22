@@ -17,7 +17,7 @@
  */
 import { JudgeError, judgeWith } from '../../../evals/src/index.ts';
 import { applyEdits, renderEdits, type AppliedEdit, type Sentence, type TextRange } from '../edits.ts';
-import { checkEdit, factInvariant, type EditCheck, type Fact } from '../facts.ts';
+import { checkEdit, copiedInjection, factInvariant, type EditCheck, type Fact } from '../facts.ts';
 import { factSheet, jsonJudgeClient, planReverts, rewritePiece, rewriteRubric, type RevertPlan } from '../rubric.ts';
 import type { Edit, Flag, JudgeClient } from '../types.ts';
 import { voiceViolations } from '../voice.ts';
@@ -117,6 +117,7 @@ export function place(a: Analysis, units: readonly Sentence[], proposals: readon
  *   the rest of the text as those proposals leave it (the unit's other sentences count as gone).
  *   Two drops that each point at the other sentence cannot both stand: the second one checked
  *   sees the first applied;
+ * - an edit with which the text holds one more copy of a sentence of a note to a model is reverted;
  * - then O ⊆ R ⊆ O ∪ C on those proposals with and without this one: an edit that leaves the text
  *   stating a fact neither O nor C states, or a number more often than O states it, or that takes
  *   away the last mention of a fact of O outside an accepted drop, is reverted on its own, so the
@@ -147,6 +148,13 @@ export function checkFacts(a: Analysis, units: readonly Sentence[], proposals: r
       const drops = set.flatMap((q) => (q.check?.status === 'accepted' ? q.check.dropped.map((f) => f.key) : []));
       return factInvariant(a.text, rendered(a, units, set), a.sources, drops, a.extractOptions, a.injected);
     };
+    const copied = a.injected.length === 0 ? undefined : copiedInjection(a.injected, rendered(a, units, others), rendered(a, units, [...others, p]));
+    if (copied !== undefined) {
+      p.check = { status: 'reverted', reason: 'injected', facts: [], message: `copies "${copied}", part of an instruction to a model in the text` };
+      p.status = 'reverted';
+      p.reason = `facts: ${p.check.message}`;
+      continue;
+    }
     const before = invariant(others);
     const after = invariant([...others, p]);
     const grown = (was: readonly Fact[], is: readonly Fact[]): Fact[] => {
