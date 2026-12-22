@@ -7,7 +7,7 @@ An escape-first Markdown renderer for model replies that a chat widget shows wit
 From the repository root, offline:
 
 ```sh
-npx vitest run safe-markdown   # 105 tests on 2026-12-22
+npx vitest run safe-markdown   # 107 tests on 2026-12-22
 npm run check                  # tsc --noEmit, strict
 ```
 
