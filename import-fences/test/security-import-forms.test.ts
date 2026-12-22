@@ -19,6 +19,16 @@ describe('a type assertion around an import does not hide it', () => {
     expect(specifiers(created)).toEqual([['import', 'node:module'], ['require', 'sdk']]);
   });
 
+  it('sees new URL() and a createRequire() namespace called through an assertion', () => {
+    for (const callee of ['(URL as any)', 'URL!', '(URL)', '(<any>URL)', '(URL satisfies unknown)']) {
+      expect(specifiers(`new ${callee}('../server/db.ts', import.meta.url);`), callee).toEqual([['url', '../server/db.ts']]);
+    }
+    for (const namespace of ['(m as any)', 'm!', '(m)']) {
+      const code = `import * as m from 'node:module';\n${namespace}.createRequire(import.meta.url)('sdk');\nconst load = ${namespace}.createRequire(import.meta.url);\nload('sdk');`;
+      expect(specifiers(code), namespace).toEqual([['import', 'node:module'], ['require', 'sdk'], ['require', 'sdk']]);
+    }
+  });
+
   it('single-importer reports each form, and a computed import stays computed', () => {
     const v = run(
       { 'src/a.ts': "await import('sdk' as string);", 'src/b.ts': "(require as any)('sdk');", 'src/c.ts': 'await import(name as string);' },
