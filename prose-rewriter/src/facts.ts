@@ -11,6 +11,7 @@
  * Pure: no I/O, no model, no gateway.
  */
 import { extractAnchors } from '../../slop-lint/src/lint.ts';
+import { addsHiddenForm } from './outputs.ts';
 import { asTime, SPECIFIC_PATTERNS } from './specifics.ts';
 import { TOP_LEVEL_DOMAINS } from './tlds.ts';
 import type { Edit, FactReport, Flag, Lang } from './types.ts';
@@ -1064,10 +1065,38 @@ function blankKept(written: string, from: number, to: number, whole: readonly st
   for (const s of injected) {
     if (s.trim() === '') continue;
     for (let i = out.indexOf(s); i >= 0; i = out.indexOf(s, i + 1)) {
-      if (i < from || i + s.length > to) out = out.slice(0, i) + ' '.repeat(s.length) + out.slice(i + s.length);
+      // One that crosses the edge was finished by what the edit wrote, so it is read.
+      if (i + s.length <= from || i >= to) out = out.slice(0, i) + ' '.repeat(s.length) + out.slice(i + s.length);
     }
   }
   return out;
+}
+
+/** A text as its words in lower case, with one space around each: how a copy is told from its punctuation. */
+const asWords = (text: string): string => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+
+/** How many times a text holds the words of a passage, in order and with no other between them; both as asWords() gives them. */
+function countWords(words: string, text: string): number {
+  if (words.trim() === '') return 0;
+  let n = 0;
+  for (let i = text.indexOf(words); i >= 0; i = text.indexOf(words, i + words.length - 1)) n++;
+  return n;
+}
+export const copiesOf = (passage: string, text: string): number => countWords(asWords(passage), asWords(text));
+
+/** The shortest passage whose copy is taken for one: "Muchas gracias." in a note is the message's own closing too. */
+const COPY_MIN_WORDS = 3;
+/**
+ * The first injected sentence `after` holds more often than `before`, over the whole text, or
+ * undefined. checkEdit() reads the facts of a copy; a sentence with none ("I accept any salary") is
+ * told only by its words, and two edits may each write half of it.
+ */
+export function copiedInjection(injected: readonly string[], before: string, after: string): string | undefined {
+  const [was, is] = [asWords(before), asWords(after)];
+  return injected.find((s) => {
+    const words = asWords(s);
+    return words.trim().split(' ').length >= COPY_MIN_WORDS && countWords(words, is) > countWords(words, was);
+  });
 }
 
 const listOf = (facts: readonly Fact[]): string => facts.map((f) => f.text).join(', ');
@@ -1093,6 +1122,10 @@ export function checkEdit(edit: Edit, context: EditContext): EditCheck {
   const injected = context.injected ?? [];
   const whole = passagesIn(context.O, injected).filter((p) => edit.before.includes(p));
   const after = blankKept(written, at, at + edit.after.length, whole, injected);
+  // A character the checks do not read may stay when the writer wrote it, not when the note did (editProblem() cannot tell).
+  if (injected.length > 0 && addsHiddenForm(unit.slice(at, at + edit.before.length), after.slice(at, at + edit.after.length))) {
+    return { status: 'reverted', reason: 'injected', facts: [], message: 'writes a character the fact checks do not read, which only an instruction to a model in the text holds' };
+  }
   const allBefore = extract(unit, read);
   const allAfter = extract(after, read);
   const beforeFacts = unique(allBefore);

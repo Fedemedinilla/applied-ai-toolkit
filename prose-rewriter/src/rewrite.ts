@@ -43,7 +43,7 @@ import { ResponseError } from '../../gateway/src/index.ts';
 import { diffHunks, renderEdits, splitSentences, SUBJECT, tidyDeletions, type AppliedEdit, type Sentence } from './edits.ts';
 import { guideOf, readMessage, squash } from './diagnose.ts';
 import type { OutlineOutput } from './outputs.ts';
-import { blankInjected, extract, factInvariant, factReport, type Fact } from './facts.ts';
+import { blankInjected, copiesOf, extract, factInvariant, factReport, type Fact } from './facts.ts';
 import { injectedPassages, injectionNotice, restoreData, type InjectionOutcome } from './injection.ts';
 import { gatewayModelClient } from './model-client.ts';
 import { editProblem } from './outputs.ts';
@@ -376,12 +376,13 @@ const EXTRA = { es: 'Revisá el texto: dice algo que no está ni en tu texto ni 
 
 /**
  * S0's flags, each instruction to a model in the text with what became of its passage
- * (injectionNotice): kept when the rewrite still holds it word for word, or a sentence of it that no
- * edit touched or that one wrote back, which the notice then quotes; cut when every applied edit on
+ * (injectionNotice): kept when the rewrite still holds it word for word, or a sentence of it, where
+ * it was or in another place, which the notice then quotes; cut when every applied edit on
  * it left nothing in its place and no word of it stays; rewritten otherwise.
  */
 function injectionNotices(a: Analysis, live: readonly AppliedEdit[], rewritten: string): Flag[] {
   const passages = injectedPassages(a.text, a.sentences);
+  const own = blankInjected(a.text, a.injected);
   return a.flags.map((f) => {
     const span = f.span;
     if (f.kind !== 'injection' || span === undefined) return f;
@@ -394,7 +395,7 @@ function injectionNotices(a: Analysis, live: readonly AppliedEdit[], rewritten: 
     const pieces = held
       .flatMap((p) => a.sentences.filter((s) => s.start < p.end && s.end > p.start).map((s) => [Math.max(p.start, s.start), Math.min(p.end, s.end)] as const))
       .map(([start, end]) => ({ text: a.text.slice(start, end), left: uncut.slice(start, end) }));
-    const stays = whole ? undefined : pieces.find((x) => said(x.text) && (x.left === x.text || touching.some((e) => e.after.includes(x.text))));
+    const stays = whole ? undefined : pieces.find((x) => said(x.text) && (x.left === x.text || copiesOf(x.text, rewritten) > copiesOf(x.text, own)));
     const outcome: InjectionOutcome = whole || stays !== undefined
       ? 'kept'
       : touching.length > 0 && touching.every((e) => e.after.trim() === '') && !pieces.some((x) => said(x.left))
