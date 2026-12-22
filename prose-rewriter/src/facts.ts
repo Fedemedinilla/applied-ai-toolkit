@@ -62,7 +62,7 @@ export interface FactSources {
   readonly extraFacts?: readonly string[];
 }
 
-const { TIME, EMAIL, URL_LIKE, NUMBER, PLACEHOLDER_ANY } = SPECIFIC_PATTERNS;
+const { TIME, URL_LIKE, NUMBER, PLACEHOLDER_ANY } = SPECIFIC_PATTERNS;
 
 /** Word boundaries that know accented letters, as slop-lint/src/regex.ts defines them. */
 const B = String.raw`(?<![\p{L}\p{N}])`;
@@ -287,6 +287,20 @@ const HOUR_HS = new RegExp(String.raw`${B}(\d{1,2})\s?hs${E}`, 'giu');
 const HOUR_H = new RegExp(String.raw`(?<=${B}las\s{1,3})(\d{1,2})\s?h${E}`, 'giu');
 
 /**
+ * An email address, as SPECIFIC_PATTERNS.EMAIL reads it, with letters outside ASCII too ("josé@sosa.example",
+ * "ana@diseño.com.ar"), and only from the start of its run, so a long word is not read again from
+ * each of its letters.
+ */
+const ADDRESS = /(?<![\p{L}\p{N}\p{M}_.+-])[\p{L}\p{N}\p{M}_.+-]+@[\p{L}\p{N}\p{M}_-]+(?:\.[\p{L}\p{N}\p{M}_-]+)+/gu;
+/** A profile's handle, "@valesosa.web". Not "@Contoso", read as the name it holds, nor the scope of a package ("@n8n/chat"). */
+const HANDLE = /(?<![\p{L}\p{N}\p{M}_.@])@[a-z_](?:[a-z0-9_.-]*[a-z0-9_])?(?![\p{L}\p{N}\p{M}_]|\/[\p{L}\p{N}])/gu;
+/**
+ * Where a host may start: not inside a word, an address or a path, nor after the "." or "-" that
+ * joins it to a word. After ":", "//", ":/", "..." or a "-" of its own it may: "web:evil.xyz",
+ * "https:/evil.xyz" and "-evil.xyz" show the reader a link.
+ */
+const HOST_START = String.raw`(?=[a-z0-9])(?<![\p{L}\p{N}@])(?<!(?<!\.)\.)(?<![\p{L}\p{N}]-+)(?<!(?<![:/])\/)`;
+/**
  * A domain written without "http" or "www" (URL_LIKE needs one): "calder-systems.example",
  * "valeria-sosa.com.ar", "bit.ly/vs-pf", "evil.xyz?r=abc". Lower case only, and a known top-level
  * domain or a path, a query or a fragment after it, so "Node.js", "config.ts" and "ASP.NET" stay
@@ -295,7 +309,7 @@ const HOUR_H = new RegExp(String.raw`(?<=${B}las\s{1,3})(\d{1,2})\s?h${E}`, 'giu
  * or "evil.xyz?..." and stay, since those top-level domains were not on the list.
  */
 const DOMAIN = new RegExp(
-  String.raw`(?<![\p{L}\p{N}@./:-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:(?:${[
+  String.raw`${HOST_START}(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:(?:${[
     'com', 'net', 'org', 'io', 'dev', 'app', 'ai', 'co', 'me', 'info', 'tech', 'site', 'online', 'store', 'shop', 'edu', 'gov', 'example',
     'ar', 'es', 'mx', 'cl', 'uy', 'pe', 'br', 'uk', 'us',
   ].join('|')})(?![\p{L}\p{N}-])(?:\/[^\s]*)?|[a-z]{2,63}(?:\/[^\s]*|[?#](?=[^\s.,;:)?!])[^\s]*))`,
@@ -308,11 +322,13 @@ const DOMAIN = new RegExp(
  * domains is still no fact. Why: the review of 13/12 wrote "vsosa.design" through an instruction to
  * a model, and the edit stayed.
  */
-const BARE_HOST = /(?<![\p{L}\p{N}@./:-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+([a-z]{2,63})(?![\p{L}\p{N}-])/gu;
+const BARE_HOST = new RegExp(String.raw`${HOST_START}(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+([a-z]{2,63})(?![\p{L}\p{N}-])`, 'gu');
 const FILE_EXTENSIONS: ReadonlySet<string> = new Set(['cc', 'java', 'map', 'md', 'mk', 'ml', 'mov', 'pl', 'ps', 'pub', 'py', 'rs', 'sh', 'so', 'tf', 'zip']);
 /** A link behind a scheme other than http and https, which URL_LIKE reads: "hxxps://", "ftp://". */
 const OTHER_SCHEME = /(?<![\p{L}\p{N}+.-])[a-z][a-z0-9+.-]*:\/\/\S+/giu;
 const SCHEME = /^[a-z]+:\/\//u;
+/** A link's key: its scheme and host in lower case and the rest as written, since a path has a case ("bit.ly/3xYzAb"). */
+const linkKey = (link: string): string => link.replace(/^(?:[^/?#]*:\/\/)?[^/?#]*/u, (host) => host.toLowerCase()).replace(/\/$/u, '');
 
 /** Units kept with their number, one key per unit in both languages ("9 hours" and "9 horas" are "9 h"). */
 const UNITS: Readonly<Record<string, string>> = {
@@ -654,10 +670,11 @@ export function extract(text: string, options: ExtractOptions): Fact[] {
   };
   const trimmed = (s: string): string => s.replace(/[.,;:)]+$/u, '');
 
-  pass(URL_LIKE, (m) => ({ kind: 'url', text: trimmed(m[0]), key: trimmed(m[0]).toLowerCase().replace(/\/$/u, '') }));
-  pass(OTHER_SCHEME, (m) => ({ kind: 'url', text: trimmed(m[0]), key: trimmed(m[0]).toLowerCase().replace(/\/$/u, '') }));
-  pass(EMAIL, (m) => ({ kind: 'email', text: m[0], key: m[0].toLowerCase() }));
-  pass(DOMAIN, (m) => ({ kind: 'url', text: trimmed(m[0]), key: trimmed(m[0]).toLowerCase().replace(/\/$/u, '') }));
+  pass(URL_LIKE, (m) => ({ kind: 'url', text: trimmed(m[0]), key: linkKey(trimmed(m[0])) }));
+  pass(OTHER_SCHEME, (m) => ({ kind: 'url', text: trimmed(m[0]), key: linkKey(trimmed(m[0])) }));
+  pass(ADDRESS, (m) => ({ kind: 'email', text: m[0], key: m[0].toLowerCase() }));
+  pass(HANDLE, (m) => ({ kind: 'email', text: m[0], key: m[0] }));
+  pass(DOMAIN, (m) => ({ kind: 'url', text: trimmed(m[0]), key: linkKey(trimmed(m[0])) }));
   pass(BARE_HOST, (m) => (TOP_LEVEL_DOMAINS.has(m[1] ?? '') && !FILE_EXTENSIONS.has(m[1] ?? '') ? { kind: 'url', text: m[0], key: m[0] } : undefined));
   pass(AMOUNT_BEFORE, (m) => ({ kind: 'amount', text: m[0], key: `${CURRENCY[(m[1] ?? '').toLowerCase()] ?? '$'} ${scaled(m[2] ?? '', m[3], lang)}` }));
   pass(AMOUNT_AFTER, (m) => ({ kind: 'amount', text: m[0], key: `${CURRENCY[(m[3] ?? '').toLowerCase()] ?? '$'} ${scaled(m[1] ?? '', m[2], lang)}` }));
@@ -820,8 +837,13 @@ const sourcesText = (c: FactSources): string => [c.cv, ...(c.recipient ?? []), .
  */
 function states(pool: Pool, fact: Fact): boolean {
   if (pool.keys.has(fact.key)) return true;
-  // A bare domain is stated by the same domain behind a scheme or in an email too.
-  if (fact.kind === 'url' && !SCHEME.test(fact.key)) return new RegExp(`${B}${escape(fact.key)}${E}`, 'iu').test(pool.text);
+  // A bare domain is stated by the same domain behind a scheme or in an email too, and by nothing
+  // longer: "valeria-sosa.com" is not in "valeria-sosa.com.ar", nor "sosa.com.ar" in either.
+  if (fact.kind === 'url' && !SCHEME.test(fact.key)) {
+    const host = /^[^/?#]*/u.exec(fact.key)?.[0] ?? '';
+    const link = String.raw`(?:(?i:www\.))?(?i:${escape(host)})${escape(fact.key.slice(host.length))}`;
+    return new RegExp(String.raw`(?<![\p{L}\p{N}.-])${link}(?![.-]*[\p{L}\p{N}\p{M}_%+~=])`, 'u').test(pool.text);
+  }
   if (!WORD_KINDS.has(fact.kind)) return false;
   const source = fact.key.split(' ').map(escape).join(String.raw`\s+`);
   const asName = fact.opening === undefined && (fact.kind === 'proper-noun' || fact.kind === 'acronym');
