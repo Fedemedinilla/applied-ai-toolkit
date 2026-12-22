@@ -46,7 +46,11 @@ After the build, [`scripts/check-links.ts`](scripts/check-links.ts) reads `dist/
 
 **The base path is in one file.** `scripts/site.ts` holds the origin, the base and the repository URL. `astro.config.mjs`, the sync and the link check all read it.
 
-**Tests run without an install.** [`scripts/sync.test.ts`](scripts/sync.test.ts) imports only Node built-ins and Vitest, so it runs in the root `npm test`. It also syncs the real repository into a temporary folder, so a broken relative link in any README fails CI before the Pages build.
+**Tests run without an install.** The test files in `scripts/` import only Node built-ins, Vitest and the scripts, so they run in the root `npm test`.
+
+- [`scripts/sync.test.ts`](scripts/sync.test.ts) covers the link rewriter, the page plan and the link check. It also syncs the real repository into a temporary folder, so a broken relative link in any README fails CI before the Pages build.
+- [`scripts/behaviour-sync.test.ts`](scripts/behaviour-sync.test.ts) checks that an app in no sidebar group fails the page plan. A link that leaves the repository or starts at the site root fails the sync, even when the file exists on disk. Links inside nested or indented fences and double-backtick spans stay as written.
+- [`scripts/behaviour-check-links.test.ts`](scripts/behaviour-check-links.test.ts) runs both scripts as commands over a small temporary repository. `sync.ts` exits 1 and lists a broken link. `check-links.ts` exits 1 on a broken anchor and on a planned page that was not built. It also reports a `src` that points at nothing, an anchor with no id on its own page and a link to a folder that holds no page.
 
 ## Limits
 

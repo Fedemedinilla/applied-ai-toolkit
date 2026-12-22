@@ -103,6 +103,10 @@ The tests pin these behaviors of the `@supabase/supabase-js` version in the root
 - Auth hanging past an `AbortSignal.timeout`, a per-route delay on either side of the deadline, a signal aborted before the call, a signal carried on a `Request`, a signal that aborts during the body read, and `hang` with no signal.
 - PostgREST headers and bearer token on a select, filtering and projection, `limit`, `.single()`, an unknown table, an unsupported filter, a count and a bad `limit` rejected, the 503 retry and a 500. Also `eq.null` against NULL, another `Accept` or schema, a JSON path, a `*` in a list and an unknown column.
 
+`test/behaviour-tokens.test.ts` sends `/user` and `/logout` a tampered ES256 token whose user exists. Both answer 403, and the session can still be refreshed. An unsigned token that says alg `none` gets 403 from `/user` as well.
+
+`test/behaviour-rest.test.ts` checks that `restTables` answers 501 `not_in_fake` to an insert, an update, an upsert and a delete. A `limit` that is not a whole number gets 501 too, and `.single()` gets `PGRST116` when two rows match. A read with a wrong API key gets 401 before the `rest` handler runs.
+
 ## Layout
 
 ```
@@ -111,6 +115,8 @@ src/
   jwt.ts         ES256 and HS256 signing and verification, the PKCE challenge
   rest.ts        restTables, a read-only PostgREST stand-in
 test/
+  behaviour-rest.test.ts
+  behaviour-tokens.test.ts
   fake-auth.test.ts
   fake-gc.test.ts
   readme-example.test.ts

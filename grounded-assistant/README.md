@@ -17,7 +17,7 @@ I extracted it from the assistant demo on [federicomedinilla.com](https://federi
 From the repository root, offline:
 
 ```sh
-npx vitest run grounded-assistant   # 319 tests on 2026-12-22, no key
+npx vitest run grounded-assistant   # 343 tests on 2026-12-22, no key
 npm run check                       # tsc --noEmit, strict
 ```
 
@@ -81,8 +81,10 @@ The salon's data, the context the model reads and both prompts (Spanish and Engl
 |---|---|
 | `test/decide.test.ts` | Closed days, past and impossible dates, UTC calendar days, nobody for the service that day, unknown and wrong stylists, blank names, the last start across everyone who could take it, candidates at a time, past times today including the current minute, a time today that does not fit once the last start has gone by, today with no time after the last possible start, the 90-day horizon, English times, empty and ambiguous services, a row named with something more, unloaded services |
 | `test/money-guard.test.ts` | The source's cases: true prices and sums that pass, invented figures that die, each pinned known gap (a whole table makes most totals reachable; figures without `$`; a discount that lands on another real row; a quantity the reply writes about something else); quantity detection with hours, dates and durations; misstated rows and the three verdicts; the sum set's bound and the quantity bound; English rewriting; control characters; invisible characters and Unicode minus signs after the sign; decomposed accents; long whitespace gaps in price phrases |
+| `test/behaviour-money.test.ts` | A multiple of a named row that dies unless the reply says its quantity ($15.000 for the $5.000 eyebrows passes with three and not with two); a price between two multiples; a total after a name, which has to start from that row; two prices written before their services, each judged against the name that follows it; "doce de octubre" and the English "Once you arrive", which multiply nothing; half a dozen read as six and not as twelve |
 | `test/corpus.test.ts` | 55 replies written to break the guard (30 Spanish, 25 English), each labelled from the salon's facts. 36 get the right verdict. 19 are known misses in three kinds, and each is asserted to still be wrong, so a fix shows up as a failing test until it leaves the list |
 | `test/handler.test.ts` | The whole turn with a scripted `propose`: the system blocks and the clock line, cards, refusals that replace prose and are cleaned like it, the apology that withdraws a card, the card in words, links and addresses removed, the garbled-reply retry and the first reply kept when the retry is garbled too; v2 signatures across turns, forged, moved and replayed replies, edited history, short secrets; the rules quoting the salon tables; request shape, the 405 body, the limiter that never reads the body, a declared Content-Length, the eighth and ninth turns, cut and trim, a padded history sent back as received, model failures |
+| `test/behaviour-turn.test.ts` | An edit of the same length in the question or in the signed reply, and the salon's reply sent back as the visitor's, all refused; a history secret of 31 bytes refused and one of 32 accepted; eight signed exchanges answered and the ninth refused; a history that ends with the salon's reply; a content that is not a string; a body of exactly 24 KiB read, and one byte more answered with 413. Prose next to a card sent as written, an invented figure with no booking that withdraws nothing, and a garbled reply replaced by the second try. A combo that needs one person who does all of it, and the opening time as the first start |
 | `test/security-event-loop.test.ts` | CPU time of the checks on hostile strings: eight service names, filler and dashes around one name, a row of `@`, a long word before loose digits, 10,000 loose digits, dozens of totals, every price written 200 times, runs of dots and brackets. Also what the same checks answer on normal text |
 | `test/security-reply-as-read.test.ts` | Prices and names with emphasis, code marks, code blocks, list dashes, full-width digits and invisible characters, true prices that must still pass, and the corpus with bold on every figure and every name. The English reply after its figures are rewritten. Links and schemes that taking another one out would build |
 
@@ -115,7 +117,7 @@ The first run, on 2026-11-14, scored 70.69% (`decide.ts` 86.51%, `money-guard.ts
 
 What survives in `decide.ts` (13 mutants) is equivalent on the shipped salon tables. The `too_long` refusal and the window arithmetic before it cannot be reached, because no service is longer than the shortest shift of someone who does it. `upper()` is applied to English service names that already start with a capital. The Spanish staff list is never shorter than two names. They would stop being equivalent if the tables changed, and the tests should grow with them.
 
-What survives in `money-guard.ts` (186 mutants) is not equivalent, and is listed here as untested:
+What survived in `money-guard.ts` (186 mutants) is not equivalent, and is listed here as untested on 2026-11-15:
 
 | Area | Lines | Left | What is not pinned |
 | --- | --- | --- | --- |

@@ -7,7 +7,7 @@ An escape-first Markdown renderer for model replies that a chat widget shows wit
 From the repository root, offline:
 
 ```sh
-npx vitest run safe-markdown   # 107 tests on 2026-12-22
+npx vitest run safe-markdown   # 120 tests on 2026-12-22
 npm run check                  # tsc --noEmit, strict
 ```
 
@@ -57,6 +57,7 @@ Exports: `renderMarkdown`, `renderInline` (one line, no blocks), `linkTag` (one 
 | File | Covers |
 |---|---|
 | `test/render.test.ts` | Each block and inline form, internal and external links, bare URLs and hosts, trailing punctuation, the external allowlist, `mailto` off, the class prefix (validated, since it lands in an attribute), the length cut |
+| `test/behaviour-rendering.test.ts` | The text before and after a table, in order; a list closed before the table or paragraph that follows it; a line of spaces between paragraphs; lines with pipes and no separator line kept as text, none lost; 20,000 characters kept whole and 20,001 cut; host entries with spaces around them; prose unchanged with no internal host; a class prefix that would leave its attribute refused; no link for a URL with only a user or only a password |
 | `test/xss.test.ts` | Raw HTML in every block (`<script>`, `<img onerror>`, `<svg onload>`, comments, mXSS-style nesting); `javascript:`, `data:` and other schemes with case, entities, percent-encoding and control characters; protocol-relative and userinfo URLs; lookalike hosts; quotes in hrefs, labels, bare URLs and `mailto`; inline code inside a link URL; forged and nested placeholders; digits next to placeholders; 200 kB of each of ten patterns that break a naive regex and of six punctuation runs inside a bare URL, each under 1.5 s |
 | `test/security-reply-cost.test.ts` | The empty cells of a table grow with the reply and not with columns times rows; one limit for all the tables of a reply, exactly 5,000; a later row keeps its text; the CPU time of 120,000 line breaks inside a code block |
 | `test/security-relative-links.test.ts` | `linkTag` with tabs and line breaks between two slashes; allowed links that must stay links |
