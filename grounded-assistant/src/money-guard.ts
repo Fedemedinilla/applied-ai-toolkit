@@ -140,7 +140,7 @@ function shownRows(reply: string, found: readonly number[], lang: Lang): number[
  */
 export function reachable(uses: readonly number[], cap: number): Set<number> {
   const sums = new Set<number>([0]);
-  for (const r of uses) {
+  for (const r of inParts(uses)) {
     for (const s of Array.from(sums)) if (s + r <= cap) sums.add(s + r);
   }
   return sums;
@@ -156,6 +156,23 @@ export function moneyIsOurs(text: string, lang: Lang = 'es'): boolean {
   const sums = reachable(shownRows(reply, found, lang), Math.max(...found));
   // n > 0: the set is seeded at 0, and "te lo dejo en $0" must not be ours.
   return found.every((n) => ALLOWED_MONEY.has(n) || (n > 0 && sums.has(n)));
+}
+
+/**
+ * The same sums from fewer steps: twenty of one row as 1, 2, 4, 8 and 5 of it, which add up to every
+ * count from none to twenty. One pass over the sums for each part, not for each use.
+ */
+function inParts(uses: readonly number[]): number[] {
+  const times = new Map<number, number>();
+  for (const r of uses) times.set(r, (times.get(r) ?? 0) + 1);
+  const parts: number[] = [];
+  for (const [r, k] of times) {
+    for (let left = k, n = 1; left > 0; left -= n, n *= 2) {
+      n = Math.min(n, left);
+      parts.push(r * n);
+    }
+  }
+  return parts;
 }
 
 /* A STRONG word says the figure is the price of that one service ("Balayage: $78.000", "$65.000 el
