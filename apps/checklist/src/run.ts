@@ -284,12 +284,20 @@ const allValues = (v: unknown, test: (x: unknown) => boolean): boolean => isReco
 
 const isProfile = (p: unknown): p is Profile =>
   isRecord(p) &&
-  PLATFORM_IDS.includes(String(p.platform)) &&
+  typeof p.platform === 'string' &&
+  PLATFORM_IDS.includes(p.platform) &&
   typeof p.authorized === 'boolean' &&
   Array.isArray(p.features) &&
-  p.features.every((f) => FEATURE_IDS.includes(String(f)));
+  p.features.every((f) => typeof f === 'string' && FEATURE_IDS.includes(f));
+
+// Unknown keys are kept, but not one nested so deep that JSON.stringify and IndexedDB throw on the
+// run. The format needs 4 levels: run, baseline, profile and features.
+const MAX_DEPTH = 8;
+const isWithin = (v: unknown, levels: number): boolean =>
+  typeof v !== 'object' || v === null || (levels > 0 && Object.values(v).every((x) => isWithin(x, levels - 1)));
 
 export function isRun(v: unknown): v is Run {
+  if (!isWithin(v, MAX_DEPTH)) return false;
   if (!isRecord(v) || v.format !== 'site-checklist-run' || v.version !== 1) return false;
   if (typeof v.catalogueId !== 'string' || !isIso(v.createdAt)) return false;
   const { site, profile, baseline, closedAt, imports } = v;
