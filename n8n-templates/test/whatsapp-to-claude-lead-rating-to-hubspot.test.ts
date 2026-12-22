@@ -144,6 +144,10 @@ describe('Extract message, one request with many messages', () => {
   it('keeps every message of a batch of 50, in order', async () => {
     expect((await extract(batch(50, 'c'))).map((m) => m.message_id)).toEqual(Array.from({ length: 50 }, (_, i) => `wamid.c-${i}`));
   });
+
+  it('stops at 50 and keeps the first ones, the number the README states', async () => {
+    expect((await extract(batch(51, 'd'))).map((m) => m.message_id)).toEqual(Array.from({ length: 50 }, (_, i) => `wamid.d-${i}`));
+  });
 });
 
 describe('Skip redelivered messages', () => {
