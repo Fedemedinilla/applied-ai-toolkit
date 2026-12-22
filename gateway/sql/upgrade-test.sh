@@ -11,7 +11,7 @@
 #   4. a zero price stops the run, which names the check;
 #   5. a check already there with another definition stops the run;
 #   6. a write the role still holds through another grantor, or through a role it belongs to,
-#      stops the run;
+#      stops the run, also when the grant covers one column only and when the role has to SET ROLE;
 #   7. a run that fails after the checks were added leaves none of them (one transaction);
 #   8. without -v app_role, the run fails and says so;
 #   9. upgrade.sql leaves usage_for_caps and reserve_usage as a fresh schema.sql defines them:
@@ -186,7 +186,24 @@ q -d "$old" -c "grant trigger on public.llm_global_caps to $group" -c "grant $gr
 if err="$(upgrade 2>&1)"; then fail "upgrade.sql passed with a trigger privilege inherited from a group"; fi
 grep -q "can still llm_global_caps TRIGGER" <<<"$err" || fail "the inherited-privilege error is not the expected one: $err"
 q -d postgres -c "revoke $group from $role"
-echo "upgrade-test.sh: a write left through another grantor or a group stops the run and is named"
+# 6, on one column, through membership and through another grantor
+build_old
+q -d "$old" -c "grant update (monthly_usd) on public.llm_global_caps to $group" -c "grant $group to $role"
+if err="$(upgrade 2>&1)"; then fail "upgrade.sql passed with an update on one column inherited from a group"; fi
+grep -q "can still llm_global_caps UPDATE" <<<"$err" || fail "the one-column error is not the expected one: $err"
+q -d postgres -c "revoke $group from $role"
+build_old
+q -d "$old" -c "grant insert (model, valid_from) on public.model_prices to $grantor with grant option"
+q -d "$old" -c "set role $grantor" -c "grant insert (model, valid_from) on public.model_prices to $role"
+if err="$(upgrade 2>&1)"; then fail "upgrade.sql passed with an insert on two columns granted by another role"; fi
+grep -q "can still model_prices INSERT" <<<"$err" || fail "the column error of another grantor is not the expected one: $err"
+# 6, through a group whose privileges the role gets only after SET ROLE
+build_old
+q -d "$old" -c "grant delete on public.llm_usage to $group" -c "grant $group to $role with inherit false"
+if err="$(upgrade 2>&1)"; then fail "upgrade.sql passed with a delete the role gets with SET ROLE"; fi
+grep -q "can still llm_usage DELETE" <<<"$err" || fail "the SET ROLE error is not the expected one: $err"
+q -d postgres -c "revoke $group from $role"
+echo "upgrade-test.sh: a write left through another grantor or a group, on one column or after SET ROLE too, stops the run and is named"
 
 # 7
 build_old
