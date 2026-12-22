@@ -177,7 +177,7 @@ export function gateText(r: GateResult): string {
 }
 
 /** Case ids and labels come from files: keep them from breaking a table or opening a tag. */
-const cell = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\|/g, '\\|').replace(/[`*_[\]]/g, '\\$&').replace(/\s+/g, ' ');
+const cell = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\\|]/g, '\\$&').replace(/[`*_[\]]/g, '\\$&').replace(/\s+/g, ' ');
 
 /** A summary for a pull request comment or $GITHUB_STEP_SUMMARY. */
 export function gateMarkdown(r: GateResult): string {
