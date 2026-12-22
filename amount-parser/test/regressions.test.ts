@@ -174,6 +174,32 @@ const HOURS: Array<[string, Expected]> = [
   ['cobré 40 mil por trabajar de 8 a 12', 40_000],
 ];
 
+// Beside an amount, a small figure is a time or a number of something. Dropping only the ones that
+// look like an hour let the next one into the sum. Found by the review of the rule above.
+const SMALL_BESIDE_AN_AMOUNT: Array<[string, Expected]> = [
+  ['pagué la 3 de 12, 40 mil', 40_000], // returned 40012
+  ['llegué a las 9 menos 10 y gasté 40 mil', 40_000], // returned 40010
+  ['trabajé desde las 8 de la mañana a 6 de la tarde y cobré 40 mil', 40_000], // returned 40006
+  ['llegué a las 9 y 15 y gasté 40 mil', 'ask'], // returned 40015
+  ['trabajé de 8 a 12 y 14 a 18 y cobré 40 mil', 'ask'], // returned 40018
+  ['trabajé 8 a 12 y cobré 40 mil', 'ask'], // returned 40012
+  ['vendí las 30 y cobré 40 mil', 'ask'], // returned 40030
+  ['trabajé de 8 a 12 y cobré 500', 'ask'], // returned 500
+  ['gasté 5000 en pan y 50 en caramelos', 'ask'], // returned 5050: the price of asking for the rest
+  ['la de 15 a 12 y 800 de envío', 'ask'], // returned 800
+  ['compré una caja de 6 a 12 y 5000 de flete', 'ask'], // returned 5000
+  // A colon that is not a time.
+  ['mesa 4:12500', 12_500], // returned null
+  ['cuota 3:5000', 5_000], // returned null
+  // Controls.
+  ['trabajé desde 8 hasta 12 y cobré 40 mil', 40_000],
+  ['trabajé de 16 a 24 y cobré 40 mil', 40_000],
+  ['trabajé de 9 a 12:30 y cobré 40 mil', 40_000], // the other end is not a number
+  ['trabajé de 9 hasta 12:30 y cobré 40 mil', 40_000],
+  ['gasté 5 mil en pan y 60 en caramelos', 5_060],
+  ['gasté 30 y 20', 50],
+];
+
 describe('hand cases', () => {
   it.each(HAND_CASES)('%j -> %s', (phrase, expected) => {
     const r = parseAmount(phrase);
@@ -217,6 +243,14 @@ describe('a currency word before the marker, field by field', () => {
 
 describe('an hour of the day is not money', () => {
   it.each(HOURS)('%j -> %s', (phrase, expected) => {
+    const r = parseAmount(phrase);
+    expect(r?.ambiguous).toBe(expected === 'ask');
+    expect(r?.value).toBe(expected === 'ask' ? null : expected);
+  });
+});
+
+describe('a small figure beside an amount is not added to it', () => {
+  it.each(SMALL_BESIDE_AN_AMOUNT)('%j -> %s', (phrase, expected) => {
     const r = parseAmount(phrase);
     expect(r?.ambiguous).toBe(expected === 'ask');
     expect(r?.value).toBe(expected === 'ask' ? null : expected);
