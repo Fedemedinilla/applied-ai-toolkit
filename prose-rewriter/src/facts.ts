@@ -857,19 +857,43 @@ const poolOf = (text: string, options: ExtractOptions, sources?: FactSources): P
 const sourcesText = (c: FactSources): string => [c.cv, ...(c.recipient ?? []), ...(c.extraFacts ?? [])].join('\n');
 
 /**
+ * What may come before the host of a link: a character no link holds, then a label ("Web:"), a scheme
+ * and "www.", or an email's name and its "@". A handle ("@vsosa.dev") or a place in another link
+ * ("instagram.com/vsosa.dev") is no host.
+ */
+const BEFORE_HOST = /[^\p{L}\p{N}\p{M}_.~%+/?#=&@:-](?:\p{L}[\p{L}\p{N}+.-]*:)*(?:(?:\/\/)?(?:www\.)?|[\p{L}\p{N}\p{M}_.%+-]*[\p{L}\p{N}\p{M}_%+-]@)$/iu;
+const BEFORE_HOST_MAX = 100;
+/** What makes the text after a bare host part of a longer host or of an email. A path may follow it. */
+const HOST_GOES_ON = /^[.-]*[\p{L}\p{N}\p{M}_%+~=@]/u;
+/** What makes the text after a link with a path part of a longer link. */
+const PATH_GOES_ON = /^[.,;:!$*('&/?#-]*[\p{L}\p{N}\p{M}_%+~=@]/u;
+
+/**
+ * Whether a text states a link with no scheme: the same one behind a scheme, the host of a longer
+ * link or of an email for a bare host, and nothing longer. "valeria-sosa.com" is not in
+ * "valeria-sosa.com.ar", nor "github.com/vsosa" in "github.com/vsosa/portfolio".
+ */
+function statesLink(text: string, key: string): boolean {
+  const host = /^[^/?#]*/u.exec(key)?.[0] ?? '';
+  const path = key.slice(host.length);
+  const goesOn = path === '' ? HOST_GOES_ON : PATH_GOES_ON;
+  for (const m of text.matchAll(new RegExp(escape(host), 'giu'))) {
+    const end = m.index + m[0].length;
+    const from = m.index - BEFORE_HOST_MAX;
+    const before = (from <= 0 ? ' ' : '') + text.slice(Math.max(0, from), m.index);
+    if (text.startsWith(path, end) && !goesOn.test(text.slice(end + path.length, end + path.length + BEFORE_HOST_MAX)) && BEFORE_HOST.test(before)) return true;
+  }
+  return false;
+}
+
+/**
  * Whether a pool states a fact: the same key, or the same word in its text. A name or an acronym
  * is backed only by the word capitalized, as a name ("Banco Nación" is not "un banco de la
  * nación"); a tool, an anchor and a possible name at a sentence start, by the word in any case.
  */
 function states(pool: Pool, fact: Fact): boolean {
   if (pool.keys.has(fact.key)) return true;
-  // A bare domain is stated by the same domain behind a scheme or in an email too, and by nothing
-  // longer: "valeria-sosa.com" is not in "valeria-sosa.com.ar", nor "sosa.com.ar" in either.
-  if (fact.kind === 'url' && !SCHEME.test(fact.key)) {
-    const host = /^[^/?#]*/u.exec(fact.key)?.[0] ?? '';
-    const link = String.raw`(?:(?i:www\.))?(?i:${escape(host)})${escape(fact.key.slice(host.length))}`;
-    return new RegExp(String.raw`(?<![\p{L}\p{N}.-])${link}(?![.-]*[\p{L}\p{N}\p{M}_%+~=])`, 'u').test(pool.text);
-  }
+  if (fact.kind === 'url' && !SCHEME.test(fact.key)) return statesLink(pool.text, fact.key);
   if (!WORD_KINDS.has(fact.kind)) return false;
   const source = fact.key.split(' ').map(escape).join(String.raw`\s+`);
   const asName = fact.opening === undefined && (fact.kind === 'proper-noun' || fact.kind === 'acronym');
