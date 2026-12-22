@@ -68,15 +68,21 @@ function withStandIns(s: string): string {
 
 function sanitizeRun(run: string): Sanitized {
   let out = '';
+  // The last piece written. Reading the end of `out` would copy the whole text at every fraction.
+  let last = '';
+  const write = (piece: string): void => {
+    out += piece;
+    last = piece;
+  };
   let dropped = 0;
   for (const ch of run) {
     if (isWinAnsi(ch)) {
-      out += ch;
+      write(ch);
       continue;
     }
     const standIn = STAND_INS.get(ch);
     if (standIn !== undefined) {
-      out += standIn;
+      write(standIn);
       continue;
     }
     // The NFKC form can hold characters that only a stand-in makes drawable: "⅓" is "1", U+2044, "3".
@@ -84,12 +90,12 @@ function sanitizeRun(run: string): Sanitized {
     const compat = withStandIns(nfkc);
     if (compat !== ch && compat.length > 0 && isWinAnsi(compat)) {
       // "1⅓" would read as eleven thirds without the space.
-      out += nfkc.includes('\u2044') && /\d$/.test(out) ? ` ${compat}` : compat;
+      write(nfkc.includes('\u2044') && /\d$/.test(last) ? ` ${compat}` : compat);
       continue;
     }
     const bare = withStandIns(ch.normalize('NFD').replace(MARKS, ''));
     if (bare !== ch && bare.length > 0 && isWinAnsi(bare)) {
-      out += bare;
+      write(bare);
       continue;
     }
     if (!SILENT.test(ch)) dropped++;

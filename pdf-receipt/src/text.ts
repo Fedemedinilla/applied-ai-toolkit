@@ -58,7 +58,9 @@ export interface Wrapped {
 export function wrap(font: Measure, text: string, size: number, maxWidth: number, maxLines = Infinity): Wrapped {
   const words = text.split(' ').filter((w) => w.length > 0);
   const lines: string[] = [];
-  const fits = (s: string): boolean => font.widthOfTextAtSize(s, size) <= maxWidth;
+  // Past the bound the answer is no without measuring, so a long word is not measured whole per line.
+  const bound = maxChars(maxWidth, size, Infinity);
+  const fits = (s: string): boolean => s.length <= bound && font.widthOfTextAtSize(s, size) <= maxWidth;
   let current = '';
   let i = 0;
   while (i < words.length) {
