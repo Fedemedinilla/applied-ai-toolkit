@@ -244,7 +244,7 @@ When `--dir` holds a `config.json` with a numeric `version` and a `static/` fold
 
 ## What the tests cover
 
-On 2026-12-22, `npx vitest run csp-build-guard` ran 243 tests in 12 files, all offline.
+On 2026-12-22, `npx vitest run csp-build-guard` ran 281 tests in 13 files, all offline.
 
 | File | Covers |
 |---|---|
@@ -256,6 +256,7 @@ On 2026-12-22, `npx vitest run csp-build-guard` ran 243 tests in 12 files, all o
 | `test/security-page-reading.test.ts` | Markup that the browser and a plain reader cut in different places: a script or stylesheet before the `<meta>` policy, a `<meta>` policy the browser never applies, text or a `<template>` before the policy, and the CPU time over tags that never close |
 | `test/security-report.test.ts` | A leaked value quoted by another check, whole or in pieces, in a URL, a policy or a path, absent from the text, JSON and SARIF outputs; line breaks, escape characters and CI commands in a URL, a page name, a header value or a deploy rule |
 | `test/security-coverage.test.ts` | `'unsafe-inline'` in capitals, a header rule for `index.html` alone, a file name that is not UTF-8, the CPU time to find static imports |
+| `test/behaviour-no-silent-pass.test.ts` | Builds the guard must not pass: inline content the policy does not allow, a `<meta>` policy the browser ignores, a deploy rule it cannot evaluate, a second policy for a clean URL, secrets in `.br` and `.gz` files, the first release of each browser with lookbehind and the one before, `gzipKb` and `brotliKb` each on its own, a misspelled config key; SKIP when no secret was searched, and exit 2 on an unexpected error |
 | `test/cli.test.ts` | Exit codes, the text and JSON reports, a secret value absent from all output, config errors, a `.ts` config, files saved with a byte order mark, a build folder with no HTML page |
 | `test/sarif.test.ts` | The SARIF log against a zod schema of what code scanning requires; every failure of every failing fixture as one error result; a check that could not run as an error at the config file; skipped checks as notes; regions only where a line is known; paths relative to the current folder and to `--sarif-base`; fingerprints equal across two builds whose asset names carry different hashes; identical output on two runs; `--json` with `--sarif` as a usage error; the text and JSON reports unchanged |
 | `test/output-regression.test.ts` | The text and `--json` output of six fixtures, byte for byte against `test/golden/`, which the CLI of the commit before `--sarif` wrote; `meta` and `meta-misplaced` pin the SKIP lines. `sarif.test.ts` compares the CLI with the report functions it calls, so only these files catch an edit to `formatReport` or to the report shape |
