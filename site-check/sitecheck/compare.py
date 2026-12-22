@@ -945,7 +945,7 @@ def run_compare(before_path: Path, after_path: Path, *, stdout: IO[str], stderr:
     write_text(after.folder / REPORT, text)
     write_text(after.folder / DATA, dumps_datos(comparison_to_datos(comp, issues, code)))
     for issue in issues:
-        print(f"Text control: {issue['archivo']}:{issue['linea']} {runformat.TEXT_RULES.get(issue['regla'], issue['regla'])}: {issue['extracto']}", file=stderr)
+        print(f"Text control: {issue['archivo']}:{issue['linea']} {runformat.TEXT_RULES.get(issue['regla'], issue['regla'])}: {strip_controls(issue['extracto'])}", file=stderr)
     total_b, total_a = comp.counts_before["TOTAL"], comp.counts_after["TOTAL"]
     print(f"site-check compare {strip_controls(str(after.meta.get('dominio')))}: exit {int(code)}.", file=stdout)
     print(f"Report: {after.folder / REPORT}", file=stdout)
