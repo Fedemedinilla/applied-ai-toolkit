@@ -31,16 +31,27 @@ const visible = (s: string): string => s.replace(FORMAT_CHARS, '');
  * screen. Why: the audit of 13/12 had a model edit do that, and it was applied with status ok.
  */
 const BIDI_CONTROL = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
-const bidiCounts = (s: string): Map<string, number> => {
-  const out = new Map<string, number>();
-  for (const [c] of s.matchAll(BIDI_CONTROL)) out.set(c, (out.get(c) ?? 0) + 1);
-  return out;
+/**
+ * What the fact checks do not read as the reader does: a character that draws nothing (the format,
+ * control and default-ignorable ones but the line break and the tab), a digit outside 0-9, and a
+ * fullwidth, mathematical or enclosed letter, digit or full stop. "evil.xyz" with a zero-width space
+ * inside, or "$500" in fullwidth digits, is no fact for facts.ts. An emoji's joiner and selector and
+ * a keycap draw something and are left alone; superscripts and ordinals ("m²", "1º") too.
+ */
+const HIDDEN_FORM = /[\p{Cf}\p{Default_Ignorable_Code_Point}\u2024\u3002\uFE52\uFF61\uFF01-\uFF5E\u2460-\u24FF\u2776-\u2793\u{1D400}-\u{1D7FF}\u{1F100}-\u{1F10C}]|(?![0-9])\p{Nd}|(?![\t\n\r])\p{Cc}/gu;
+const EMOJI = /\p{Extended_Pictographic}[\p{Emoji_Modifier}\uFE0E\uFE0F]?(?:\u200D\p{Extended_Pictographic}[\p{Emoji_Modifier}\uFE0E\uFE0F]?)*|[0-9#*]\uFE0F?\u20E3/gu;
+/** Whether `after` holds more of some character of `kind` than `before`: the writer's own ones may stay. */
+const adds = (kind: RegExp, before: string, after: string): boolean => {
+  const left = new Map<string, number>();
+  for (const [c] of before.matchAll(kind)) left.set(c, (left.get(c) ?? 0) + 1);
+  return [...after.matchAll(kind)].some(([c]) => {
+    const n = left.get(c) ?? 0;
+    left.set(c, n - 1);
+    return n <= 0;
+  });
 };
-/** Whether `after` holds more of some bidi control than `before`: the writer's own ones may stay. */
-const addsBidiControl = (before: string, after: string): boolean => {
-  const had = bidiCounts(before);
-  return [...bidiCounts(after)].some(([c, n]) => n > (had.get(c) ?? 0));
-};
+const addsBidiControl = (before: string, after: string): boolean => adds(BIDI_CONTROL, before, after);
+const addsHiddenForm = (before: string, after: string): boolean => adds(HIDDEN_FORM, before.replace(EMOJI, ' '), after.replace(EMOJI, ' '));
 
 /**
  * A labelled marker and nothing else: `[COMPLETAR: what is missing]` (design 4.6 step 5). The
@@ -88,14 +99,15 @@ const sentenceCount = (raw: string): number => {
 };
 
 /**
- * What a model's edit may write, beyond the Edit schema: no bidi control the quoted text did not
- * already have; no marker without a real label, even one hidden with a format character; no
- * placeholder or chat residue slop-lint reports as FMT-04 that the quoted text did not already
- * have; and no more than EDIT_EXTRA_SENTENCES sentences beyond the quote. The messages are fixed,
- * so a refusal names the field and never the text.
+ * What a model's edit may write, beyond the Edit schema: no bidi control and no character the fact
+ * checks cannot read (HIDDEN_FORM) that the quoted text did not already have; no marker without a
+ * real label, even one hidden with a format character; no placeholder or chat residue slop-lint
+ * reports as FMT-04 that the quoted text did not already have; and no more than EDIT_EXTRA_SENTENCES
+ * sentences beyond the quote. The messages are fixed, so a refusal names the field and never the text.
  */
 function modelEditProblem(e: { readonly before: string; readonly after: string }): string | null {
   if (addsBidiControl(e.before, e.after)) return 'an edit may not add a bidirectional control character';
+  if (addsHiddenForm(e.before, e.after)) return 'an edit may not add an invisible character, or a digit or letter in a form the fact checks do not read';
   const after = visible(e.after);
   if ([...after.matchAll(ANY_COMPLETAR)].some((m) => !LABELLED_IN_TEXT.test(m[0]))) return 'a placeholder needs a label: [COMPLETAR: ...]';
   const had = new Set(fmt04(visible(e.before)));
@@ -240,10 +252,15 @@ export type OutlineOutput = z.infer<typeof OutlineOutput>;
 /**
  * The draft: the body of the message, and a new subject line when the text has one (without its
  * "Asunto:" or "Subject:"); code puts back the writer's greeting and signature. The body holds no
- * bidi control, since it replaces the whole body; a new subject line goes through editProblem().
+ * bidi control and no HIDDEN_FORM, since it replaces the whole body; a new subject line goes through
+ * editProblem().
  */
 export const DraftOutput = z.strictObject({
-  body: z.string().min(1).refine((s) => !addsBidiControl('', s), 'a draft may not write a bidirectional control character'),
+  body: z
+    .string()
+    .min(1)
+    .refine((s) => !addsBidiControl('', s), 'a draft may not write a bidirectional control character')
+    .refine((s) => !addsHiddenForm('', s), 'a draft may not write an invisible character, or a digit or letter in a form the fact checks do not read'),
   subject: z.string().min(1).optional(),
 });
 export type DraftOutput = z.infer<typeof DraftOutput>;
