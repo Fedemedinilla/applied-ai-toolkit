@@ -46,7 +46,7 @@ function toAmountEn(raw: string): number {
  * "-" saw no figure at all, so the invented price went out.
  */
 const MONEY = /\$[\s\p{Cf}]*(?:[-\u2010-\u2015\u2212\uFE63\uFF0D][\s\p{Cf}]*)?[\d.,]+/gu;
-const MONEY_EN = /\$[\s\p{Cf}]*(?:[-\u2010-\u2015\u2212\uFE63\uFF0D][\s\p{Cf}]*)?[\d.,]+(?:\s*k\b)?/giu;
+const MONEY_EN = /\$[\s\p{Cf}]*(?:[-\u2010-\u2015\u2212\uFE63\uFF0D][\s\p{Cf}]*)?[\d.,]+(?:\s*k\b(?![.,]\d))?/giu;
 /** Any dash or minus a reply can put between the sign and the digits. */
 const MINUS = /[-\u2010-\u2015\u2212\uFE63\uFF0D]/;
 
@@ -90,10 +90,10 @@ export function quantityMentioned(reply: string, lang: Lang = 'es'): number {
     if (n > max) max = n;
   }
   // A digit: never inside a figure, an hour or a date, and only before "x", "people" or a plural
-  // noun, or after "los", "las", "the", "por" or "for".
-  for (const m of folded.matchAll(/(?<![\d$.,:/])(1\d|20|[2-9])(?![\d:/]|[.,]\d)/g)) {
-    const [, before2 = '', before = ''] = /(?:(?<!\p{L})(\p{L}+)\s+)?(?<!\p{L})(\p{L}+)\s*$/u.exec(folded.slice(0, m.index)) ?? [];
-    const after = /^\s*(\p{L}+(?:'s)?)/u.exec(folded.slice(m.index + m[0].length))?.[1] ?? '';
+  // noun, or after "los", "las", "the", "por" or "for". 40 characters back hold those words.
+  for (const m of phrase(folded).matchAll(/(?<![\d$.,:/])(1\d|20|[2-9])(?![\d:/]|[.,]\d)/g)) {
+    const [, before2 = '', before = ''] = /(?:(?<!\p{L})(\p{L}+)\s+)?(?<!\p{L})(\p{L}+)\s*$/u.exec(m.input.slice(Math.max(0, m.index - 40), m.index)) ?? [];
+    const after = /^\s*(\p{L}+(?:'s)?)/u.exec(m.input.slice(m.index + m[0].length))?.[1] ?? '';
     const hour = before === 'las' || before === 'la' ? HOUR_AFTER_ARTICLE.test(before2) : NOT_BEFORE.has(before);
     if (hour || TIME_UNIT.test(after) || NOT_A_NOUN.has(after)) continue;
     if (!/^(los|las|the|por|for)$/.test(before) && !/^(x|people|personas)$|'s$|^\p{L}{3,}s$/u.test(after)) continue;
@@ -117,7 +117,7 @@ function figuresIn(reply: string, lang: Lang): Figure[] {
     .map((m) => ({ at: m.index, raw: m[0].replace(/(?<![.,])[.,]+$/, ''), n: (lang === 'en' ? toAmountEn : toAmount)(m[0]) }));
 }
 
-/** The rows a reply shows, as uses: each price as many times as it is written, named or multiplied. */
+/** The rows a reply shows, as uses: each price as often as it is written, named or multiplied, up to MAX_QUANTITY. */
 function shownRows(reply: string, found: readonly number[], lang: Lang): number[] {
   const written = new Map<number, number>();
   for (const n of found) if (ALLOWED_MONEY.has(n)) written.set(n, (written.get(n) ?? 0) + 1);
@@ -126,7 +126,7 @@ function shownRows(reply: string, found: readonly number[], lang: Lang): number[
   const qty = quantityMentioned(reply, lang);
   const uses: number[] = [];
   for (const p of new Set([...written.keys(), ...named.keys()])) {
-    const k = Math.max(written.get(p) ?? 0, named.get(p) ?? 0, qty);
+    const k = Math.min(Math.max(written.get(p) ?? 0, named.get(p) ?? 0, qty), MAX_QUANTITY);
     for (let i = 0; i < k; i++) uses.push(p);
   }
   return uses;
@@ -167,7 +167,9 @@ const JOINER = /^\s*(?:,|y|e|con|mas|\+|and|with|plus|&)\s*(?:el|la|los|las|un|u
 /* The patterns above put several whitespace quantifiers side by side, and a long run of spaces
    before a character that does not fit made V8 try every split: 4,000 spaces took 9 s, cubically,
    on every request of the process. A gap is tested with each run collapsed to one space, so no
-   quantifier has a run to split; the patterns treat every whitespace alike, so the verdict holds. */
+   quantifier has a run to split; the patterns treat every whitespace alike, so the verdict holds.
+   quantityMentioned() collapses the runs too, so that a few characters back from a digit hold the
+   words that matter: reading back to the start of the reply for every digit took quadratic time. */
 const phrase = (gap: string) => gap.replace(/\s+/g, ' ');
 
 /**
@@ -188,6 +190,11 @@ export function misstatedRows(text: string, lang: Lang = 'es'): Service[] {
   const found = figures.map((f) => f.n);
   const qty = quantityMentioned(reply, lang);
   const joined = (a: Mention, b: Mention) => JOINER.test(phrase(folded.slice(a.end, b.start)));
+  /** "$N for <row>", on one line. */
+  const leads = (f: Figure, m: Mention): boolean => {
+    const gap = folded.slice(f.at + f.raw.length, m.start);
+    return !gap.includes('\n') && STRONG_BEFORE.test(phrase(gap));
+  };
   const uses = shownRows(reply, found, lang);
   const cap = Math.max(...found);
   // The sums of every other row shown, once per price: a reply can hold dozens of totals to check.
@@ -210,13 +217,15 @@ export function misstatedRows(text: string, lang: Lang = 'es'): Service[] {
     const prev = [...figures].reverse().find((f) => f.at + f.raw.length <= m.start);
     let wrong = false;
     if (next && !mentions.some((o) => o.start >= m.end && o.start < next.at)) {
-      const between = phrase(folded.slice(m.end, next.at));
-      if (STRONG_AFTER.test(between)) wrong = inGroup ? !total(next.n) : !multiple(next.n);
+      const gap = folded.slice(m.end, next.at);
+      const between = phrase(gap);
+      // On a later line, a figure with its own service after it is that one's: "$16.000 corte\n$65.000 mechas".
+      if (gap.includes('\n') && after && leads(next, after)) wrong = false;
+      else if (STRONG_AFTER.test(between)) wrong = inGroup ? !total(next.n) : !multiple(next.n);
       else if (WEAK_AFTER.test(between)) wrong = !total(next.n);
     }
     if (!wrong && prev && !mentions.some((o) => o.start >= prev.at && o.end <= m.start)) {
-      const between = folded.slice(prev.at + prev.raw.length, m.start);
-      if (!between.includes('\n') && STRONG_BEFORE.test(phrase(between))) wrong = inGroup ? !total(prev.n) : !multiple(prev.n);
+      if (leads(prev, m)) wrong = inGroup ? !total(prev.n) : !multiple(prev.n);
     }
     if (wrong && !out.includes(m.service)) out.push(m.service);
   }
@@ -224,14 +233,21 @@ export function misstatedRows(text: string, lang: Lang = 'es'): Service[] {
 }
 
 /**
- * The reply as the visitor reads it: the page renders it as Markdown, so emphasis and code marks go,
- * and so do invisible characters, and a full-width digit is a digit. Superscripts stay, or a footnote
- * mark would join the price before it, and so does a lone mark between digits ("$16.000*2").
+ * The reply as the visitor reads it. The page renders it as Markdown, so code marks and emphasis go in
+ * the renderer's order and by its patterns: "$5000*0*" is $50000 on the page. Then the marks left with
+ * no pair go too, except one between digits ("$16.000*2"), which the page shows. Invisible characters
+ * go first, a blank one is a space and a full-width digit is a digit. Superscripts stay, or a footnote
+ * mark would join the price before it.
  */
 const asRead = (reply: string): string =>
   reply
     .replace(/[^\p{No}]+/gu, (t) => t.normalize('NFKC'))
-    .replace(/\p{Cf}/gu, '')
+    .replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '')
+    .replace(/\u2800/g, ' ')
+    .replace(/```(?:[a-zA-Z0-9]*\n)?([\s\S]*?)```/g, '\n$1\n')
+    .replace(/`([^`\n]+)`/g, '$1')
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+    .replace(/\*([^*\n]+)\*/g, '$1')
     .replace(/(?<!\d)[*_`~]|[*_`~](?!\d)/g, '');
 
 /**
@@ -240,7 +256,8 @@ const asRead = (reply: string): string =>
  * service); 'ok' lets the reply through.
  */
 export function moneyVerdict(reply: string, card: Pick<Card, 'service'> | null, lang: Lang = 'es'): 'ok' | 'apology' | 'card' {
-  const read = asRead(reply);
+  // The dash of a list item is drawn as a bullet, so it does not come between a name and its price.
+  const read = asRead(reply).replace(/(^|\n)[^\S\n]*-[^\S\n]+/g, '$1');
   const misstated = misstatedRows(read, lang);
   const cardRow = card ? SALON_SERVICES.find((x) => serviceName(x, lang) === card.service) : undefined;
   if (!moneyIsOurs(read, lang) || misstated.some((r) => r !== cardRow)) return 'apology';
@@ -254,8 +271,19 @@ export function cardInWords(card: Card, lang: Lang): string {
     : `${card.service}: ${pesosEs(card.price)}. Te lo paso como pedido para el ${card.dayLabel}${card.time ? ` a las ${card.time}` : ''}${card.stylist ? ` con ${card.stylist}` : ''}, y del local te confirman el horario.`;
 }
 
-/** English path, on a reply the guard accepted: "$16.000" or "$25k" is rewritten as "$16,000". */
+/**
+ * English path, on a reply the guard accepted: "$16.000" or "$25k" is rewritten as "$16,000". The
+ * guard judged the reply as read, and a mark inside a figure would leave digits outside the rewriting:
+ * "$78.00**0**" became "$78**0**", which reads $780. When the rewritten reply does not read as the
+ * approved one does, what goes out is the approved reading, without marks.
+ */
 export function moneyToEn(reply: string): string {
+  const rewritten = figuresToEn(reply);
+  const approved = figuresToEn(asRead(reply));
+  return asRead(rewritten) === approved ? rewritten : noLinks(approved);
+}
+
+function figuresToEn(reply: string): string {
   return reply.replace(MONEY_EN, (m) => {
     if (!/\d/.test(m)) return m;
     const tail = /k$/i.test(m) ? '' : (/(?<![.,])[.,]+$/.exec(m)?.[0] ?? '');
@@ -289,5 +317,8 @@ export function withoutControls(reply: string): string {
  */
 export function plainText(s: string): string {
   const plain = s.replace(/\[([^[\]]+)\]\([^)]*\)/g, '$1').replace(/https?:\/\//gi, '').replace(/\bwww\./gi, '');
-  return plain.replace(/\]\(/g, '] (').replace(/:\/\//g, ': ');
+  return noLinks(plain);
 }
+
+/** Breaks apart what is left of a link or a scheme. */
+const noLinks = (s: string): string => s.replace(/\]\(/g, '] (').replace(/:\/\//g, ': ');
