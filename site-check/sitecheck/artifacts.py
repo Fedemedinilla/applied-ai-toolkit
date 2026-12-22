@@ -121,8 +121,11 @@ _TEXT_PHONE_RE = re.compile(
 )
 _YEAR_RANGE_RE = re.compile(r"(?:19|20)\d\d\s*[-/]\s*(?:19|20)\d\d")
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}")
-_AUTHOR_PATH_RE = re.compile(r"(/author\\?/)([^/?#\"'\s<>\\]+)", re.IGNORECASE)
-_AUTHOR_QUERY_RE = re.compile(r"([?&](?:amp;|#0?38;)?author(?:_name)?=)([^&#\"'\s<>\\]+)", re.IGNORECASE)
+# In JSON a name can hold an escaped letter (\u00e9), and any other backslash ends it.
+_AUTHOR_PATH_RE = re.compile(r"(/author\\?/)((?:[^/?#\"'\s<>\\]|\\u[0-9a-f]{4})+)", re.IGNORECASE)
+_AUTHOR_QUERY_RE = re.compile(
+    r"([?&](?:amp;|#0?38;)?author(?:_name)?=)((?:[^&#\"'\s<>\\]|\\u[0-9a-f]{4})+)", re.IGNORECASE
+)
 _PERSON_TAGS: tuple[str, ...] = ("dc:creator", "author")
 
 
@@ -156,7 +159,7 @@ def _mask_text_phone(m: re.Match[str], counts: dict[str, int]) -> str:
 
 def _mask_tag_contents(text: str, tag: str, counts: dict[str, int]) -> str:
     """Replace the content of every <tag ...>...</tag> by "[autor]" (forward-only scan, linear)."""
-    open_re = re.compile(rf"<{re.escape(tag)}(?=[\s>])[^>]*>", re.IGNORECASE)
+    open_re = re.compile(rf"<{re.escape(tag)}(?=[\s>])", re.IGNORECASE)
     close_re = re.compile(rf"</{re.escape(tag)}\s*>", re.IGNORECASE)
     out: list[str] = []
     pos = 0
@@ -164,10 +167,13 @@ def _mask_tag_contents(text: str, tag: str, counts: dict[str, int]) -> str:
         m = open_re.search(text, pos)
         if m is None:
             break
-        c = close_re.search(text, m.end())
+        end = text.find(">", m.end()) + 1
+        if not end:  # no tag after this one ends either
+            break
+        c = close_re.search(text, end)
         if c is None:
             break
-        out.append(text[pos : m.end()])
+        out.append(text[pos:end])
         out.append("[autor]")
         counts["autor"] = counts.get("autor", 0) + 1
         pos = c.start()
