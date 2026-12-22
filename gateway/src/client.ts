@@ -58,7 +58,9 @@ const MESSAGE_ONLY: NonNullable<ClientOptions['logger']> = {
  * - baseURL is explicit, instead of ANTHROPIC_BASE_URL;
  * - logLevel is explicit, instead of ANTHROPIC_LOG (at debug the SDK logs request bodies);
  * - OpenTelemetry content mode is metadata_only, instead of an environment variable that can put
- *   prompts into traces.
+ *   prompts into traces;
+ * - trace propagation is off. The option replaces the environment as a whole, and without this
+ *   field every request would carry the application's traceparent and baggage headers.
  * ANTHROPIC_CUSTOM_HEADERS cannot be turned off from the constructor; the deploy should not set it.
  *
  * maxRetries 0: retries belong to the caller, which can honour retry-after and lower concurrency.
@@ -72,7 +74,7 @@ export function createClaudeClient(options: ClaudeClientOptions): Anthropic {
     timeout: requireTimeoutMs(options.timeoutMs, 'timeoutMs of the Claude client'),
     logLevel: 'warn',
     logger: MESSAGE_ONLY,
-    openTelemetry: { traces: { contentMode: 'metadata_only' } },
+    openTelemetry: { propagation: false, traces: { contentMode: 'metadata_only' } },
     fetch: withConnectFailureMarked(options.fetch ?? globalThis.fetch),
   });
 }
