@@ -57,3 +57,26 @@ describe('a note that starts with a run of blank lines', () => {
     expect((user + system) / 1_000).toBeLessThan(2_000);
   });
 });
+
+describe('a letter under a pile of combining marks', () => {
+  // Marks of two kinds that take turns. Normalization sorts them, and sorting a run of them costs
+  // the square of its length.
+  const pile = `a${'\u0301\u0316'.repeat(50_000)}`;
+
+  it.each([
+    ['a one-line field', () => toWinAnsiLine(pile).text],
+    ['a note', () => toWinAnsiParagraphs(pile).paragraphs.join('\n')],
+  ])('100,000 marks in %s take well under a second', (_name, clean) => {
+    const start = process.cpuUsage();
+    const text = clean();
+    const { user, system } = process.cpuUsage(start);
+    expect(text).toBe('\u00E1');
+    expect((user + system) / 1_000).toBeLessThan(1_000);
+  });
+
+  it('an accent still joins its letter behind 29 other marks', () => {
+    const text = `Jose${'\u0316'.repeat(29)}\u0301`;
+    expect(toWinAnsiLine(text)).toEqual({ text: 'Jos\u00E9', dropped: 0 });
+    expect(toWinAnsiParagraphs(text)).toEqual({ paragraphs: ['Jos\u00E9'], dropped: 0 });
+  });
+});
