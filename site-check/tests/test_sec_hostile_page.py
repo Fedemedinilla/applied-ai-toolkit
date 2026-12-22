@@ -202,6 +202,25 @@ class PageStructureCostTest(_CostTest):
         self.fast(lambda: select_link_checks(links, "colegio.test", None))
 
 
+class SiteLinkLimitTest(unittest.TestCase):
+    """README: "of the links to the site itself the first 1,000"."""
+
+    def _links(self, before: int):  # type: ignore[no-untyped-def]
+        """A page with ``before`` links that robots.txt closes, twice as many to other sites, and then one good link."""
+        closed = "".join(f'<a href="/no/{i}"></a><a href="https://a{i}.test/"></a><a href="https://b{i}.test/"></a>' for i in range(before))
+        return discover_links(f'{closed}<a href="/contacto/">Contacto</a>', HOME), parse_robots("User-agent: *\nDisallow: /no/\n")
+
+    def test_the_link_number_1000_of_the_site_is_read(self) -> None:
+        links, robots = self._links(999)
+        self.assertEqual(select_link_checks(links, "colegio.test", robots).selected, [f"{BASE}/contacto/"])
+        self.assertEqual(select_interna(links, "colegio.test", robots), f"{BASE}/contacto/")
+
+    def test_the_link_number_1001_of_the_site_is_not(self) -> None:
+        links, robots = self._links(1_000)
+        self.assertEqual(select_link_checks(links, "colegio.test", robots).selected, [])
+        self.assertIsNone(select_interna(links, "colegio.test", robots))
+
+
 class SameAnswersTest(unittest.TestCase):
     """The answers on ordinary input, which the bounded readers keep."""
 
