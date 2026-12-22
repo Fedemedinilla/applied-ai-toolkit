@@ -34,7 +34,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
-from . import domains
+from . import domains, fmt
 
 
 @dataclass
@@ -622,7 +622,7 @@ def _personal_field_of(tag: str, attrs: dict[str, str]) -> bool:
 def extract_page(html: str, url: str) -> PageFacts:
     """Parse ``html`` served at ``url`` into PageFacts (rules in the module docstring)."""
     parser = _Extractor(url)
-    parser.feed(html or "")
+    parser.feed(fmt.short_charrefs(html or ""))
     parser.close()
     return parser.finish()
 

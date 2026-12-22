@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from typing import TYPE_CHECKING
 
-from . import domains
+from . import domains, fmt
 from .model import CheckSpec, Finding, ReportPhrase, State
 
 if TYPE_CHECKING:
@@ -195,7 +195,7 @@ def home_wrapper(resp: "Response | None", canonical_host: str | None) -> HomeWra
         return None
     scan = _WrapperScan()
     try:
-        scan.feed(text)
+        scan.feed(fmt.short_charrefs(text))
         scan.close()
     except Exception:  # noqa: BLE001 - html.parser is lenient; never let the gate raise
         return None
