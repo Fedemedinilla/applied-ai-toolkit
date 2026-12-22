@@ -9,7 +9,7 @@
 import { existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { ConfigError, loadConfig } from './src/config.ts';
-import { formatReport, printable } from './src/report.ts';
+import { formatReport, printable, printableJson } from './src/report.ts';
 import { runGuard } from './src/run.ts';
 import { toSarif } from './src/sarif.ts';
 import { InputError } from './src/site.ts';
@@ -61,8 +61,8 @@ async function main(): Promise<number> {
     let output: string;
     if (values.sarif) {
       const base = values['sarif-base'];
-      output = `${JSON.stringify(toSarif(report, { configPath, ...(base === undefined ? {} : { base }) }), null, 2)}\n`;
-    } else output = values.json ? `${JSON.stringify(report, null, 2)}\n` : formatReport(report, values.dir);
+      output = `${printableJson(toSarif(report, { configPath, ...(base === undefined ? {} : { base }) }))}\n`;
+    } else output = values.json ? `${printableJson(report)}\n` : formatReport(report, values.dir);
     process.stdout.write(output);
     return report.ok ? 0 : 1;
   } catch (error) {

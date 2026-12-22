@@ -1,4 +1,4 @@
-/** The human-readable report. --json prints the GuardReport object itself. */
+/** The human-readable report, and the JSON text that --json and --sarif print. */
 import type { PageWeight } from './checks/js-budget.ts';
 import type { GuardReport } from './types.ts';
 
@@ -7,8 +7,12 @@ import type { GuardReport } from './types.ts';
  * character is written as \uXXXX, so the text cannot start a line of its own: GitHub Actions runs a
  * line that starts with "::" as a command. It also reads "##[" as one, anywhere in a line.
  */
-export const printable = (text: string): string =>
-  text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]|#(?=#\[)/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+export const printable = (text: string): string => text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]|#(?=#\[)/g, escapeChar);
+
+const escapeChar = (c: string): string => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`;
+
+/** Indented JSON with "##[" broken up for the same reason. \uXXXX is a JSON escape, so it parses to the same value. */
+export const printableJson = (value: unknown): string => JSON.stringify(value, null, 2).replace(/#(?=#\[)/g, escapeChar);
 
 const HEAVIEST = 5;
 const LABEL = { pass: 'PASS', fail: 'FAIL', skip: 'SKIP' } as const;
