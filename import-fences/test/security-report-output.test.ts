@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -26,6 +26,16 @@ describe('the text report', () => {
     expect(text).not.toMatch(/[\p{Bidi_Control}\u2028\u2029]|(?!\n)\p{Cc}/u);
   });
 
+  it('starts no line with :: and prints no ##[, the two ways to write a workflow command', () => {
+    const fence = { rule: 'forbidden-import' as const, group: 'all', paths: ['server/**'] };
+    const files = { '::stop-commands::t.ts': "import './x##[error]y';", ' ::error::b.ts': "import './y';", '::group::c/##[group]d.ts': "import './z';" };
+    const text = formatText(check(parseConfig({ groups: { all: { include: ['**'] } }, rules: [fence] }), memorySource(files)));
+    expect(text).not.toMatch(/^\s*::|##\[/m);
+    expect(text).toContain('./::stop-commands::t.ts:1:1  unresolved-import  imports ./x##\\u005berror]y,');
+    expect(text).toContain('./ ::error::b.ts:1:1  ');
+    expect(text).toContain('./::group::c/##\\u005bgroup]d.ts:1:1  ');
+  });
+
   it("keeps the config's own text as the project wrote it", () => {
     expect(report({ 'web/a.ts': "import './ñandú.ts';" })).toBe(
       'web/a.ts:1:1  unresolved-import  imports ./ñandú.ts, which names no file in the repository. Why: first line\nsecond line\nimport-fences: 1 violation in 1 files, 1 rules\n',
@@ -38,8 +48,11 @@ describe('the run step of action.yml', () => {
   const root = mkdtempSync(join(tmpdir(), 'import-fences-link-'));
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-  /** Runs the step with sarif-file set to a link that the pull request committed, and returns its exit code. */
-  function runWithLink(name: string, target: string): { code: number | null; output: string } {
+  /**
+   * Runs the step in a workspace where the pull request committed a link, and returns its exit code. `sarif` is the input, from
+   * the path of the workspace.
+   */
+  function runWithLink(name: string, target: string, link = 'fences.sarif', sarif = (_workspace: string) => link): { code: number | null; output: string } {
     const step = (readFileSync(join(FOLDER, 'action.yml'), 'utf8').split('      run: |\n')[1] ?? '').split('\n').map((l) => l.slice(8)).join('\n');
     const workspace = join(root, name);
     const output = join(root, `${name}-output`);
@@ -48,10 +61,10 @@ describe('the run step of action.yml', () => {
     writeFileSync(output, '');
     writeFileSync(join(workspace, 'web', 'a.ts'), '');
     writeFileSync(join(workspace, 'f.json'), JSON.stringify({ groups: { web: { include: ['web/**'] } }, rules: [{ rule: 'dynamic-import', group: 'web' }] }));
-    symlinkSync(target, join(workspace, 'fences.sarif'));
+    symlinkSync(target, join(workspace, link));
     const { status } = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', join(root, 'step.sh')], {
       cwd: workspace,
-      env: { PATH: process.env.PATH ?? '', GITHUB_ACTION_PATH: FOLDER, GITHUB_WORKSPACE: workspace, GITHUB_OUTPUT: output, RUNNER_TEMP: root, INPUT_CONFIG: 'f.json', INPUT_SARIF_FILE: 'fences.sarif', INPUT_FAIL: 'true' },
+      env: { PATH: process.env.PATH ?? '', GITHUB_ACTION_PATH: FOLDER, GITHUB_WORKSPACE: workspace, GITHUB_OUTPUT: output, RUNNER_TEMP: root, INPUT_CONFIG: 'f.json', INPUT_SARIF_FILE: sarif(workspace), INPUT_FAIL: 'true' },
     });
     return { code: status, output: readFileSync(output, 'utf8') };
   }
@@ -69,5 +82,29 @@ describe('the run step of action.yml', () => {
     const run = runWithLink('dangling', missing);
     expect(() => lstatSync(missing)).toThrow(/ENOENT/);
     expect(run).toEqual({ code: 2, output: 'exit-code=2\n' });
+  });
+
+  it('does not write the log through a folder that is a link, by a relative or an absolute path', () => {
+    const outside = join(root, 'outside');
+    mkdirSync(join(outside, 'sub'), { recursive: true });
+    const spellings: Record<string, (workspace: string) => string> = {
+      relative: () => 'reports/fences.sarif',
+      deeper: () => './reports/sub/fences.sarif',
+      absolute: (workspace) => `${workspace}/reports/fences.sarif`,
+    };
+    for (const [name, sarif] of Object.entries(spellings)) {
+      expect(runWithLink(`folder-${name}`, outside, 'reports', sarif), name).toEqual({ code: 2, output: 'exit-code=2\n' });
+    }
+    expect(readdirSync(outside, { recursive: true })).toEqual(['sub']);
+  });
+
+  it('writes the log when the link is above the workspace or in a path the workspace does not hold', () => {
+    const real = join(root, 'real');
+    mkdirSync(real);
+    symlinkSync(real, join(root, 'machine'));
+    const log = join(root, 'machine', 'fences.sarif');
+    expect(runWithLink('outside-the-workspace', real, 'unused', () => log)).toEqual({ code: 0, output: `exit-code=0\nsarif-file=${log}\n` });
+    const inside = runWithLink(join('machine', 'workspace'), real, 'unused', (workspace) => `${workspace}/reports/fences.sarif`);
+    expect(inside).toEqual({ code: 0, output: `exit-code=0\nsarif-file=${join(root, 'machine', 'workspace', 'reports', 'fences.sarif')}\n` });
   });
 });
