@@ -143,8 +143,8 @@ LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "::1", "localhost"})
 
 _REPLACEMENT_CHAR = chr(0xFFFD)
 _UTF8_BOM = b"\xef\xbb\xbf"
-_CHARSET_RE = re.compile(r"""charset\s*=\s*["']?\s*([A-Za-z0-9._:-]+)""", re.IGNORECASE)
-_META_CHARSET_RE = re.compile(r"""<meta[^>]+?charset\s*=\s*["']?\s*([A-Za-z0-9._:-]+)""", re.IGNORECASE)
+_CHARSET_RE = re.compile(r"""charset\s*=\s*(?:["']\s*)?([A-Za-z0-9._:-]+)""", re.IGNORECASE)
+_META_CHARSET_RE = re.compile(r"""<meta[^>]+?charset\s*=\s*(?:["']\s*)?([A-Za-z0-9._:-]+)""", re.IGNORECASE)
 # WHATWG Encoding: these labels decode as windows-1252 in every browser.
 _WINDOWS_1252_LABELS: frozenset[str] = frozenset({"iso-8859-1", "iso8859-1", "latin1", "latin-1", "us-ascii", "ascii", "l1"})
 # Characters kept as-is when a path or query is put on the request line.

@@ -31,6 +31,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections import Counter
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
@@ -47,7 +49,7 @@ class AnchorFacts:
     title: str | None
     img_alts: list[str]  # alt of <img> inside the anchor
     in_footer: bool
-    classes_ids: list[str]  # class and id tokens of the anchor and its ancestors (lowercased)
+    classes_ids: list[str]  # class and id tokens of the anchor and its nearest ancestors (lowercased)
     lang_hint: bool = False  # part of a language switcher (hreflang/lang/data-gt-lang, plugin classes)
 
 
@@ -160,6 +162,10 @@ _PERSONAL_FIELD_HINTS: tuple[str, ...] = (
 )
 _SEARCH_NAMES: frozenset[str] = frozenset({"s", "q", "search", "buscar", "busqueda", "query"})
 _HEADINGS: dict[str, int] = {"h1": 1, "h2": 2, "h3": 3, "h4": 4, "h5": 5, "h6": 6}
+# The class and id tokens of the elements around a link that are kept with the link, nearest
+# first. A page can open thousands of elements and then put thousands of links inside them.
+MAX_SCOPE_TOKENS = 100
+MAX_SCOPE_TOKEN_CHARS = 100
 _RAW_TAGS: frozenset[str] = frozenset({"script", "style", "title", "textarea"})
 
 
@@ -173,6 +179,27 @@ def _tokens(attrs: dict[str, str]) -> list[str]:
     if ident:
         out.append(ident)
     return out
+
+
+@dataclass
+class _Scope:
+    """The tokens of one open element, and the next one outwards that has any."""
+
+    tokens: list[str]
+    outer: "_Scope | None"
+
+
+def _scope_of(tokens: list[str], outer: _Scope | None) -> _Scope | None:
+    near = [t for t in dict.fromkeys(tokens) if len(t) <= MAX_SCOPE_TOKEN_CHARS][:MAX_SCOPE_TOKENS]
+    return _Scope(near, outer) if near else outer
+
+
+def _nearest_tokens(scope: _Scope | None) -> Iterator[str]:
+    left = MAX_SCOPE_TOKENS
+    while scope is not None and left > 0:
+        yield from scope.tokens[:left]
+        left -= len(scope.tokens)
+        scope = scope.outer
 
 
 @dataclass
@@ -193,7 +220,8 @@ class _Anchor:
 @dataclass
 class _Node:
     tag: str
-    tokens: list[str]
+    scope: _Scope | None
+    lang_hint: bool  # the element or one around it has a class of a language switcher
     in_template: bool
     in_noscript: bool
     in_svg: bool
@@ -216,9 +244,10 @@ class _Extractor(HTMLParser):
     def __init__(self, url: str) -> None:
         super().__init__(convert_charrefs=True)
         self.facts = PageFacts(url=url)
-        self.base = url
+        self.resolver = domains.PageResolver(url)
         self.base_set = False
         self.stack: list[_Node] = []
+        self.open_tags: Counter[str] = Counter()  # how many elements of ``stack`` have each tag
         self.raw: str | None = None  # "script" | "style" | "title" | "textarea" while inside
         self.raw_attrs: dict[str, str] = {}
         self.raw_parts: list[str] = []
@@ -246,7 +275,7 @@ class _Extractor(HTMLParser):
         if href is None:
             return None
         try:
-            return domains.resolve_url(self.base, href)
+            return self.resolver(href)
         except Exception:  # a malformed href never stops the extraction
             return None
 
@@ -267,6 +296,7 @@ class _Extractor(HTMLParser):
     def _close_to(self, index: int) -> None:
         while len(self.stack) > index:
             node = self.stack.pop()
+            self.open_tags[node.tag] -= 1
             if node.tag not in INLINE_ELEMENTS:
                 self._sep()
 
@@ -305,6 +335,7 @@ class _Extractor(HTMLParser):
         tokens = _tokens(attrs)
         f = self.facts
         f.class_id_tokens.update(tokens)
+        lang_class = any(h in t for t in tokens for h in _LANG_SWITCH_HINTS)
         in_template = bool(parent and parent.in_template) or tag == "template"
         in_noscript = bool(parent and parent.in_noscript) or tag == "noscript"
         in_svg = bool(parent and parent.in_svg) or tag == "svg"
@@ -323,9 +354,10 @@ class _Extractor(HTMLParser):
             self.saw_footer_class = True
 
         if not in_template:
+            token_text = " ".join(tokens)[:2000]  # one string for every attribute of the element
             for k, v in attrs.items():
                 if k.startswith("data-") and v and any(h in k for h in _DATA_ATTR_HINTS):
-                    f.data_attrs.append((k, v[:2000], " ".join(tokens)))
+                    f.data_attrs.append((k, v[:2000], token_text))
             style_attr = attrs.get("style")
             if style_attr and "url(" in style_attr.lower():
                 for m in _CSS_URL_RE.finditer(style_attr):
@@ -338,7 +370,7 @@ class _Extractor(HTMLParser):
         elif tag == "base" and not self.base_set and attrs.get("href"):
             resolved = self._resolve(attrs["href"])
             if resolved:
-                self.base = resolved
+                self.resolver.base = resolved
                 self.base_set = True
         elif tag == "meta":
             self._meta(attrs)
@@ -404,23 +436,20 @@ class _Extractor(HTMLParser):
                     if self.stack[i].tag == "a":
                         self._close_to(i)
                         break
+                parent = self._top()
             anchor_obj = None
             if not in_template and "href" in present:
                 href = (attrs.get("href") or "").strip()
                 m = _SCHEME_RE.match(href)
                 scheme = m.group(1).lower() if m else ""
-                ancestors = [t for n in self.stack for t in n.tokens]
-                all_tokens = list(tokens) + ancestors
-                lang_hint = any(k in present for k in _LANG_ATTRS) or any(
-                    h in t for t in all_tokens for h in _LANG_SWITCH_HINTS
-                )
+                lang_hint = lang_class or bool(parent and parent.lang_hint) or any(k in present for k in _LANG_ATTRS)
                 anchor_obj = _Anchor(
                     href=href,
                     url=self._resolve(href) if scheme in ("", "http", "https") else None,
                     scheme=scheme,
                     aria_label=attrs.get("aria-label") if "aria-label" in present else None,
                     title=attrs.get("title") if "title" in present else None,
-                    tokens=list(tokens) + ancestors,
+                    tokens=list(dict.fromkeys([*tokens, *_nearest_tokens(parent.scope if parent else None)])),
                     footer_tag=footer_tag,
                     footer_class=footer_class,
                     lang_hint=lang_hint,
@@ -443,7 +472,13 @@ class _Extractor(HTMLParser):
             return
         if tag not in INLINE_ELEMENTS:
             self._sep()
-        self.stack.append(_Node(tag, tokens, in_template, in_noscript, in_svg, footer_tag, footer_class, in_label, anchor_obj, foreign))
+        parent = self._top()
+        scope = _scope_of(tokens, parent.scope if parent else None)
+        lang_class = lang_class or bool(parent and parent.lang_hint)
+        self.open_tags[tag] += 1
+        self.stack.append(
+            _Node(tag, scope, lang_class, in_template, in_noscript, in_svg, footer_tag, footer_class, in_label, anchor_obj, foreign)
+        )
 
     def handle_endtag(self, tag: str) -> None:
         tag = tag.lower()
@@ -453,10 +488,11 @@ class _Extractor(HTMLParser):
             return
         if tag == "form":
             self.current_form = None
-        for i in range(len(self.stack) - 1, -1, -1):
-            if self.stack[i].tag == tag:
-                self._close_to(i)
-                return
+        if self.open_tags[tag]:  # else the stack would be read whole for every stray end tag
+            for i in range(len(self.stack) - 1, -1, -1):
+                if self.stack[i].tag == tag:
+                    self._close_to(i)
+                    return
         if tag in ("br", "p"):
             self._sep()
 
@@ -578,12 +614,6 @@ class _Extractor(HTMLParser):
         f.footer_found = self.saw_footer_tag or self.saw_footer_class
         f.footer_text = _collapse("".join(self.footer_tag_text if use_tag else self.footer_class_text))
         for a in self.anchors:
-            seen: set[str] = set()
-            tokens = []
-            for t in a.tokens:
-                if t not in seen:
-                    seen.add(t)
-                    tokens.append(t)
             f.anchors.append(
                 AnchorFacts(
                     href=a.href,
@@ -594,7 +624,7 @@ class _Extractor(HTMLParser):
                     title=_collapse(a.title) if a.title is not None else None,
                     img_alts=a.img_alts,
                     in_footer=a.footer_tag if use_tag else a.footer_class,
-                    classes_ids=tokens,
+                    classes_ids=a.tokens,
                     lang_hint=a.lang_hint,
                 )
             )
@@ -640,7 +670,7 @@ def normalize_for_match(text: str) -> str:
     return _collapse(stripped.lower())
 
 
-_LINK_ITEM_RE = re.compile(r"<([^>]*)>")
+_LINK_ITEM_RE = re.compile(r"<([^<>]*)>")
 _LINK_PARAM_RE = re.compile(r"""\s*;\s*([^\s=;,]+)\s*(?:=\s*("(?:[^"\\]|\\.)*"|[^;,]*))?""")
 
 

@@ -567,14 +567,14 @@ def evaluate_ext16(obs: "Observations", ctx: "EvalContext") -> "Finding":
     for a in page.anchors:
         if a.url and a.url.lower().startswith("http://") and not domains.is_same_site(a.url, obs.registrable):
             off_site_http.append(a.url)
-    hosts: list[str] = []
+    found: dict[str, None] = {}  # in document order
     for u in off_site_http:
         try:
             h = domains.host_of(u)
         except ValueError:
             continue
-        if h not in hosts:
-            hosts.append(h)
+        found[h] = None
+    hosts = list(found)
     measured = {
         "home_mixed": len(home_mixed),
         "interna_mixed": len(interna_mixed),
@@ -1111,7 +1111,7 @@ def evaluate_ext02(obs: "Observations", ctx: "EvalContext") -> "Finding":
 # ---------------------------------------------------------------------------
 
 _PRODUCT_RES = [re.compile(rf"(?<![A-Za-z]){re.escape(p)}/(\d+(?:\.\d+)+)", re.IGNORECASE) for p in VERSIONED_PRODUCTS]
-_ANY_VERSION_RE = re.compile(r"\d+\.\d+")
+_ANY_VERSION_RE = re.compile(r"\d\.\d")
 
 
 def evaluate_ext09(obs: "Observations", ctx: "EvalContext") -> "Finding":

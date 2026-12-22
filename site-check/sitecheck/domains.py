@@ -108,6 +108,10 @@ DEFAULT_PORTS: dict[str, int] = {"http": 80, "https": 443}
 _SCHEME_RE = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*):(.*)$", re.DOTALL)
 # Characters a browser removes from anywhere inside a URL (WHATWG URL parser).
 _TAB_NEWLINE_RE = re.compile(r"[\t\n\r]")
+_IDNA_DOT_RE = re.compile("[.\u3002\uff0e\uff61]")
+# Characters of resolved addresses kept for one page. A page of 5 MiB with a <base> of 30 KB
+# would otherwise keep that base once per link.
+MAX_RESOLVED_CHARS = 15_000_000
 
 
 # Characters that IDNA 2003 (Python's "idna" codec) maps to something else
@@ -156,6 +160,9 @@ def normalize_host(host: str) -> str:
     if not h.isascii():
         if idna_deviation(h):
             raise ValueError(DEVIATION_PROBLEM)
+        # The codec refuses these too, after a time that grows with the square of their length.
+        if any(len(label) > 63 for label in _IDNA_DOT_RE.split(h)):
+            raise ValueError("label too long in host")
         try:
             h = h.encode("idna").decode("ascii")
         except UnicodeError as exc:
@@ -377,3 +384,16 @@ def resolve_url(base_url: str, href: str) -> str | None:
         return None
     path = parts.path or "/"
     return urlunsplit((scheme, parts.netloc, path, parts.query, ""))
+
+
+class PageResolver:
+    """resolve_url for the addresses of one page, until MAX_RESOLVED_CHARS are kept; then None."""
+
+    def __init__(self, base_url: str) -> None:
+        self.base = base_url
+        self.left = MAX_RESOLVED_CHARS
+
+    def __call__(self, href: str) -> str | None:
+        url = resolve_url(self.base, href) if self.left > 0 else None
+        self.left -= len(url or "")
+        return url

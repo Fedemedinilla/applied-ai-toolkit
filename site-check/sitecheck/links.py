@@ -34,8 +34,10 @@ from __future__ import annotations
 import posixpath
 import re
 import unicodedata
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
+from itertools import islice
 from typing import TYPE_CHECKING
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -47,6 +49,9 @@ if TYPE_CHECKING:
     from .robots import RobotsTxt
 
 LINK_CHECK_CAP = 60  # links VIS-09 follows at most; a school home measured during development linked 40
+# Links of the site that are read to choose those 60 and the interna. Each one is compared with
+# every wildcard rule of robots.txt, and the site writes both.
+MAX_SITE_LINKS = 1_000
 
 # VIS-09 skip rules, applied to the path of same-site links.
 SKIP_PATH_PREFIXES: tuple[str, ...] = (
@@ -267,53 +272,59 @@ def discover_links(html: str, page_url: str) -> LinkSet:
         if resolved is not None:
             base, base_href = resolved, resolved
 
-    def resolve_all(values: list[str]) -> list[str]:
-        return _dedupe([u for u in (domains.resolve_url(base, v) for v in values) if u is not None])
+    resolve = domains.PageResolver(base)
 
-    feeds: list[str] = []
+    def resolve_all(values: list[str]) -> list[str]:
+        return _dedupe([u for u in map(resolve, values) if u is not None])
+
+    canonicals = resolve_all(c.canonicals)
+    og_images = resolve_all(c.og_image + c.og_secure)
+    feeds: dict[str, None] = {}  # in document order
     for href, title in c.feeds:
-        url = domains.resolve_url(base, href)
-        if url is not None and not is_comments_feed(url, title) and url not in feeds:
-            feeds.append(url)
+        url = resolve(href)
+        if url is not None and not is_comments_feed(url, title):
+            feeds[url] = None
     hreflang: list[tuple[str, str]] = []
     seen_hreflang: set[tuple[str, str]] = set()
     for code, href in c.hreflang:
-        url = domains.resolve_url(base, href)
+        url = resolve(href)
         if url is not None and (code, url) not in seen_hreflang:
             seen_hreflang.add((code, url))
             hreflang.append((code, url))
-    texts: dict[str, list[str]] = {}
+    stylesheets, scripts, icons = resolve_all(c.stylesheets), resolve_all(c.scripts), resolve_all(c.icons)
+    anchors: list[str] = []
+    texts: dict[str, dict[str, None]] = {}
     for href, parts in zip(c.anchors, c.anchor_text):
-        url = domains.resolve_url(base, href)
+        url = resolve(href)
         if url is None:
             continue
+        anchors.append(url)
         # The label (aria-label, title, alt) and the visible text are separate texts of
         # the link, so names_contact_page reads
         # where each one starts; the substring preference reads them the same as before.
         for text in (_SPACE_RE.sub(" ", parts[0]).strip(), _SPACE_RE.sub(" ", "".join(parts[1:])).strip()):
-            if text and text not in texts.setdefault(url, []):
-                texts[url].append(text)
-    mail_domains: list[str] = []
+            if text:
+                texts.setdefault(url, {})[text] = None
+    mail_domains: dict[str, None] = {}
     role_locals: dict[str, str] = {}
     for href in c.mailtos:
         for d, role in mailto_addresses(href):
-            if d not in mail_domains:
-                mail_domains.append(d)
+            mail_domains[d] = None
             if role is not None:
                 role_locals.setdefault(d, role)
     return LinkSet(
         page_url=page_url,
         base_href=base_href,
-        anchors=resolve_all(c.anchors),
-        og_images=resolve_all(c.og_image + c.og_secure),
-        feeds=feeds,
+        anchors=_dedupe(anchors),
+        og_images=og_images,
+        feeds=list(feeds),
         hreflang=hreflang,
-        canonicals=resolve_all(c.canonicals),
-        stylesheets=resolve_all(c.stylesheets),
-        scripts=resolve_all(c.scripts),
-        icons=resolve_all(c.icons),
-        anchor_texts={u: " | ".join(t) for u, t in texts.items() if t},
-        mail_domains=mail_domains,
+        canonicals=canonicals,
+        stylesheets=stylesheets,
+        scripts=scripts,
+        icons=icons,
+        anchor_texts={u: " | ".join(t) for u, t in texts.items()},
+        mail_domains=list(mail_domains),
         role_locals=role_locals,
     )
 
@@ -503,6 +514,11 @@ def links_other_pages(links: LinkSet, registrable: str) -> bool:
     return any(domains.is_same_site(u, registrable) and not _is_home(u, links, registrable) for u in links.anchors)
 
 
+def _site_links(links: LinkSet, registrable: str) -> Iterator[str]:
+    """The first MAX_SITE_LINKS anchors on the apex or www host of ``registrable``."""
+    return islice((u for u in links.anchors if domains.is_apex_or_www(u, registrable)), MAX_SITE_LINKS)
+
+
 def select_interna(links: LinkSet, registrable: str, robots: "RobotsTxt | None") -> str | None:
     """Pick the internal page when --inner-page is not given.
 
@@ -514,9 +530,7 @@ def select_interna(links: LinkSet, registrable: str, robots: "RobotsTxt | None")
     eligible anchor in document order. None when there is none.
     """
     eligible: list[str] = []
-    for url in links.anchors:
-        if not domains.is_apex_or_www(url, registrable):
-            continue
+    for url in _site_links(links, registrable):
         if _is_home(url, links, registrable):
             continue
         if _skip_reason(url, robots) is not None:
@@ -545,14 +559,13 @@ def select_link_checks(
     domains.compare_key; skip SKIP_PATH_PREFIXES, SKIP_PATH_CONTAINS, ``?author=``,
     any URL with a query string, and paths that robots.txt disallows for "*".
     Keep the first ``cap`` in document order; the rest go to ``skipped`` with
-    reason "cap". The home itself is not a candidate.
+    reason "cap". The home itself is not a candidate. Only the first MAX_SITE_LINKS links
+    of the site are read.
     """
     sel = LinkSelection()
     seen: set[str] = set()
     candidates: list[str] = []
-    for url in links.anchors:
-        if not domains.is_apex_or_www(url, registrable):
-            continue  # off-site links are not candidates (and are never listed)
+    for url in _site_links(links, registrable):  # off-site links are not candidates (and are never listed)
         key = domains.compare_key(url)
         if key in seen:
             continue

@@ -47,7 +47,8 @@ _SPACE_RE = re.compile(r"\s+")
 # (4,300 digits by default, 640 at the least). No character needs that many.
 _HUGE_CHARREF_RE = re.compile(r"&#[0-9]{640,};?")
 # A URL in site text: any scheme with "://", the common bare schemes, or www.
-_URL_RE = re.compile(r"(?:\b[a-z][a-z0-9+.-]*://|\b(?:javascript|data|mailto|tel|vbscript):|\bwww\.)[^\s<>\"'«»()\[\]]*", re.IGNORECASE)
+# The lookbehind lets each run of scheme characters be read once, not once per character.
+_URL_RE = re.compile(r"(?:(?<![a-z0-9+.-])[a-z0-9+.-]+://|\b(?:javascript|data|mailto|tel|vbscript):|\bwww\.)[^\s<>\"'«»()\[\]]*", re.IGNORECASE)
 
 
 def now_utc() -> dt.datetime:
