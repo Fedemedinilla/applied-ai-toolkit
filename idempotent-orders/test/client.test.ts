@@ -331,6 +331,44 @@ describe('placeOrder', () => {
   });
 });
 
+// `requests` is documented as the requests sent. An abort that arrives before a send must not count one.
+describe('requests counts only what was sent', () => {
+  const SIGNALLED: Array<['placeOrder' | 'confirmOrder']> = [['placeOrder'], ['confirmOrder']];
+  const send = (method: 'placeOrder' | 'confirmOrder', overrides: Partial<OrdersClientOptions>, signal: AbortSignal) => {
+    const c = client(overrides);
+    return method === 'placeOrder'
+      ? c.placeOrder(request(), { signal })
+      : c.confirmOrder({ orderId: 1, expectedVersion: 1, key: key() }, { signal });
+  };
+
+  it.each(SIGNALLED)('%s: 0 for a signal that was already aborted', async (method) => {
+    const r = await send(method, {}, AbortSignal.abort());
+    expect(r).toMatchObject({ kind: 'unknown', reason: 'aborted', requests: 0 });
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it.each(SIGNALLED)('%s: an abort during a wait that ignores it does not count the attempt after it', async (method) => {
+    const controller = new AbortController();
+    fake.failAlways(method === 'placeOrder' ? 'place_order' : 'confirm_order', { status: 503 });
+    const r = await send(method, { sleep: async () => controller.abort() }, controller.signal);
+    expect(r).toMatchObject({ kind: 'unknown', reason: 'aborted', requests: 1 });
+    expect(fake.requests).toHaveLength(1);
+  });
+
+  it.each(SIGNALLED)('%s: an abort before the re-read does not count the re-read', async (method) => {
+    const controller = new AbortController();
+    fake.failAlways(method === 'placeOrder' ? 'place_order' : 'confirm_order', { status: 503 });
+    const fetchThenAbort: typeof fetch = async (input, init) => {
+      const response = await fake.fetch(input, init);
+      controller.abort();
+      return response;
+    };
+    const r = await send(method, { maxAttempts: 1, fetch: fetchThenAbort }, controller.signal);
+    expect(r).toMatchObject({ kind: 'unknown', reason: 'aborted', requests: 1 });
+    expect(fake.requests).toHaveLength(1);
+  });
+});
+
 describe('placeOrder with an untrusted body', () => {
   // What a server handler can pass straight from request JSON, as in the README.
   it.each<[string, Record<string, unknown>]>([
