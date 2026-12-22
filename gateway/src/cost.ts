@@ -198,8 +198,9 @@ export function countAttachments(value: unknown): number {
   return total;
 }
 
-function withoutBinary(_key: string, value: unknown): unknown {
-  if (typeof value === 'object' && value !== null && 'type' in value && value.type === 'base64' && 'data' in value) {
+/** Only under `source`, where countAttachments counts it: the same shape in a tool_use input is text. */
+function withoutBinary(key: string, value: unknown): unknown {
+  if (key === 'source' && typeof value === 'object' && value !== null && 'type' in value && value.type === 'base64' && 'data' in value) {
     return { ...value, data: '' };
   }
   return value;
