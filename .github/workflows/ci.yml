@@ -165,6 +165,7 @@ jobs:
             agent-playbook/claude/agents/*.md deterministic-sim/.claude/agents/*.md
             apps/checklist/data/source/*.md slop-lint/research/*.md .changeset/README.md
             test/bench/README.md test/audit-scope/README.md docs-site/pages/*.md n8n-templates/diagrams/*.md
+            docs/audits/*.md
           lang: en
           genre: doc
           format: markdown
