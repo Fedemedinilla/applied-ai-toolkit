@@ -12,8 +12,9 @@
  * its reason in the caller's policy. Everything else in the session environment passes through.
  *
  * Call applyTestEnv from the Vitest config, before any project or worker starts, so every worker
- * inherits the cleaned environment. envLeaks returns names only, never values, so a failing test
- * prints nothing secret.
+ * inherits the cleaned environment. A profile signed in on disk is a credential too, so the SDK is
+ * pointed away from it (see readTestEnv). envLeaks returns names only, never values, so a failing
+ * test prints nothing secret.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -50,13 +51,24 @@ function readFile(path: string): Record<string, string> {
   return values;
 }
 
-/** The variables of the test file, with what the local file overrides. Throws without the test file. */
+/**
+ * Where the SDK looks for the profile someone signed in with, when a client gets no key. Unset, it
+ * is a folder under the home folder, so removing the session's variables is not enough.
+ */
+const PROFILE_DIR = 'ANTHROPIC_CONFIG_DIR';
+
+/**
+ * The variables of the test file, with what the local file overrides. Throws without the test file.
+ * When the policy isolates the SDK and neither file names a profile folder, it is one that does not
+ * exist, so a client built without a key finds no credential.
+ */
 export function readTestEnv(root: string, policy: IsolationPolicy = DEFAULT_POLICY): Record<string, string> {
   const base = join(root, policy.file);
   // Failing here is the point: without the file, the suite would run on the session's values.
   if (!existsSync(base)) throw new Error(`Missing ${base}: without it the tests would see the session's variables.`);
   const local = join(root, policy.localFile);
-  return { ...readFile(base), ...(existsSync(local) ? readFile(local) : {}) };
+  const noProfile = isIsolated(PROFILE_DIR, policy) ? { [PROFILE_DIR]: join(root, '.no-anthropic-profile') } : {};
+  return { ...noProfile, ...readFile(base), ...(existsSync(local) ? readFile(local) : {}) };
 }
 
 /** Leaves env as the tests must see it: test values on top, isolated session values removed. */
