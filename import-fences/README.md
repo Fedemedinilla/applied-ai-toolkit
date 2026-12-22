@@ -104,7 +104,7 @@ It says three things. No file under `src/client` reaches a `node:` built-in or a
 | `single-reader` | `variable`, `allow` | Every identifier or exact string with the variable's name outside the allowed files: `process.env.X`, `process.env['X']`, `import.meta.env.X`, `const { X } = process.env`, `const name = 'X'`. |
 | `single-string` | `text`, `allow` | String and template literals containing `text` outside the allowed files, such as an API host. |
 | `relative-extension` | none | A relative import, export, `import()`, `require()` or `import('./x')` type that has no extension, names a folder, or names a file that does not exist (`./x.js` for `x.ts`). Where the file can be found, the reason gives the fix. |
-| `dynamic-import` | none | `import()`, `require()` and `new URL(x, import.meta.url)` with a computed argument, and `import.meta.glob()`. |
+| `dynamic-import` | none | `import()`, `import.defer()`, `import.source()`, `require()` and `new URL(x, import.meta.url)` with a computed argument, and `import.meta.glob()`. |
 
 Two more ids come from the config itself. `empty-group` reports a group that matches no file (set `allowEmpty: true` for a group kept for code that does not exist yet). `stale-allow` reports an `allow` entry that matches no file of the group, or matches files that no longer do what it allows, and an `except` entry that no import of the group uses.
 
@@ -143,6 +143,7 @@ on:
 jobs:
   fences:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       security-events: write
@@ -176,7 +177,7 @@ With `fail: false` the action reports exit code 1 instead of failing, so the upl
 | Input | Meaning |
 |---|---|
 | `config` | Required. The config file, `.json` or `.ts`, relative to the workspace. |
-| `sarif-file` | Where to write the SARIF log. Default: `import-fences.sarif` in the runner's temporary folder. A path that names a folder, or a log that cannot be written, is exit code 2. |
+| `sarif-file` | Where to write the SARIF log. Default: `import-fences.sarif` in the runner's temporary folder. A path that names a folder or a symbolic link, or a log that cannot be written, is exit code 2. |
 | `fail` | `true` (default) fails the step when a fence is broken. `false` only sets `exit-code`. |
 
 | Output | Meaning |
@@ -187,6 +188,7 @@ With `fail: false` the action reports exit code 1 instead of failing, so the upl
 How it behaves, and why:
 
 - **Inputs are data, never code.** They reach the shell only as quoted environment variables, never as `${{ inputs.* }}` inside a `run:` script, so a value such as `$(...)` is a file name and nothing else. `test/action.test.ts` reads `action.yml` and fails if that changes, and runs its shell step with hostile inputs.
+- **What a pull request writes is data too.** A specifier or a file name with a line break or an escape code is printed as `\u000a` or `\u001b`, so it cannot start a line that the runner reads as a workflow command. The SARIF log is never written through a symbolic link.
 - **Exit code 2 always fails the step.** A config that does not load means no fence was checked. `fail: false` is for violations; a broken config that passed would hide every violation from then on.
 - **The config is the only input.** Which files are read comes from the config's `root`, groups and `ignore`, so the action and a local run check the same set.
 - **`npm ci` is needed only for `unresolved-import`.** A `forbidden-import` rule reports a bare specifier that is neither a built-in nor a package under `node_modules`. Without an install step every package import of the group is reported that way. The lookup climbs past the config root to the filesystem root, as Node's does, so a workspace package whose dependencies are hoisted to the repository root passes. The other rules read source files alone.
@@ -197,7 +199,7 @@ How it behaves, and why:
 
 ## Design decisions
 
-**The AST, never a regex.** Files are parsed with the TypeScript compiler API, so a commented-out import never counts, while `import type`, `export * from`, a `require()` inside a function and a template-literal `import()` all do. A regular expression over file text can read `// import x from '../server/client'` as an import, and can miss `import{x}from'../server/client'` or an `import()` split across lines. Each file is parsed with `ts.createSourceFile` and only nodes count. Comments are not nodes, and strings only count where a rule asks for strings. Tests feed comments and strings that look like imports and expect nothing, and feed the compact and multi-line forms and expect them found.
+**The AST, never a regex.** Files are parsed with the TypeScript compiler API, so a commented-out import never counts, while `import type`, `export * from`, a `require()` inside a function and a template-literal `import()` all do. A regular expression over file text can read `// import x from '../server/client'` as an import, and can miss `import{x}from'../server/client'` or an `import()` split across lines. Each file is parsed with `ts.createSourceFile` and only nodes count. Comments are not nodes, and strings only count where a rule asks for strings. A type assertion is looked through, because the compiler erases it: `(import.meta as any).glob()` and `import('x' as string)` run as the bare form. Tests feed comments and strings that look like imports and expect nothing, and feed the compact and multi-line forms and expect them found.
 
 **Type-only is decided per declaration.** `import type A`, `export type { A } from 'x'` and `typeof import('x')` are erased. Everything else runs the module, including `import { type A, type B } from 'x'`: under `verbatimModuleSyntax` tsc emits it as `import {} from 'x'`, and Node's type stripping keeps it too (a probe file with only that import, run under `node`, printed its side module's log line). The checker reports that form with the hint to write `import type`. Getting this wrong goes one of two ways. Types reported as code are noise that teaches people to ignore the check, and a value import treated as a type is a hole. Since TypeScript 5.9 `import type` is reported by `importClause.phaseModifier`; the older `isTypeOnly` is deprecated since `import defer` arrived, so the checker reads the new field.
 
@@ -205,9 +207,11 @@ How it behaves, and why:
 
 **A walk that cannot follow says so.** A computed `import()`, a path that names no file and an alias such as `~/lib/x` are places where the walk would otherwise stop silently and pass. They are reported as `unresolved-import`. The error goes toward reporting too much, so a virtual module that the bundler provides has to be declared in `external`.
 
+**What a specifier loads, not how it is written.** `../node_modules/sdk/index.js`, `sdk?url` and `plain/../sdk/index.js` all load `sdk`, and all match a rule on `sdk`. The first argument of `new URL(x, import.meta.url)` is a URL, so `server/db.ts` is a relative path there and `%2e%2e` is `..`. Two files can answer to one specifier, and the tools disagree on which. With `x.ts` next to `x.js`, `./x.js` is `x.js` for Node and `x.ts` for tsc, and `./x` is `x.js` for Vite. The walk reads both, so it depends on no build setup.
+
 **Computed imports are reported on their own.** Vite turns ``import(`../server/${name}.ts`)`` into a glob and bundles every file that matches, and the build gives no warning. `dynamic-import` flags every computed `import()`, `require()` and `new URL(..., import.meta.url)`, and every `import.meta.glob()`, in the group it is given. It is a separate rule because server code loads computed paths on purpose. The CLI of this folder loads its config that way.
 
-**Single importer, and no second door.** One module creates the API client so that every call goes through the spending caps. A barrel file that does `export * from '@anthropic-ai/sdk'`, or a file that imports the client and exports it again as `export const make = Client`, hands the client to files that never import the package. `no-reexport` covers `export *`, `export * as` and `export { x } from`. It also follows a value bound from the package by `import`, `import x = require()` or `const x = require()`, through top-level aliases (`const k = Client`, `import C = sdk.Client`, `class K extends Client {}`), to where it leaves. The ways out are `export { }`, `export default`, `export =`, `export import`, an exported `const`, an exported subclass and `module.exports`. Member access such as `sdk.Client` counts too, and so does a value wrapped in an object or array literal (`module.exports = { Client }`). Types may leave, since they create nothing.
+**Single importer, and no second door.** One module creates the API client so that every call goes through the spending caps. A barrel file that does `export * from '@anthropic-ai/sdk'`, or a file that imports the client and exports it again as `export const make = Client`, hands the client to files that never import the package. `no-reexport` covers `export *`, `export * as` and `export { x } from`. It also follows a value bound from the package by `import`, `import x = require()`, `const x = require()` or `await import()`, through top-level aliases (`const k = Client`, `import C = sdk.Client`, `class K extends Client {}`), to where it leaves. The ways out are `export { }`, `export default`, `export =`, `export import`, an exported `const`, an exported subclass and `module.exports`, alone or in a chain (`module.exports = exports = Client`). Member access such as `sdk.Client` counts too, and so does a value wrapped in an object or array literal (`module.exports = { Client }`). Types may leave, since they create nothing.
 
 **A reader is anything that names the variable.** `process.env['KEY']`, a destructuring, `import.meta.env.KEY` and a name kept in a constant all read it. Matching only `process.env.KEY` would miss most of them. The rule therefore counts every identifier or exact string with the name, and nothing else. A comment, or an error message that mentions the name among other words, does not read it. The host of the API gets the same treatment through `single-string`, because a hand-written `fetch` to the API needs the host and the key, and fencing both closes the path that skips the SDK.
 
@@ -246,6 +250,11 @@ The same test removes `gateway/src/client.ts` from the SDK exception and checks 
 | `test/action.test.ts` | `action.yml` read as text: no expression in a run block, inputs only through `env:`, the pinned setup-node, the dependency versions; the run step executed in bash on passing, failing, invalid and hostile inputs |
 | `test/files.test.ts` | The disk and in-memory sources list the same files for the same ignore list; a package installed above the root counts as installed; a glob that matches a folder's name drops only the files it matches; a folder named with or without `/**` is dropped whole |
 | `test/glob.test.ts` | `**`, `*`, `?`, alternation, escaping and the folder matched by a trailing `/**` |
+| `test/security-import-forms.test.ts` | Imports behind a type assertion, `import.defer()` and `import.source()` |
+| `test/security-specifier-spelling.test.ts` | `new URL()` resolved as a URL, packages and files named through another path, specifiers that two files answer to, `?` and `#`, and the time a specifier full of `#` takes |
+| `test/security-reexports.test.ts` | Values that leave through an assertion, a chain of CommonJS assignments, a class expression or `await import()`, and the time a file with 3,000 aliases takes |
+| `test/security-source-reading.test.ts` | Sources in UTF-16, file names with a line break, and every built-in in `NODE_BUILTINS` |
+| `test/security-report-output.test.ts` | Control characters in the text report, and the action's step with a symbolic link at `sarif-file` |
 | `test/repo.test.ts` | This repository's fences, the witness and the folder-fence tree described above |
 
 ## Adopting it
@@ -262,10 +271,13 @@ The same test removes `gateway/src/client.ts` from the SDK exception and checks 
 - It does not draw the dependency graph or find cycles.
 - It does not upload SARIF. The action writes the file, and the workflow uploads it.
 - No `.svelte`, `.vue` or `.astro` files. The source handled them with `svelte/compiler` and by splitting Astro frontmatter from `<script>` tags; both need a dependency or a parser this folder does not have. A component that imports a module is invisible, though the modules it imports are still checked if they belong to a group.
-- `no-reexport` does not follow a value through a function. `export function make() { return new Client(); }` is not reported, and this repository's gateway does exactly that on purpose. Aliases are followed only at the top level of the file. The single-importer rule still reports any other file that imports the package.
+- `no-reexport` does not follow a value through a function. `export function make() { return new Client(); }` is not reported, and this repository's gateway does exactly that on purpose. Neither is a value behind a condition or an operator (`test ? Fake : Client`). Aliases are followed only at the top level of the file. The single-importer rule still reports any other file that imports the package.
 - Symbolic links are not followed when the CLI lists files. A linked file or folder is not checked.
-- The walk does not enter `node_modules`. A package that itself imports `node:fs` is not seen; forbid the package by name.
-- Resolution is relative paths, root paths starting with `/`, `.js` written for `.ts`, `.tsx` or `.d.ts`, extensionless paths and `index` files. `tsconfig` `paths` aliases, package `exports` maps and `#imports` are not resolved. An alias is reported as unresolved until it is declared in `external`, and then it is not followed.
+- The walk does not follow a package name into `node_modules`. A package that itself imports `node:fs` is not seen; forbid the package by name.
+- Resolution is relative paths, root paths starting with `/`, `.js` written for `.ts`, `.tsx` or `.d.ts`, extensionless paths and `index` files. `tsconfig` `paths` aliases, package `exports` maps and `#imports` are not resolved. An alias is reported as unresolved until it is declared in `external`, and then it is not followed. The `main` of a folder's `package.json` is not read, only its `index` file. A `new URL()` that leaves the root is not reported, while an import that does is.
+- An import that the compiler adds is not seen. That is the `jsx-runtime` module of the package that a `@jsxImportSource` comment or the `jsxImportSource` option names.
+- A file with a syntax error is read as far as TypeScript's parser recovers, and nothing says so. A type check in the same workflow reports it. Node 24 also runs two forms that TypeScript 6.0.3 reads as something else: `import source x from './x.wasm'`, and an HTML-like comment (`<!--`) in a CommonJS file. What they load is not seen.
+- The run has no time limit. TypeScript's parser, and so `tsc` too, doubles its time with each nested `async (a = `, and a small file can hold the run until the job's own limit. A job that checks code from other people needs `timeout-minutes`, as in the example above.
 - `require` is a call to `require`, also written `(require)`, or to a variable set to `createRequire(...)` from `module` or `node:module` at its declaration, or `createRequire(...)(...)` called directly. A require function passed around, reassigned or kept in an object is not read, and neither is `require.resolve`.
 - `single-reader` sees names, not values. `new Anthropic()` with no arguments reads `ANTHROPIC_API_KEY` inside the SDK, and so does any code that passes `process.env` whole to a library. In this repository `evals/scripts/cli.ts` does the first; it is in the allow list because it also checks the variable by name before calling.
 - Only imports and `new URL(x, import.meta.url)` are seen. A file read through `node:fs` with a path built by `join` or `resolve` is not an import and is not fenced, so `readFileSync(join(here, '../../amount-parser/test/reference-output.json'))` in an app would pass. In this repository `apps/caja/vite.config.ts` reads the corpus through `new URL()` so the fence sees it. `apps/caja/test/app.dom.test.ts` still joins a path, because under jsdom the global `URL` is jsdom's and `node:fs` does not accept it; that read is of published data, but no rule checks it.
