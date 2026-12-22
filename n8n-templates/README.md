@@ -134,7 +134,7 @@ On 2026-12-22 a one-off script (not included) checked the files against the node
 
 ## Bugs the node tests found
 
-Each one has a test that failed before the fix. The causes were confirmed in the published sources of `n8n-nodes-base` 2.15.1 and `n8n` 2.15.0, not on a running instance.
+Each one has a test that failed before the fix. The causes were confirmed in the published sources of `n8n-nodes-base` 2.15.1 and `n8n` 2.15.0, not on a running instance. The Slack row follows Slack's formatting rules and was not tried on a live channel.
 
 | Workflow | Node | What was wrong | Fix |
 |---|---|---|---|
@@ -145,6 +145,7 @@ Each one has a test that failed before the fix. The causes were confirmed in the
 | `lead-to-sheets-and-welcome-email.json`, `sale-closed-to-google-review-request.json` | Send welcome email, Ask for review (email) | The note said text a caller controls stays out of the email. The submitted name, 100 characters that could hold a link, went into the greeting and into the review subject. | The greeting keeps Latin letters only, 40 at most, and the subject is fixed text. |
 | The three lead flows, the review request and Calendly | The email checks | An address of any length passed. A long one made the Telegram alert exceed 4,096 characters, so it failed. | The check requires 1 to 254 characters. |
 | `whatsapp-to-claude-lead-rating-to-hubspot.json` | Extract message | Every message in the body became a Claude call and a contact, with no limit. One forged request of 10,000 messages also filled the deduplication history, which stops the flow for every customer. | The Code node returns 50 messages at most. |
+| `form-to-claude-summary-to-slack.json` | Post to Slack | The model's text went out with `&`, `<` and `>` as they are. Slack reads `<!channel>` and `<url\|label>` there, so a form answer repeated in the summary could ping the channel or show one address and open another. | The intent and the summary are escaped. |
 
 ## What the tests cover
 
