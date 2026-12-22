@@ -69,6 +69,10 @@ jobs:
     name: Build the static demos and the docs
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # No install script of a dependency runs in the job that builds the site. In env, so it reaches
+    # the npm ci inside build:docs too; nothing here needs one.
+    env:
+      NPM_CONFIG_IGNORE_SCRIPTS: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
