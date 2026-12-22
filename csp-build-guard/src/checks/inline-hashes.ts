@@ -23,8 +23,8 @@ function allowedBy(policy: Policy, item: InlineItem): boolean | 'unrestricted' {
   // nonce (or 'strict-dynamic', for scripts) sits next to it. The 'unsafe-inline' failure covers it.
   const lowered = directive.sources.map((s) => s.toLowerCase());
   const overridden = lowered.some((s) => normalizeHash(s) !== undefined || s.startsWith("'nonce-") || (item.kind.startsWith('script') && s === "'strict-dynamic'"));
-  // Matched as written, like the 'unsafe-inline' failure below, so the two never disagree.
-  if (directive.sources.includes("'unsafe-inline'") && !overridden) return true;
+  // Matched in any case, as in the browser and in the 'unsafe-inline' failure below, so the two never disagree.
+  if (lowered.includes("'unsafe-inline'") && !overridden) return true;
   const listedHashes = new Set(directive.sources.map(normalizeHash));
   const listed = allHashes(item).some((h) => listedHashes.has(h));
   // Hashes only cover attributes (event handlers, style="") when the directive also has 'unsafe-hashes'.
@@ -71,7 +71,7 @@ export function checkInlineHashes(ctx: Context): CheckResult {
           if (items.some((i) => i.kind === kind)) fail(`${page.display}: the policy has no ${kind.replace('-', '-src-')}, ${kind.split('-')[0]}-src or default-src, so ${where} are not restricted`, page.display);
           continue;
         }
-        if (directive.sources.includes("'unsafe-inline'")) {
+        if (directive.sources.some((s) => s.toLowerCase() === "'unsafe-inline'")) {
           fail(`${pagesLabel((byHeader.get(headerOf(page)) ?? [page]).map((p) => p.display))}: ${directive.name} has 'unsafe-inline', which lets any injected inline ${what.slice(0, -1)} run. Allow inline content by hash instead.`);
         }
       }
