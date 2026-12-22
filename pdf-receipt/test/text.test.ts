@@ -84,6 +84,23 @@ describe('wrap', () => {
     for (const l of w.lines) expect(width(l)).toBeLessThanOrEqual(80);
   });
 
+  // The narrowest glyphs give the longest lines, the ones a limit on the length would cut short.
+  it.each([
+    ['words', 'i '.repeat(1_000).trim(), ' '],
+    ['one long word', 'i'.repeat(2_000), ''],
+    ['one long word of the narrowest glyph', "'".repeat(2_000), ''],
+  ])('fills every line but the last: %s', (_name, text, between) => {
+    const { lines } = wrap(regular, text, 10, 500);
+    expect(lines.length).toBeGreaterThan(2);
+    expect(lines.join(between)).toBe(text);
+    for (const [i, line] of lines.entries()) {
+      expect(width(line)).toBeLessThanOrEqual(500);
+      const next = lines[i + 1];
+      // Every word here is one character, so the next word is the next character too.
+      if (next !== undefined) expect(width(line + between + next.charAt(0))).toBeGreaterThan(500);
+    }
+  });
+
   it('clips the last allowed line and says so', () => {
     const w = wrap(regular, 'uno dos tres cuatro cinco seis siete ocho nueve diez', 10, 40, 2);
     expect(w.lines).toHaveLength(2);
