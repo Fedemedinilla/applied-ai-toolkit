@@ -60,8 +60,18 @@ const DOMAIN = /(?<![\p{L}\p{M}\p{N}_-])[\p{L}\p{M}\p{N}_-]+(?:\.[\p{L}\p{M}\p{N
 /**
  * Removes Markdown links, URLs, `www.` hosts and bare domains, writing `placeholder` instead. The
  * scheme has no `\b` before it: "_http://" and "1http://" have no word boundary there.
+ *
+ * An invisible character inside a URL splits it for the patterns and not for the reader, so the text
+ * is also read without them. They are only taken out when that finds a link: emoji and Persian need
+ * their joiners.
  */
 export function stripLinks(s: string, placeholder: string): string {
+  const visible = s.replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '');
+  const stripped = withoutLinks(visible, placeholder);
+  return withoutLinks(stripped === visible ? s : stripped, placeholder);
+}
+
+function withoutLinks(s: string, placeholder: string): string {
   return s
     .replace(/\[([^\]\n]*)\]\([^)\n]*\)/g, '$1')
     .replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, placeholder)
