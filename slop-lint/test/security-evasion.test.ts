@@ -48,6 +48,62 @@ describe('Markdown that GitHub shows as text is linted', () => {
   }, 60_000);
 });
 
+describe('an opener that is out of its place in the blocks of the document hides nothing', () => {
+  it.each([
+    // 4.6 (HTML blocks): from its <!-- to the line with its --> a comment block holds no other block.
+    ['a fence of backticks inside a comment', `<!--\n\`\`\`\n-->\n\n${BANNED}\n`],
+    ['a fence of tildes inside a comment', `<!--\n~~~\n-->\n\n${BANNED}\n`],
+    ['a fence inside an HTML block, which a blank line ends', `<div>\n\`\`\`\n\n${BANNED}\n`],
+    // 4.5 (fenced code blocks): a fence is indented three spaces at most from the content it stands in.
+    ['a fence indented four spaces after a blank line', `Notes.\n\n    \`\`\`\n\n${BANNED}\n`],
+    ['a fence indented with a tab', `Notes.\n\n\t\`\`\`\n\n${BANNED}\n`],
+    ['a fence indented four spaces in a paragraph', `Notes\n    \`\`\`\n\n${BANNED}\n`],
+    ['a closing fence indented four spaces, which is one more line of the code', `\`\`\`\nnpm i\n    \`\`\`\n\`\`\`\n\n${BANNED}\n`],
+    // 5.2 (list items) and 5.1 (block quotes): a block ends with the item or the quote it stands in.
+    ['a fence in a list item that nothing closes', `- one\n\n  \`\`\`\n  npm i\n\n${BANNED}\n`],
+    ['a comment in a list item that nothing closes', `1. one\n   <!--\n\n${BANNED}\n`],
+    ['a fence on the line of its list marker', `- \`\`\`\n  npm i\n\n  npm t\n  \`\`\`\n\n${BANNED}\n`],
+    ['a comment in a quote that nothing closes', `> <!--\n\n${BANNED}\n`],
+    // 2.4 (backslash escapes): \<!-- is text.
+    ['an escaped <!-- with its -->', `Notes \\<!-- x\n${BANNED} -->\n`],
+  ])('after %s', (_what, source) => {
+    expect(ids(source)).toEqual(['LEX-03', 'FMT-04']);
+  });
+
+  it.each([
+    // 6.6 (raw HTML): each list item, each heading and each quoted paragraph is its own run of text.
+    ['one list item to another', `- one <!--\n- ${BANNED}\n- -->\n`],
+    ['a heading to the paragraph under it', `# One <!--\n${BANNED}\n-->\n`],
+    ['a quoted paragraph to the next one', `> One <!--\n>\n> ${BANNED}\n>\n> -->\n`],
+  ])('a comment does not run from %s', (_what, source) => {
+    expect(ids(source)).toEqual(['LEX-03', 'FMT-04']);
+  });
+
+  it.each([
+    ['a comment that opens on the line of a list marker', `- <!--\n\n  ${BANNED}\n\n  -->\n`],
+    ['a comment indented as the content of a nested item', `- a\n\n  - b\n\n    <!--\n\n    ${BANNED}\n\n    -->\n`],
+    ['a comment indented as the content of a numbered item', `10. a\n\n    <!--\n\n    ${BANNED}\n\n    -->\n`],
+    ['a comment in a quote with a blank line in it', `> <!--\n>\n> ${BANNED}\n>\n> -->\n`],
+    ['a comment with a blank line in an HTML block', `<details>\n    <!--\n\n    ${BANNED}\n\n    -->\n</details>\n`],
+    ['a fence indented as the content of a nested item', `- a\n\n  1. b\n\n     \`\`\`\n     ${BANNED}\n\n     ${BANNED}\n     \`\`\`\n`],
+    ['a fence indented with a tab under a list item', `- a\n\n\t\`\`\`\n\t${BANNED}\n\t\`\`\`\n`],
+    ['a fence in a quote', `> \`\`\`\n> ${BANNED}\n>\n> ${BANNED}\n> \`\`\`\n`],
+  ])('and what GitHub hides or shows as code there is still not linted: %s', (_what, source) => {
+    expect(ids(source)).toEqual([]);
+  });
+
+  it('goes on with the list item after a line that is not indented, as the paragraph does', () => {
+    expect(ids(`- one\ntwo\n\n  \`\`\`\n  ${BANNED}\n  \`\`\`\n\n${BANNED}\n`)).toEqual(['LEX-03', 'FMT-04']);
+  });
+
+  it('applies a directive in a list item, and not one inside a comment or a code block', () => {
+    const found = (source: string) => lint(source, { lang: 'en', format: 'markdown' }).findings.map((f) => `${f.ruleId} ${f.line}`);
+    expect(found(`- <!-- slop-lint-disable-next-line LEX-03 -->\n  I am passionate about data.\n`)).toEqual([]);
+    expect(found(`<!--\n<!-- slop-lint-disable LEX-03 -->\nI am passionate about data.\n`)).toEqual(['LEX-03 3']);
+    expect(found(`- \`\`\`\n\n  <!-- slop-lint-disable LEX-03 -->\n  \`\`\`\n- I am passionate about data.\n`)).toEqual(['LEX-03 5']);
+  });
+});
+
 describe('** in a glob is any run of characters, as the README says', () => {
   it.each([['a line feed', 'docs/a\nb.md'], ['a carriage return', 'docs/a\rb.md'], ['a line separator', 'docs/a\u2028b.md']])('%s in a file name included', (_what, path) => {
     expect(matchesAny(['docs/**'], path)).toBe(true);
