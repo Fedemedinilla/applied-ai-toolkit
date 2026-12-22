@@ -204,8 +204,8 @@ export class ApiError extends GatewayError {
    * that may have reached the API and was cut (timeout, signal, dropped connection), or a 200 the
    * SDK could not read. If that row could not be written, this is the reservation, which keeps
    * counting at its worst case. Null when the request never left (an aborted signal, a connection
-   * that never opened) or when the API answered with an HTTP error, which is not billed: the
-   * reservation was closed with a zero-usage row.
+   * that never opened) or when the API answered with an HTTP error or, before any message, an error
+   * event it named. Neither is billed: the reservation was closed with a zero-usage row.
    */
   readonly usageId: string | null;
 

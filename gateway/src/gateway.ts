@@ -251,7 +251,7 @@ const MAX_CACHE_BREAKPOINTS = 4;
  * (calculateNonstreamingTimeout) does not run because the client sets an explicit timeout.
  */
 export const MAX_TOKENS_WITHOUT_STREAMING = 16_000;
-/** The request may have been billed: it was cut, or the SDK could not read the 200. HTTP errors are not billed. */
+/** The request may have been billed: it was cut, or the 200 could not be read. HTTP errors are not billed. */
 const CUTS: ReadonlySet<ApiErrorCode> = new Set(['timeout', 'cancelled', 'connection', 'sdk_error']);
 const NO_TOKENS: TokenTotals = { input: 0, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 };
 const NO_TOKEN_COLUMNS = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWrite5mTokens: 0, cacheWrite1hTokens: 0 } as const;
@@ -800,14 +800,14 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
     try {
       if (mode.kind === 'complete') {
         const { data, request_id } = await deps.client.beta.messages.create(prepared.params, options).withResponse();
-        return { response: data, requestId: request_id ?? null, startedAt, durationMs: duration() };
+        return { requestId: (received.requestId = request_id ?? null), response: requireMessage(data), startedAt, durationMs: duration() }; // The id first: requireMessage can throw.
       }
       const stream = deps.client.beta.messages.stream(prepared.params, options);
       stream.on('connect', () => {
         received.requestId = stream.request_id ?? null;
       });
       stream.on('streamEvent', (event, snapshot) => {
-        received.partial = snapshot;
+        if (isMessage(snapshot)) received.partial = snapshot;
         // message_start carries the input and output_tokens 1: the output arrives here.
         if (event.type === 'message_delta') received.finalUsage = true;
       });
@@ -824,7 +824,7 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
           }
         });
       }
-      const response = await stream.finalMessage();
+      const response = requireMessage(await stream.finalMessage());
       return { response, requestId: stream.request_id ?? null, startedAt, durationMs: duration() };
     } catch (error) {
       const streaming = mode.kind === 'stream';
@@ -839,12 +839,12 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
           // The final usage arrived and the stream broke afterwards (before message_stop): all measured.
           const executed = { response: received.partial, requestId, startedAt, durationMs: duration() };
           usageId = (await recordResponse(prepared, reservation, executed, failure?.code ?? null)).usageId;
-        } else if (received.partial || (failure !== null && CUTS.has(failure.code) && !isConnectFailure(error))) {
+        } else if (received.partial || (failure !== null && mayBeBilled(failure.code, failure.status) && !isConnectFailure(error))) {
           // A stream cut after message_start, or a cut of a request that may have arrived: the API
           // may have billed more than it reported.
           usageId = await recordIncomplete(prepared, reservation, { partial: received.partial, requestId, durationMs: duration() }, failure?.code ?? null, streaming);
         } else if (failure !== null) {
-          // The API answered with an HTTP error, which is not billed, or the connection never opened.
+          // An HTTP error, an error event the API named before any message (neither is billed), or a connection that never opened.
           await recordUnbilled(prepared, reservation, { code: failure.code, requestId, durationMs: duration() });
           usageId = null;
         } else {
@@ -1102,4 +1102,23 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
         throw responseError('unexpected_stop_reason', `Unexpected stop_reason: ${response.stop_reason}`, response, meta);
     }
   }
+}
+
+/** Also an `error` event with no type of the API (api_error, no status): it says that a 200 broke, not that the API gave the request up. */
+function mayBeBilled(code: ApiErrorCode, status: number | null): boolean {
+  return CUTS.has(code) || (code === 'api_error' && status === null);
+}
+
+/** Whether a 200 holds what the ledger needs. The SDK returns HTML as a string, and any JSON as if it were a message. */
+function isMessage(value: unknown): value is BetaMessage {
+  if (typeof value !== 'object' || value === null) return false;
+  const { model, content, usage } = value as Partial<Record<keyof BetaMessage, unknown>>;
+  if (typeof model !== 'string' || !Array.isArray(content) || typeof usage !== 'object' || usage === null) return false;
+  return 'input_tokens' in usage && typeof usage.input_tokens === 'number' && 'output_tokens' in usage && typeof usage.output_tokens === 'number';
+}
+
+/** A SyntaxError, as for a body that is not JSON: classifyApiError reads both as a 200 the SDK could not read. */
+function requireMessage(value: unknown): BetaMessage {
+  if (!isMessage(value)) throw new SyntaxError('The 200 holds no message');
+  return value;
 }
