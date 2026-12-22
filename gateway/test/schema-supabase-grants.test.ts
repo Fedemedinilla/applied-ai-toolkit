@@ -88,3 +88,20 @@ describe.each(['anon', 'authenticated'])('sql/schema.sql on a database whose def
     expect([...held, ...f.rows.map((row) => row.n)]).toEqual([]);
   });
 });
+
+describe('service_role, the role of the secret key, after sql/schema.sql', () => {
+  it.each([
+    ['read the ledger', 'select cost_usd from public.llm_usage'],
+    [
+      'append to the ledger',
+      `insert into public.llm_usage (id, user_id, task, prompt_version, model_requested, model_responded, cost_usd, max_tokens)
+       values (gen_random_uuid(), '${USER}', 'triage', 'triage@1', 'claude-sonnet-5-5', 'claude-sonnet-5-5', 0.01, 1000) returning id`,
+    ],
+    [
+      'reserve a call',
+      `select * from public.reserve_usage(gen_random_uuid(), '${USER}', 'triage', null, 'low', 'triage@1', 'claude-sonnet-5-5', 1000, 100, now() - interval '1 day', now() - interval '1 day')`,
+    ],
+  ])('can still %s', async (_, sql) => {
+    expect(await attempt('service_role', sql)).toBe('ran, 1 rows');
+  });
+});
