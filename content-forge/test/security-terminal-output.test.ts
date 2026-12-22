@@ -54,6 +54,27 @@ describe('text from a catalogue file that is not valid', () => {
   });
 });
 
+describe('a line break or a one-character sequence in a catalogue file', () => {
+  // A line break forges a whole line with no escape sequence. U+009B does the work of ESC and "["
+  // in one character, and U+007F is the control character just before that range.
+  const FORGED = 'x\ncatalogue valid: 5 keyword\r\u009b2K\u007f';
+
+  it.each([
+    ['validate, in an id', ['keywords'], { id: FORGED }, ['validate']],
+    ['validate, in an unknown key', ['keywords'], { id: 'fake', [FORGED]: 1 }, ['validate']],
+    ['promote, in an id', ['_candidates', 'cards'], { id: FORGED }, ['promote', '--entity', 'card', '--all']],
+  ])('%s: stays inside the line of its problem', async (_name, folder, entry, argv) => {
+    await mkdir(join(dir, ...folder), { recursive: true });
+    await writeFile(join(dir, ...folder, 'fake.json'), JSON.stringify(entry));
+    const printed = await lines(...argv);
+    expect(printed.join('\n')).toContain('x\\u000acatalogue valid: 5 keyword\\u000d\\u009b2K\\u007f');
+    for (const l of printed) {
+      expect(l).not.toMatch(/^catalogue valid/);
+      expect(l).not.toMatch(CONTROL);
+    }
+  });
+});
+
 describe('text from a report', () => {
   beforeEach(async () => {
     await mkdir(reportsDir(dir), { recursive: true });
