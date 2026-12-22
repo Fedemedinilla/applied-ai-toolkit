@@ -32,7 +32,12 @@ function isFile(path: string): boolean {
  * what it points to; a dangling one points to nothing a host could serve, so it is skipped, and so is a symlink loop.
  */
 export function listFiles(root: string): string[] {
-  return readdirSync(root, { recursive: true, encoding: 'utf8' })
+  const names = readdirSync(root, { recursive: true, encoding: 'utf8' });
+  // A name that is not UTF-8 comes back with U+FFFD in it. That name opens nothing, so the file, or
+  // the whole folder, would look like a dangling symlink and be left out.
+  const unreadable = names.find((p) => p.includes('\uFFFD'));
+  if (unreadable !== undefined) throw new InputError(`${root} holds a name that is not UTF-8 (${unreadable}), so the guard cannot read every file; rename it`);
+  return names
     .filter((p) => isFile(join(root, p)))
     .map((p) => p.split(sep).join('/'))
     .sort();
