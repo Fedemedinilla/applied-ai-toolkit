@@ -123,6 +123,29 @@ describe('Extract message, executed', () => {
   });
 });
 
+// The webhook accepts any POST and every item is a paid Claude call and a HubSpot contact, so the
+// size of the body must not set how many there are.
+describe('Extract message, one request with many messages', () => {
+  const batch = (count: number, tag: string) => event({ messages: Array.from({ length: count }, (_, i) => text(`wamid.${tag}-${i}`, '10000000001', 'hi')) });
+
+  it('bounds the Claude calls one request can start, however the messages are split', async () => {
+    expect((await extract(batch(10_000, 'a'))).length).toBeLessThanOrEqual(100);
+    const split = { entry: Array.from({ length: 500 }, (_, i) => event({ messages: [text(`wamid.b-${i}`, '10000000001', 'hi')] }).entry[0]) };
+    expect((await extract(split)).length).toBeLessThanOrEqual(100);
+  });
+
+  it('does not let one request fill the deduplication history, which would stop the flow for everyone', async () => {
+    const history = new DedupeHistory();
+    const keys = async (body: unknown) => (await extract(body)).map((m) => String(m.message_id));
+    history.execute(await keys(batch(10_000, 'forged')));
+    expect(history.execute(await keys(batch(1, 'customer')))).toEqual([true]);
+  });
+
+  it('keeps every message of a batch of 50, in order', async () => {
+    expect((await extract(batch(50, 'c'))).map((m) => m.message_id)).toEqual(Array.from({ length: 50 }, (_, i) => `wamid.c-${i}`));
+  });
+});
+
 describe('Skip redelivered messages', () => {
   it('gives a message delivered twice one key, so one Claude call and one contact', async () => {
     const body = event({ messages: [text('wamid.text-1', '10000000001', 'Hi')] });
