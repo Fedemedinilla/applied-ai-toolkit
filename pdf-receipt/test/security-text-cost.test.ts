@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
-import { toWinAnsiLine } from '../src/index.ts';
+import { toWinAnsiLine, toWinAnsiParagraphs } from '../src/index.ts';
 import { wrap } from '../src/text.ts';
 
 const doc = await PDFDocument.create();
@@ -44,6 +44,16 @@ describe('a note made of fraction signs', () => {
     const line = toWinAnsiLine('\u2153'.repeat(100_000));
     const { user, system } = process.cpuUsage(start);
     expect(line).toEqual({ text: Array(100_000).fill('1/3').join(' '), dropped: 0 });
+    expect((user + system) / 1_000).toBeLessThan(2_000);
+  });
+});
+
+describe('a note that starts with a run of blank lines', () => {
+  it('300,000 of them take well under two seconds', () => {
+    const start = process.cpuUsage();
+    const note = toWinAnsiParagraphs(`${'\n'.repeat(300_000)}Tocar el timbre\n\nPortón gris\n\n`);
+    const { user, system } = process.cpuUsage(start);
+    expect(note).toEqual({ paragraphs: ['Tocar el timbre', '', 'Portón gris'], dropped: 0 });
     expect((user + system) / 1_000).toBeLessThan(2_000);
   });
 });
