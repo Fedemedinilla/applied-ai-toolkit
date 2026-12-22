@@ -138,6 +138,8 @@ final class ServerRules implements Control
         ];
         if ($this->integrations->xmlrpcUsers() === []) {
             $lines[] = 'location = ' . $site . '/xmlrpc.php { deny all; }';
+            // A PHP location such as nginx's own example, `~ [^/]\.php(/|$)`, runs xmlrpc.php for /xmlrpc.php/x too.
+            $lines[] = 'location ^~ ' . $site . '/xmlrpc.php/ { deny all; }';
         }
         $lines[] = 'location ^~ ' . $uploads . '/ {';
         $lines[] = '    location ~* \.(?:php\d?|phtml|pht|phps|phar)$ { deny all; }';

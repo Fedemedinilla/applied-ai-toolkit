@@ -91,7 +91,9 @@ final class UserEnumeration implements Control
 
     /**
      * Turns an anonymous ?author=N request (GET or POST) into a 404 before redirect_canonical (priority 10) can
-     * send it to /author/<login>/. set_404() clears is_author(), so no redirect follows.
+     * send it to /author/<login>/. set_404() clears is_author(), so no redirect follows. It keeps
+     * the feed flag and the posts of the author, which the feed (?author=N&feed=rss2) or a theme
+     * without a 404 template would still print, so both are cleared here.
      */
     public function blockAuthorQuery(): void
     {
@@ -101,6 +103,9 @@ final class UserEnumeration implements Control
         global $wp_query;
         if (\is_object($wp_query) && method_exists($wp_query, 'set_404')) {
             $wp_query->set_404();
+            $wp_query->is_feed = false;
+            $wp_query->posts = [];
+            $wp_query->post_count = 0;
         }
         status_header(404);
         nocache_headers();

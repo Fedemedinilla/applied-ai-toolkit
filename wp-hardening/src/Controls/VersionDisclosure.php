@@ -40,6 +40,7 @@ final class VersionDisclosure implements Control
         add_filter('the_generator', [$this, 'emptyGenerator']);
         add_filter('script_loader_src', [$this, 'filterSrc'], PHP_INT_MAX);
         add_filter('style_loader_src', [$this, 'filterSrc'], PHP_INT_MAX);
+        add_filter('script_module_loader_src', [$this, 'filterSrc'], PHP_INT_MAX); // WordPress 6.5 and later
     }
 
     public function emptyGenerator(): string
