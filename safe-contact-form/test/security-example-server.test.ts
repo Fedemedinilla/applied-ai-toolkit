@@ -55,3 +55,12 @@ it.each(['//[/', 'http://['])('answers 400 to the target %s, which the URL parse
   expect(await raw('GET / HTTP/1.1\r\nHost: 127.0.0.1:PORT')).toBe('HTTP/1.1 200 OK');
   expect([errors, child.exitCode]).toEqual(['', null]);
 });
+
+it('refuses a target that names another host, which would make the origin of that page its own', async () => {
+  output = '';
+  const form = 'full_name=Ana&reply_email=someone-else%40mailbox.example&body=Hello+there.';
+  for (const target of ['//evil.example/api/contact', 'http://evil.example/api/contact']) {
+    expect(await raw(`POST ${target} HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nOrigin: http://evil.example\r\nContent-Type: application/x-www-form-urlencoded`, form)).toBe('HTTP/1.1 400 Bad Request');
+  }
+  expect(output).toBe('');
+});
