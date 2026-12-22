@@ -478,7 +478,7 @@ A rule can hold alternatives whose source is weaker than its own, reported at a 
 
 ## What the tests cover
 
-On 2026-12-22, `npx vitest run slop-lint` ran 798 tests in 35 files, all offline and without an API key:
+On 2026-12-22, `npx vitest run slop-lint` ran 858 tests in 38 files, all offline and without an API key:
 
 - `rules.test.ts`: catalog integrity (unique ids, every regex compiles with `giu` and with its flags, no `i` on FMT-03 and FMT-04, a pattern per declared language, level 1 only for high or disqualifying rules, a source and section on every rule, its own source and a lower severity for a rule's weaker alternatives, one structural check per structural rule, every id listed in this README), and the positive and near-miss example of every rule.
 - `lint.test.ts`: the shared Tier 2 budget and the no-repeat rule, Tier 3 words with and without anchors, caller anchors, overlap resolution, quote exemption and stray quote marks, closers by position, language filtering, the Unicode boundary, offsets, line and column, score weights, disqualification, purity, empty input, and the structural checks (register mixing, em dash and raya budgets, opening signs per sentence, openers at every sentence start).
@@ -513,8 +513,11 @@ On 2026-12-22, `npx vitest run slop-lint` ran 798 tests in 35 files, all offline
 - `cli-config.test.ts`: the CLI in temporary folders. Discovery in the folder, in a parent and not past `.git`; `--config` and `--no-config`; the same bytes with an empty config in text, JSON and SARIF; exit 2 with the key path. Flags over config; per-glob language; `ignore`; a custom rule and a suppressed finding in text, `--json` and `--sarif`; `--list-rules` with and without a config.
 - `security-line-time.test.ts`: the CPU time of the rules' patterns and Markdown mode on one hostile line, such as a run of 60,000 spaces or 80,000 brackets, and what each of them still reads.
 - `security-document-time.test.ts`: the CPU time of `lint()` and `toSarif()` on documents of 100 to 600 KB made of emoji, short paragraphs, code spans, comments or directives; a text report of 130,000 findings; sentences next to code, SARIF columns and nested directives unchanged.
+- `security-splitter-time.test.ts`: the CPU time of the sentence splitter on a long word before 300 short periods, and the abbreviations, initials and letter names it still reads.
 - `security-output.test.ts`: no control character and no workflow command on stdout or stderr, whether it comes from the text, a file name, a custom rule or a broken config, in the three formats; the action's script with workflow commands stopped and started again.
 - `security-evasion.test.ts`: comments, fences and inline code that GitHub shows as text are linted, and the ones it hides are not; `**` in a glob matches a line break in a file name.
+- `behaviour-limits.test.ts`: the limits this README states, at the number and one past it (a quotation of 80 characters, a sentence of 35 or 40 words, one anchor per 35 words, a rhythm variation of 0.25). A score that stops at 0. A missing ¡, a raya glued between two words or left open. FMT-04 in a region that disables it, custom ids that only start like one, and a pattern that can match the empty string.
+- `behaviour-cli.test.ts`: exit 2 on an unknown option with nothing on stdout; a file outside the config folder, which gets the top-level settings and never an override or an `ignore`; the fingerprints of two equal findings when the first is suppressed; the action failing when one pattern of several matches no file.
 
 ## Benchmarks
 
