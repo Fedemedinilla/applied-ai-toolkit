@@ -5,7 +5,7 @@ import { RULES } from './rules.ts';
 import { blockSentences, maskMarkdown, type MarkdownView } from './markdown.ts';
 import { applyDirectives } from './suppress.ts';
 import { coefficientOfVariation, runStructural } from './structural.ts';
-import { countAnchors, isProse, lineColumn, lineStarts, quotedRanges, splitSentences, words, type Span } from './text.ts';
+import { countAnchors, countBefore, isProse, lineColumn, lineStarts, quotedRanges, splitSentences, words, type Span } from './text.ts';
 import type { Finding, Genre, Lang, LintOptions, LintResult, PatternRule, Rule, Severity, StructuralRule } from './types.ts';
 
 interface Hit {
@@ -90,17 +90,28 @@ function sentenceIndexAt(sentences: readonly Span[], offset: number): number {
  */
 function dropCovered(hits: readonly Hit[]): Hit[] {
   const isWeaker = (h: Hit): boolean => h.severity !== undefined;
-  return hits.filter(
-    (h) =>
-      !(isWeaker(h) && hits.some((g) => !isWeaker(g) && g.start >= h.start && g.end <= h.end)) &&
-      !hits.some((g) => {
-        if (g === h || g.start > h.start || g.end < h.end) return false;
-        if (isWeaker(g) && !isWeaker(h)) return false;
-        if (g.rule.level !== h.rule.level) return g.rule.level < h.rule.level;
-        const longer = g.end - g.start > h.end - h.start;
-        return longer || (g.end - g.start === h.end - h.start && g.order < h.order);
-      }),
-  );
+  const covers = (g: Hit, h: Hit): boolean => {
+    if (g === h || g.start > h.start || g.end < h.end) return false;
+    if (isWeaker(g) && !isWeaker(h)) return false;
+    if (g.rule.level !== h.rule.level) return g.rule.level < h.rule.level;
+    const longer = g.end - g.start > h.end - h.start;
+    return longer || (g.end - g.start === h.end - h.start && g.order < h.order);
+  };
+  // Only a hit still open where h starts can cover h. The matches of one pattern never overlap, so the
+  // open hits are at most a few per rule, however many hits the text has.
+  const sorted = [...hits].sort((x, y) => x.start - y.start);
+  const dropped = new Set<Hit>();
+  let open: Hit[] = [];
+  let next = 0;
+  sorted.forEach((h, i) => {
+    if (next <= i) {
+      open = open.filter((g) => g.end > h.start);
+      for (let g = sorted[next]; g !== undefined && g.start === h.start; g = sorted[++next]) open.push(g);
+    }
+    if (open.some((g) => covers(g, h))) dropped.add(h);
+    if (!isWeaker(h)) for (const g of open) if (isWeaker(g) && g.end >= h.end) dropped.add(g);
+  });
+  return hits.filter((h) => !dropped.has(h));
 }
 
 const PENALTY: Record<Severity, number> = { disqualify: 15, high: 3, medium: 1.5, low: 0.5 };
@@ -143,13 +154,19 @@ export function lint(source: string, options: LintOptions): LintResult {
     // list it documents. So EST-10 reads paragraphs, and list items with two or more
     // prose sentences, which are paragraphs written as bullets and where a long sentence
     // costs the reader the same. Headings, quotes and one-sentence items are left out.
-    const prose = view.blocks.filter(
-      (b) => b.kind === 'paragraph' || (b.kind === 'list' && sentences.filter((s) => s.start >= b.start && s.end <= b.end && isProse(s)).length >= 2),
-    );
-    const longSentenceScope = sentences.filter((s) => prose.some((b) => s.start >= b.start && s.end <= b.end));
+    // blockSentences() goes block by block, so the sentences of each block are the next ones of the list.
+    let from = 0;
+    const longSentenceScope = view.blocks.flatMap((b) => {
+      let to = from;
+      while ((sentences[to]?.end ?? Infinity) <= b.end) to++;
+      const own = sentences.slice(from, to);
+      from = to;
+      return b.kind === 'paragraph' || (b.kind === 'list' && own.filter(isProse).length >= 2) ? own : [];
+    });
     // Inline code is masked, but a file name, a command or a field name is something a
     // reader can check, which is what an anchor is. Each code span counts as one.
-    const codeIn = (s: Span): number => view.code.filter(([a]) => a >= s.start && a < s.end).length;
+    const codeStarts = view.code.map(([a]) => a);
+    const codeIn = (s: Span): number => countBefore(codeStarts, s.end) - countBefore(codeStarts, s.start);
     return run(source, view.text, sentences, options, { markdown: true, longSentenceScope, extraAnchorsIn: codeIn, view });
   }
   const sentences = splitSentences(source);
@@ -189,7 +206,9 @@ function run(source: string, text: string, sentences: Span[], options: LintOptio
     return n;
   };
   const quotes = quotedRanges(text);
-  const inQuotes = (start: number, end: number): boolean => quotes.some(([a, b]) => start >= a && end <= b);
+  const quoteStarts = quotes.map(([a]) => a);
+  // The ranges never overlap, so the only one that can hold a match is the last that starts by it.
+  const inQuotes = (start: number, end: number): boolean => end <= (quotes[countBefore(quoteStarts, start + 1) - 1]?.[1] ?? -1);
 
   const hits: Hit[] = [];
   patternRules.forEach((rule, order) => {
@@ -209,6 +228,7 @@ function run(source: string, text: string, sentences: Span[], options: LintOptio
 
   // A level 1 rule always fails the run, so a pool rule a config raised to level 1 leaves the budget.
   const pool = kept.filter((h) => h.rule.level !== 1 && (h.rule.level === 3 || (h.rule.kind === 'pattern' && h.rule.tier2Pool)));
+  const inPool = new Set(pool);
   const seen = new Set<string>();
   pool.forEach((h, index) => {
     const key = text.slice(h.start, h.end).toLowerCase().replace(/\s+/gu, ' ');
@@ -220,7 +240,7 @@ function run(source: string, text: string, sentences: Span[], options: LintOptio
 
   const perRule = new Map<string, number>();
   for (const h of kept) {
-    if (pool.includes(h)) continue;
+    if (inPool.has(h)) continue;
     if (h.rule.level === 1) {
       reported.push(h);
       continue;

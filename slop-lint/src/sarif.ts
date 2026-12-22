@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { posix, win32 } from 'node:path';
 import { RULES } from './rules.ts';
 import { DOCUMENT_SCOPE_IDS } from './structural.ts';
-import { lineColumn, lineStarts } from './text.ts';
+import { countBefore, lineColumn, lineStarts } from './text.ts';
 import { DIRECTIVE_RULES, type DirectiveRule } from './suppress.ts';
 import type { Finding, Genre, Level, LintResult, Rule, Severity } from './types.ts';
 
@@ -121,17 +121,24 @@ export function artifactUri(path: string, cwd: string): string {
   return p.split('/').map(encodeURIComponent).join('/');
 }
 
+/** Where the second half of each character outside the first Unicode plane is: one code point, two code units. */
+const secondHalves = (text: string): number[] => [...text.matchAll(/[\u{10000}-\u{10FFFF}]/gu)].map((m) => m.index + 1);
+
 /** 1-based line, and 1-based column in Unicode code points, of a UTF-16 offset. */
-function position(text: string, starts: readonly number[], offset: number): { line: number; column: number } {
-  const { line } = lineColumn(starts, offset);
-  const lineStart = starts[line - 1] ?? 0;
-  return { line, column: Array.from(text.slice(lineStart, offset)).length + 1 };
+function position(starts: readonly number[], halves: readonly number[], offset: number): { line: number; column: number } {
+  const { line, column } = lineColumn(starts, offset);
+  return { line, column: column - (countBefore(halves, offset) - countBefore(halves, starts[line - 1] ?? 0)) };
 }
 
 /** The region of a finding. lint() counts columns in UTF-16 code units; SARIF here counts code points. */
-export function region(text: string, f: Pick<Finding, 'start' | 'end'>, starts: readonly number[] = lineStarts(text)): SarifRegion {
-  const a = position(text, starts, f.start);
-  const b = position(text, starts, f.end);
+export function region(
+  text: string,
+  f: Pick<Finding, 'start' | 'end'>,
+  starts: readonly number[] = lineStarts(text),
+  halves: readonly number[] = secondHalves(text),
+): SarifRegion {
+  const a = position(starts, halves, f.start);
+  const b = position(starts, halves, f.end);
   return { startLine: a.line, startColumn: a.column, endLine: b.line, endColumn: b.column };
 }
 
@@ -212,6 +219,7 @@ export function toSarif(all: readonly SarifInput[]): SarifLog {
   const results: SarifResult[] = [];
   for (const { uri, text, result } of inputs) {
     const starts = lineStarts(text);
+    const halves = secondHalves(text);
     const seen = new Map<string, number>();
     const suppressed = new Map((result.suppressed ?? []).map((f) => [f as Finding, f.suppressedBy]));
     // Suppressed findings take their place in reading order, so the occurrence number in a
@@ -232,7 +240,7 @@ export function toSarif(all: readonly SarifInput[]): SarifLog {
         ruleIndex,
         level: sarifLevel(f),
         message: { text: messageText(f) },
-        locations: [{ physicalLocation: { artifactLocation: { uri }, region: region(text, f, starts) } }],
+        locations: [{ physicalLocation: { artifactLocation: { uri }, region: region(text, f, starts, halves) } }],
         partialFingerprints: { [FINGERPRINT_KEY]: fingerprint(f.ruleId, uri, match, occurrence) },
         ...(by === undefined ? {} : { suppressions: [{ kind: 'inSource' as const, ...(by.reason === undefined ? {} : { justification: by.reason }) }] }),
       });

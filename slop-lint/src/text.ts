@@ -183,6 +183,18 @@ export function lineColumn(starts: readonly number[], offset: number): { line: n
   return { line: lo + 1, column: offset - (starts[lo] ?? 0) + 1 };
 }
 
+/** How many of the offsets, which are in ascending order, come before `limit`. */
+export function countBefore(offsets: readonly number[], limit: number): number {
+  let lo = 0;
+  let hi = offsets.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if ((offsets[mid] ?? 0) < limit) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 /** Longest quotation that counts as one; a quoted phrase in a letter is a few words. */
 const MAX_QUOTE = 80;
 
