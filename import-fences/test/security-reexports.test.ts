@@ -68,4 +68,15 @@ describe('no-reexport reads a long file once', () => {
     expect(found).toBe(1);
     expect(ms).toBeLessThan(1000);
   });
+
+  it('when each of the 10,000 values it takes is an alias of the client', { timeout: 60_000 }, () => {
+    const numbers = Array.from({ length: 10_000 }, (_, i) => i);
+    const names = (letter: string) => numbers.map((i) => `${letter}${i}`).join(', ');
+    const aliases = numbers.map((i) => `const b${i} = k;`);
+    const file = parse('a.ts', ["import Client from 'sdk';", `const [${names('a')}] = [${names('b')}];`, ...aliases, 'const k = Client;', 'export { a0 };'].join('\n'));
+    let found = 0;
+    const ms = cpuMs(() => (found = reexports(file, (s) => s === 'sdk').length));
+    expect(found).toBe(1);
+    expect(ms).toBeLessThan(1000);
+  });
 });

@@ -43,6 +43,12 @@ describe('new URL(x, import.meta.url) is resolved as a URL', () => {
     expect(rules({ 'web/a.ts': at('util/x.ts'), 'web/util/x.ts': '' }, named)).toEqual([]);
   });
 
+  it('reads a name as a path first, and as a package only when it is installed', () => {
+    const named = { groups: { web }, rules: [{ rule: 'forbidden-import' as const, group: 'web', specifiers: ['sdk'] }] };
+    expect(rules({ 'node_modules/sdk/package.json': '{}', 'web/a.ts': at('sdk/x.ts'), 'web/sdk/x.ts': '' }, named)).toEqual([]);
+    expect(rules({ 'web/a.ts': at('sdk/logo.png') }, named)).toEqual([]);
+  });
+
   it('says nothing about a URL that names no file of the repository, and does not stop on one that does not parse', () => {
     for (const url of ['https://example.com/server/db.ts', 'data:text/plain,x', '../../server/db.ts', 'http://[']) expect(rules({ 'web/a.ts': at(url) }), url).toEqual([]);
   });
@@ -127,6 +133,11 @@ describe('a specifier that two files answer to', () => {
   it('./x.jsx with x.jsx and x.ts on disk: tsc compiles x.ts', () => {
     const files = { 'web/a.ts': "import '../shared/x.jsx';", 'shared/x.jsx': '', 'shared/x.ts': crossing, 'server/db.ts': '' };
     expect(places(run(files, config))).toEqual(['shared/x.ts:1 forbidden-import']);
+  });
+
+  it('./x.js with x.ts and a folder called x.js on disk: Node loads the index file of the folder', () => {
+    const files = { 'web/a.cjs': "require('../shared/x.js');", 'shared/x.ts': '', 'shared/x.js/index.js': "require('../../server/db.ts');", 'server/db.ts': '' };
+    expect(places(run(files, config))).toEqual(['shared/x.js/index.js:1 forbidden-import']);
   });
 
   it('./x with x.ts and an x folder on disk: ./x/ is the folder for every tool, and so is ./x for require()', () => {
