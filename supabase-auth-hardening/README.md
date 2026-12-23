@@ -166,6 +166,9 @@ All the tests run offline.
 - The sha256 of the normalized address, its length check, and no column that could hold the address.
 - The 24-hour window (rows one second past it free their slots), its cleanup and the exact edge; one advisory lock per address, held until commit; the refusal under REPEATABLE READ; 22004 for a missing address; privileges for every role.
 
+`test/behaviour-cleanup.test.ts`
+- A reservation for one address deletes the rows of another that are 25 hours old, so an address nobody asks about again keeps none.
+
 `test/security-definer-temp-types.test.ts`
 - `reserve_otp_attempt` called from a session that has its own temporary `text` or `bytea`: the caller's code does not run as the owner, and the count stays.
 
@@ -176,6 +179,11 @@ All the tests run offline.
 
 `test/security-audit-foreign-tables.test.ts`
 - `audit.sql` on a foreign table: reported once `authenticated` can read it or one of its columns, and not while it is closed.
+
+`test/behaviour-audit.test.ts`
+- `audit.sql` with one gap opened at a time on an otherwise closed object, each reported as that violation and no other; no rows for a closed table and a closed function.
+- One column readable by `anon` or writable by `authenticated`; DELETE alone for either; TRUNCATE for `service_role`; a function that only one of `anon` and `authenticated` may execute.
+- A partitioned table without RLS; a function with `search_path = public` and a procedure with none; a view with `security_invoker = false`.
 
 `test/mutations.ts` is an opt-in mutation check, not part of `npm test`. It copies `sql/`, reintroduces one gap at a time, and runs the suite against the copy. The five gaps in the triggers and policies are matching `auth.users` without `lower()`, removing the hook's revoke, dropping the `email_change` clause, firing the password trigger on insert only, and a `using (true)` policy on `accounts`. The five in the cap and the messages are `>` instead of `>=`, one lock key for every address, a 25-hour window, no `btrim` in the account trigger, and the address in the email-change refusal. An unchanged copy runs first as a control. Every mutation fails the suite. To repeat it (eleven runs of the suite, which took 5 to 8 minutes in two runs on 2026-12-13 on 4 cores shared with other jobs):
 

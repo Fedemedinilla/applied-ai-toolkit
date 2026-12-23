@@ -20,7 +20,7 @@ Next to the layers, **channel guides** (`channels/`) say how a mail, a follow-up
 - a canonical sample of two to five sentences in the sound the channel wants;
 - `fictional: true`.
 
-A cover letter has no guide (decision of 21/11/2026). `validateRefs` checks the guides and `channelFor` picks the one for a text, never one of another register or variety. `prose-rewriter/test/examples.test.ts` lints each canonical sample for its channel and checks that it names no number, person, company or tool, so a prompt cannot lift a fact from it.
+A cover letter has no guide (decision of 21/11/2026). `validateRefs` checks the guides and `channelFor` picks the one for a text, never one of another register or variety. `test/channels.test.ts` holds both. It also reads the guides on disk. They cover the three channels in both languages, and a WhatsApp message stays shorter than an email. A closing that asks for no fixed date keeps the one the text already proposes. `prose-rewriter/test/examples.test.ts` lints each canonical sample for its channel and checks that it names no number, person, company or tool, so a prompt cannot lift a fact from it.
 
 ## Run it
 
@@ -56,6 +56,8 @@ npm run check                # tsc --noEmit, strict
 - A principle never cites a `link-only` or `excluded` source. Baroja, Azorín, Orwell's essay and the Strunk and White edition of 1959 are recorded as excluded.
 - Every legal status is REPORTADO and was not checked against each law. For 22 sources it comes from the public-domain research of 2026-11-15, and for the nine sources of [Writing for the reader](#writing-for-the-reader) from the checks of 2026-11-21.
 
+`test/behaviour-validator.test.ts` tries the caps at their number and one past it. It takes an excerpt of 45 words and refuses one of 46. It takes a work of 1930 and refuses one whose 95 years have not ended. A principle, an example or a channel guide that repeats an id is refused, and so is a misspelt field on any entry, since a lost `scope` would let a casual lesson into a formal prompt.
+
 ## Decreto-ley 1224/58 (D12)
 
 Argentina charges a fee for the use of works in the public domain (the "dominio público pagante" of Decreto-ley 1224/58). Whether it reaches a free repository is unverified, so decision D12 starts with the English authors and Galdós. Each Argentine work in `sources.json` carries `paidPublicDomain: "unresolved"`, and while it does, `validateRefs()` refuses any excerpt of it, and the source itself if it declares `use: "excerpts"`. Quiroga gives principles in our own words, Arlt only principles for the casual rioplatense register of WhatsApp, and Mansilla and Sarmiento principles only. Changing the flag to `cleared` needs a reading of the decree first, recorded in the source's `note`.
@@ -75,6 +77,8 @@ A principle taken from a casual source never reaches a formal prompt, and three 
 - A source whose `scope` lists `casual` cannot list `formal` too.
 - `validateRefs()` refuses a lesson whose genres or registers go beyond the scope of any source it cites. An `avoid` entry may name a casual source in a formal register, since it warns against it (no lunfardo in an email).
 - `principlesFor()` checks the scope again when it picks, so data that skipped the validator still cannot leak a casual lesson into a formal prompt.
+
+`test/principles.test.ts` holds the three with invented sources, and then reads the principles on disk. Arlt backs only casual WhatsApp lessons in rioplatense, no formal lesson cites a casual source, and a formal lesson that names "vos" keeps the treatment the writer used.
 
 ## Writing for the reader
 

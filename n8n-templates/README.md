@@ -149,7 +149,7 @@ Each one has a test that failed before the fix. The causes were confirmed in the
 
 ## What the tests cover
 
-There are four groups of tests, plus the older suite in `templates.test.ts`.
+There are five groups of tests, plus the older suite in `templates.test.ts`.
 
 **The harness (`harness/`, tested by `harness/harness.test.ts`).** No n8n runs here, so the harness ports the few rules that decide what a template does with an item. `code-node.ts` runs a Code node's JavaScript in a `node:vm` context frozen to a short list of globals. They are `$input`, `items`, `$json`, `$('Node')`, `$node`, `$env` with only the variables a test passes, `require` limited to `crypto`, `Buffer` and a silent `console`. `expressions.ts` evaluates `={{ }}` parameters with `$json`, `$('Node')` and `$now.toFormat` on a fixed clock. `nodes.ts` ports strict If and Switch conditions, Edit Fields (Set) 3.4, the cross-execution history of Remove Duplicates and the JSON body of an HTTP Request.
 
@@ -163,6 +163,8 @@ The harness does not emulate the mode that runs a Code node once per item, `$exe
 - For output, the tests compare the row each Set node writes and the JSON body each HTTP node sends, with quotes and line breaks in the input. They also check the prompt lengths after cutting and the Switch branch for each category.
 
 **Structure (`test/structure.test.ts`).** Every file parses and keeps its formatting, and its connections point to existing nodes. No node hides a failure with `continueOnFail`, `onError` or `alwaysOutputData`. Only reads, Sheets appends, drafts and alerts to the owner retry. No webhook is wired straight to a side effect. Every payment webhook has the signature Code node and the true branch of its check between it and any side effect, which the test proves by cutting each one out of the graph.
+
+**Requests (`test/behaviour-requests.test.ts`).** The files per workflow render what a node would send, and n8n ignores a body when the node's own switches are off, so this file checks the switches. Every HTTP Request node with a JSON body POSTs it. Every one that calls a provider API uses a header credential, except the Slack post, whose secret is its URL. Sheets nodes only append. Appends, fetches and the four nodes that write to the owner keep three tries. Meta's verification GET goes to the token check, and the `Return challenge` node responds in plain text.
 
 **Docs (`test/docs.test.ts`).** The two generated tables and the diagrams match the files, every workflow has a test file and a diagram, and no test file or diagram is left over.
 
