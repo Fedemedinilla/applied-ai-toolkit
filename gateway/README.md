@@ -14,7 +14,7 @@ import { createClaudeClient, createGateway, createMemoryStores } from '@fedemedi
 
 The package entry is built from `src/index.ts`. Inside this repository nothing changes. Node runs the `.ts` files directly, and apps import `gateway/src/index.ts` as before.
 
-The package has one entry, and everything is imported from it. Besides the gateway, the client and the error classes, it exports `createModelRegistry` with the `ModelSpec` schema, `createPostgresStores`, and `otelObserver` with the `CallObserver` and `CallSpan` types. The SQL schema is not in the tarball; copy [`sql/schema.sql`](sql/schema.sql) from the repository into your migrations. A database created from an older `schema.sql` gets the current checks, `usage_for_caps()` and `reserve_usage()` from [`sql/upgrade.sql`](sql/upgrade.sql), and its application role loses every write `schema.sql` does not suggest. The run fails if a write survives, and it is safe to run more than once. Until it runs, a database from before `p_list_prices` fails every call; see [Store the ledger in Postgres](#store-the-ledger-in-postgres).
+The package has one entry, and everything is imported from it. Besides the gateway, the client and the error classes, it exports `createModelRegistry` with the `ModelSpec` schema, `createPostgresStores`, and `otelObserver` with the `CallObserver` and `CallSpan` types. The SQL schema is not in the tarball; copy [`sql/schema.sql`](sql/schema.sql) from the repository into your migrations. A database created from an older `schema.sql` gets the current checks, `usage_for_caps()` and `reserve_usage()` from [`sql/upgrade.sql`](sql/upgrade.sql), and its application role loses every write `schema.sql` does not suggest. `anon` and `authenticated` lose every privilege on the gateway's tables and functions. The run fails if a write survives, and it is safe to run more than once. Until it runs, a database from before `p_list_prices` fails every call; see [Store the ledger in Postgres](#store-the-ledger-in-postgres).
 
 - **The package ships JavaScript.** Node does not strip types for files inside `node_modules`, so `npm pack` compiles `src/` to `dist/` with [`tsconfig.build.json`](tsconfig.build.json), with declarations and source maps. The `.ts` sources are not shipped, so each source map carries their text (`inlineSources`), and there are no declaration maps, which could only point at those missing files. Its `rewriteRelativeImportExtensions` turns each `./x.ts` import into `./x.js`. The `.d.ts` files keep the `.ts` specifiers, which TypeScript resolves to the `.d.ts` next to them; `npm run pack:check` typechecks a strict consumer against them with TypeScript 6.0.3.
 - **zod is a peer dependency** (`^4.6.7`). The caller builds the schemas it passes to `structured()`, and the gateway turns them into a JSON schema with `z.toJSONSchema` and validates the reply with them. Two copies of zod in one application would mean schemas from one copy handled by the other. As a peer, the application's own zod is the one the gateway uses. 4.6.7 is the version the tests run.
@@ -46,7 +46,7 @@ PGHOST=localhost PGUSER=postgres bash gateway/sql/race.sh
 
 # Builds a database the old way (no *_positive checks, usage_for_caps and reserve_usage from
 # before p_list_prices, an application role that can write every table), runs upgrade.sql on it
-# twice, and checks the nine cases listed at the top of the script.
+# twice, and checks the cases listed at the top of the script.
 # Needs a role that can create databases and roles.
 PGHOST=localhost PGUSER=postgres bash gateway/sql/upgrade-test.sh
 
@@ -132,7 +132,9 @@ The stores need no registry of their own. The gateway sends its list prices with
 
 `createPostgresStores` takes any client with `query(text, params)` that resolves to `{ rows }`. It adds no dependency. Apply [`sql/schema.sql`](sql/schema.sql) first.
 
-`usage_for_caps` and `reserve_usage` take the registry's list prices as a last parameter, `p_list_prices`. A database created from an older `schema.sql` has the old functions, and the adapter's totals query fails there with error 42883 before any request goes out. [`sql/upgrade.sql`](sql/upgrade.sql) creates the two functions as `schema.sql` defines them, gives each role that could run an old one the same grant on the new one, and drops the old ones, in one transaction. Run it as the role that ran `schema.sql`, which owns them. Left next to the new functions, the old ones would be overloads, and a call with the old arguments would fail with error 42725 (`is not unique`).
+`usage_for_caps` and `reserve_usage` take the registry's list prices as a last parameter, `p_list_prices`. A database created from an older `schema.sql` has the old functions, and the adapter's totals query fails there with error 42883 before any request goes out. [`sql/upgrade.sql`](sql/upgrade.sql) creates the two functions as `schema.sql` defines them, gives each role that could run an old one the same grant on the new one (except `anon` and `authenticated`), and drops the old ones, in one transaction. Run it as the role that ran `schema.sql`, which owns them. Left next to the new functions, the old ones would be overloads, and a call with the old arguments would fail with error 42725 (`is not unique`).
+
+In a Supabase project, default privileges can grant `anon` and `authenticated` every new table and function of `public`, and the publishable key in the browser resolves to `anon`. Both SQL files take those grants away. With `authenticated` as `app_role`, `upgrade.sql` leaves that role its reads and its INSERT and warns; with `anon` it stops. `service_role` keeps its own, so its secret key must stay on the server. The tables have no row level security. Connect the gateway with a role of its own, with the grants at the end of `schema.sql`. The owner of the tables can always grant itself the writes again.
 
 ```ts
 import { Pool } from 'pg';
@@ -269,6 +271,7 @@ The second case needed a fetch wrapper. The SDK treats any fetch error whose tex
 | File | Covers |
 |---|---|
 | `test/gateway.test.ts` | The full call path over the real SDK client and a fake HTTP API: request body, reservation and closing rows, caps and the second check under concurrency, fallback pricing, every stop reason, HTTP errors 400 to 529, connect failures, timeouts, aborts, stream cuts at each event, ledger insert failures, fake timers for deadlines |
+| `test/behaviour-calls.test.ts` | The code and the retry flag of an HTTP error with no API body, 400 to 529, and no charge for a 405, 408 or 418; `max_tokens` at the most the model can write and one over; requests refused before anything is read or sent; a config row of another task; formats the API does not accept moved into the description; the duration and cache-write tokens of a span |
 | `test/errors.test.ts` | Error classification by SDK class and stream event, connect-failure detection across undici, Node and OpenSSL error shapes, `retry-after` parsing, the code catalog, what the redacted cause keeps |
 | `test/security-error-cause-echo.test.ts` | An HTTP 400 whose message quotes the prompt, with the `ApiError` printed as `console.error` prints it |
 | `test/security-disclosure.test.ts` | A stream event and a body that are not JSON leave no model output in the console or the error, and the SDK adds no trace headers of the application |
@@ -277,12 +280,14 @@ The second case needed a fetch wrapper. The SDK treats any fetch error whose tex
 | `test/security-reservation-cache-write.test.ts` | A system prompt billed as 5-minute cache writes, one token per byte, settles within the reservation the caps held while the call ran |
 | `test/security-uncounted-spend.test.ts` | A cut after a midway fallback, a 200 with no readable message and a route lost after sending count at their worst case, and text in a `tool_use` input that looks like an attachment weighs in the input estimate |
 | `test/store-contract.test.ts` | The store contract over the memory stores and over Postgres in PGlite, covering config and price reads, cap totals, idempotent inserts, constraint names, `reserve` and its ordering under a race |
+| `test/behaviour-ledger.test.ts` | Over both stores: a row at the first instant of a day or a month and one just before it, and the bound of a row with no cost, by every token type and at the prices in force. Over Postgres: every column of a row, and a read that does not answer cut by the signal |
 | `test/postgres-store.test.ts` | The gateway over the Postgres adapter, with reservation and closing rows, twelve racing calls with room for three, a reservation insert that fails or loses its response, a closing row that fails, stream cuts before and after `message_start`, the isolation level check |
 | `test/models.test.ts` | Built-in entries, every field a custom entry must state, prices that are missing, zero or too precise, and what the gateway sends and refuses for a registered model |
 | `test/observe.test.ts` | One span per call for each outcome, reserved and settled cost, no prompt or response text, a throwing observer, and the OpenTelemetry attributes through a fake tracer |
 | `test/security-unpriced-registered-model.test.ts` | A call config naming a registered model whose price was not loaded enters the caps at no less than its list price |
 | `test/security-registry-list-prices.test.ts` | The same over both stores for a model registered only with the gateway, priced above every built-in entry, with stores built without a registry |
 | `test/schema.test.ts` | The JSON schema reducer, the SDK helper comparison, recursion and complexity limits, output validation |
+| `test/schema-supabase-grants.test.ts` | `sql/schema.sql` on a database whose default privileges open `public` to `anon` and `authenticated`: neither can read the ledger or write, and `service_role` keeps its own grants |
 | `test/caps.test.ts` | Window boundaries in a time zone and across DST, cap precedence, null handling, float-safe sums |
 | `test/client.test.ts` | Environment isolation, `maxRetries` 0, API version header, connect failures against real local TCP servers |
 
