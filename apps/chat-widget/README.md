@@ -136,16 +136,18 @@ curl -u ops:"$CHAT_WIDGET_ADMIN_PASSWORD" -H 'content-type: application/json' \
 |---|---|
 | `test/widget-api.test.ts` | The public config subset; the allowlist; burst, concurrency and monthly caps; plan status; ten store failures answered 503; per-IP limit; spend cap; model errors; malformed bodies; long replies in the history |
 | `test/panel-api.test.ts` | Operator route and its failure limit; invites once, voided, expired; login and its limit; rehash; content and field limits; cookie tampering; origin checks; oversized chunked bodies |
+| `test/behaviour-widget.test.ts` | A turn count that is null, text, NaN or negative answered 503 with no model call. The default limits: 8 turns a minute and 1,500 a month per tenant; 6 turns and 5 logins a minute per address; 2 s for a store call. A tenant stopped past US$0.50 in a day, and the whole deploy past US$10 in a month. Cached tokens and cost in the turn row; no message in a log line; one count for three addresses of one IPv6 /64 that end like a mapped IPv4; the same scrypt run for an unknown email as for a wrong password |
 | `test/auth.test.ts` | Hash format and bounds, rehash detection, token purpose, tampering and expiry, cookie attributes, Basic |
 | `test/loader.dom.test.ts` | jsdom: mounting, no mount on failure, one mount under concurrent tags, text never markup, request shape, history, errors, accessibility |
 | `test/store-contract.test.ts` | One suite on `MemoryStore` and on `SqlStore` in PGlite, plus the schema's checks |
 | `test/guards.test.ts` | IP keys, the limiter, the byte-limited reader, Origin and Referer matching, deadlines, static paths |
 | `test/node-http.test.ts` | The Node server over a socket on 127.0.0.1: a request-target the URL parser rejects answers 400 and the server keeps serving |
+| `test/behaviour-server.test.ts` | The Node server over a socket: pages with the CSP and `nosniff`; the loader cached 5 minutes and hashed assets a year; two encoded paths that climb out of the build answered 404; the body and the caller's address handed to the handler. `SqlStore` in PGlite closes a turn once, with its model, tokens and cost |
 | `test/env.test.ts` | The default public URL uses the validated port |
 | `test/build.test.ts` | The production build: the loader adds no globals, has no HTML-parsing call, and uses relative URLs |
 | `test/csp-config.test.ts` | The policy in `csp-guard.config.json` equals the `CSP` that `server/node-http.ts` sends, so the guard and the header cannot drift apart |
 
-143 tests, all offline (`npx vitest run apps/chat-widget`, 2026-12-13). [`test/fake-anthropic.ts`](test/fake-anthropic.ts) answers the gateway's real client with server-sent events in the API's format or with an error, and records each request.
+178 tests, all offline (`npx vitest run apps/chat-widget`, 2026-12-22). [`test/fake-anthropic.ts`](test/fake-anthropic.ts) answers the gateway's real client with server-sent events in the API's format or with an error, and records each request.
 
 ## Layout
 
