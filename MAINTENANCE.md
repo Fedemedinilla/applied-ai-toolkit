@@ -55,7 +55,7 @@ A major PR gets the same steps plus the package's migration guide, and the READM
 The `audit` job in [.github/workflows/quality.yml](.github/workflows/quality.yml) runs once per lockfile, for the root and for `docs-site/`, weekly and by hand:
 
 - **The gate** is `npm audit --omit=dev --audit-level=low`, read by `test/maintenance/audit-gate.ts`. Any advisory of any severity against a runtime dependency fails the job. Those are the packages the libraries and apps ship or run with. The one way past it is an exception in the folder's `audit-exceptions.json`, described below.
-- **The report** is the full `npm audit`, dev dependencies included. It never fails the job and is uploaded as the `npm-audit-root` and `npm-audit-docs-site` artifacts, in JSON and in text. Read it after each run. On 2026-12-10, after `cross-spawn` moved to 7.1.2 to clear a critical advisory, it showed 3 moderate advisories at the root. All come from `minimatch` under `@stryker-mutator/core`, with no fixed version Stryker accepts. The docs site showed 6 moderate ones, all from `css-what` under `svgo`, which Astro pulls in. The only fix npm offers there is a breaking change of Astro.
+- **The report** is the full `npm audit`, dev dependencies included. It never fails the job and is uploaded as the `npm-audit-root` and `npm-audit-docs-site` artifacts, in JSON and in text. Read it after each run. On 2026-12-24, with the overrides below, it found 0 vulnerabilities in both lockfiles.
 
 The same two commands run locally from the root and from `docs-site/`:
 
@@ -66,7 +66,26 @@ npm audit                                       # the report, run in the folder
 
 When the gate fails, update the package (a Dependabot security PR may already be open), or replace it, or record in the PR why the advisory does not reach this code. Do not lower the audit level to make it pass.
 
-An advisory that does not reach this code, and that has no fix the dependency accepts, can get an exception. Each entry of `audit-exceptions.json` names one advisory URL and its package. It says why the advisory does not reach this code and how that was checked, so the next person can check it again. It also sets an expiry date at most 90 days ahead. The gate fails on an expired entry and on an entry that matches no advisory, so the list cannot outlive the reason. Since 2026-12-10, `docs-site/audit-exceptions.json` holds the three `css-what` advisories under `svgo`, until 2027-02-28. The docs build never runs `svgo`, and it passes with `svgo` and `css-what` removed. Composer has no audit step, since wp-hardening's Composer packages are dev tools only and Dependabot keeps them current.
+An advisory that does not reach this code, and that has no fix the dependency accepts, can get an exception. Each entry of `audit-exceptions.json` names one advisory URL and its package. It says why the advisory does not reach this code and how that was checked, so the next person can check it again. It also sets an expiry date at most 90 days ahead. The gate fails on an expired entry and on an entry that matches no advisory, so the list cannot outlive the reason. The list of `docs-site/` is empty since 2026-12-24, when an override replaced its three `css-what` entries. Composer has no audit step, since wp-hardening's Composer packages are dev tools only and Dependabot keeps them current.
+
+### Overrides
+
+When the fixed version is outside the range a dependency declares, Dependabot's security job fails with `security_update_not_possible` and opens no PR. An `overrides` entry pins the fixed version, under the package that asks for the old one, so nothing else in the tree changes:
+
+| `package.json` | Override | Why | Remove it when |
+|---|---|---|---|
+| root | `minimatch` 11.0.15 under `@stryker-mutator/core` | Stryker 10.1.1 asks for `~10.2.4`, and the advisories cover up to 11.0.9 | Stryker asks for `minimatch` 11.0.10 or later |
+| root | `qs` 6.17.1 under `typed-rest-client`, which Stryker brings | typed-rest-client 2.3.1 asks for 6.15.1, and the advisories cover up to 6.16.0 | typed-rest-client asks for `qs` 6.16.1 or later |
+| `docs-site/` | `css-select` 7.0.0 under `svgo` | svgo 4.1.0 asks for `css-select` 6, which asks for `domutils` 3. The fix is `domutils` 4.1.0, and `css-select` 7 accepts it | svgo asks for `css-select` 7 |
+| `docs-site/` | `css-what` 8.1.0 under `svgo` | svgo 4.1.0 asks for `css-what` 7, and the fix is 8.1.0 | svgo asks for `css-what` 8.1.0 or later |
+
+An override installs a version its parent was not tested with, so run what uses it. For the ones under Stryker, that is the Quality workflow. The docs build never runs `svgo`, so call it from `docs-site/` with a stylesheet, which goes through both packages:
+
+```sh
+node -e 'import("svgo").then(({ optimize }) => console.log(optimize(`<svg xmlns="http://www.w3.org/2000/svg"><style>g>.a:first-child{fill:red}</style><g><path class="a" d="M0 0h1v1z"/></g></svg>`).data))'
+```
+
+The rule must end up on the path, as `style="fill:red"`, with no `<style>` left. Look at the table in each PR that moves Stryker, Astro or Starlight.
 
 ## Quarterly review of risk areas
 
