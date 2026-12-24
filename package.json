@@ -73,6 +73,9 @@
     "zod": "4.6.7"
   },
   "overrides": {
+    "@stryker-mutator/core": {
+      "minimatch": "11.0.15"
+    },
     "typed-rest-client": {
       "qs": "6.17.1"
     }
