@@ -50,12 +50,14 @@ export const PAGES_DEPLOY_POLICY: WorkflowPolicy = {
  * The policy for .github/workflows/release.yml, which versions and publishes the npm packages with
  * Changesets. Its version job pushes a branch and opens the "Version Packages" pull request
  * (`contents` and `pull-requests`); its publish job holds `id-token`, for npm trusted publishing
- * and provenance. No secret and no environment: the actions take the job token as their default
- * input, so the workflow never writes a secrets or github.token expression.
+ * and provenance, and runs in the `npm` environment, which the trusted publisher of each package
+ * names. No secret: the actions take the job token as their default input, so the workflow never
+ * writes a secrets or github.token expression.
  */
 export const RELEASE_POLICY: WorkflowPolicy = {
   ...DEFAULT_WORKFLOW_POLICY,
   allowWrite: ['id-token'],
+  allowEnvironments: ['npm'],
   allowRepositoryWrite: ['contents', 'pull-requests'],
   writeInJobsOnly: true,
 };

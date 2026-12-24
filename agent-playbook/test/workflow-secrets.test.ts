@@ -33,11 +33,18 @@ describe("this repository's workflows", () => {
   it('gives release.yml its write permissions only in jobs, and the publish job only id-token', () => {
     const release = readFileSync(new URL('release.yml', WORKFLOWS), 'utf8');
     expect(release).toMatch(/^permissions:\n  contents: read\n/m);
-    expect(release).toMatch(/^on:\n  push:\n    branches:\n      - main\n/m);
+    expect(release).toMatch(/^on:\n  push:\n    branches:\n      - main\n\npermissions:$/m);
     expect(release).not.toMatch(/pull_request/);
-    // Under the default policy, the three writes are the only findings: contents and
-    // pull-requests in the version job, id-token in the publish job.
-    expect(workflowFindings(release).map((f) => f.text)).toEqual(['contents: write', 'pull-requests: write', 'id-token: write']);
+    // Under the default policy, the three writes and the environment are the only findings: contents
+    // and pull-requests in the version job, environment and id-token in the publish job.
+    expect(workflowFindings(release).map((f) => f.text)).toEqual(['contents: write', 'pull-requests: write', 'environment: npm', 'id-token: write']);
+  });
+
+  it('runs the publish job of release.yml in the npm environment', () => {
+    const release = readFileSync(new URL('release.yml', WORKFLOWS), 'utf8');
+    const publish = release.slice(release.search(/^  publish:$/m));
+    expect(publish).toMatch(/^    environment: npm$/m);
+    expect(publish).toMatch(/^      id-token: write$/m);
   });
 
   it('ci.yml really passes credential-shaped variables, so the placeholder check is exercised', () => {
@@ -307,14 +314,21 @@ describe('RELEASE_POLICY', () => {
     expect(strict(RELEASE.replace('permissions:\n  contents: read', 'permissions: { contents: read, id-token: write }'))).toEqual(['6:write-permission']);
   });
 
-  it('still rejects secrets, the token written out, environments and untrusted triggers', () => {
+  it('accepts the npm environment, and reports any other name', () => {
+    const inPublish = (block: string) =>
+      strict(RELEASE.replace('    runs-on: ubuntu-latest\n    permissions:\n      id-token', `    runs-on: ubuntu-latest\n${block}    permissions:\n      id-token`));
+    expect(inPublish('    environment: npm\n')).toEqual([]);
+    expect(inPublish('    environment:\n      name: npm\n')).toEqual([]);
+    for (const name of ['production', 'github-pages', 'npm-staging', 'NPM', '${{ github.ref_name }}']) {
+      expect(inPublish(`    environment: ${name}\n`), name).toEqual(['18:environment']);
+    }
+  });
+
+  it('still rejects secrets, the token written out and untrusted triggers', () => {
     const step = '      - run: npx changeset publish\n';
     expect(strict(RELEASE.replace(step, `${step}        env:\n          NPM_TOKEN: \${{ secrets.NPM_TOKEN }}\n`))).toEqual(['23:credential-value', '23:secret-expression']);
     expect(strict(RELEASE.replace(step, `${step}        env:\n          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}\n`))).toEqual(['23:credential-value', '23:secret-expression']);
     expect(strict(RELEASE.replace(step, '      - uses: ./.github/actions/release\n        with:\n          github-token: ${{ github.token }}\n'))).toEqual(['23:secret-expression']);
-    expect(strict(RELEASE.replace('    runs-on: ubuntu-latest\n    permissions:\n      id-token', '    runs-on: ubuntu-latest\n    environment: npm\n    permissions:\n      id-token'))).toEqual([
-      '18:environment',
-    ]);
     expect(strict(RELEASE.replace('  push:', '  pull_request_target:'))).toEqual(['3:privileged-trigger']);
   });
 });
