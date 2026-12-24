@@ -1,5 +1,40 @@
 # @fedemedinilla/claude-gateway
 
+## 0.3.0
+
+### Minor Changes
+
+- b2173e1: `sql/schema.sql` and `sql/upgrade.sql` now close the gateway's tables and functions to `anon` and `authenticated`. In a Supabase project, default privileges can grant both roles every new table and function of `public`, and the publishable key in the browser resolves to `anon`. The files revoked from `PUBLIC` only, which leaves those grants in place, so whoever opened the application could raise the caps, load a cheaper price, erase the counted spend or read every user's rows.
+  
+  The SQL files are not in the npm tarball. If your ledger lives in a Supabase project, copy the current `upgrade.sql` from the repository and run it again. That includes a database where you already ran it for 0.2.0.
+  
+  - **What it takes.** Every privilege of `anon` and `authenticated` on the five tables, and EXECUTE on the three functions. If you granted either role something on purpose, such as a SELECT that shows users their own rows, grant it again after the run. `service_role` keeps its grants.
+  - **If `app_role` is one of the two.** With `anon` the run now fails, because anyone who opens the application could read the ledger and fill the month. With `authenticated` it warns, and the role keeps its reads and its INSERT, so anyone with an account can still do both. Give the gateway a role of its own.
+  - **What now fails the run.** The last check also finds a write the application role holds on some columns only, or through a role it has to SET ROLE to. It also finds anything `anon` or `authenticated` can still do through a grant another role made. A database with such a leftover grant passed before. Now the run stops, changes nothing and names the grant; revoke it and run again.
+  - **If the gateway connects as `postgres`.** Where that role belongs to `service_role`, the run refuses it as `app_role`, as it did before, and changes nothing. Create a role for the gateway, run `upgrade.sql` with it as `app_role`, give it the grants at the end of `schema.sql` and move the connection to it. Until then, run this as `postgres` to close the tables to the browser. It works on a database of any version, and the functions fail for a role that cannot use the tables:
+  
+    ```sql
+    revoke all on table public.model_prices, public.llm_global_caps, public.llm_task_config, public.llm_account_caps, public.llm_usage from anon, authenticated;
+    ```
+  
+  On a PostgreSQL without those two roles, the files take no other grant than before.
+
+### Patch Changes
+
+- 25d1a9a: Fixes from the security audit of 2026-12-22. No exported name, type or error code changes. Four paths let a call count in the caps at less than it can have cost, or left it with no closing row:
+  
+  - **A stream cut after a fallback started midway** counted at the fallback model's price alone. When that model is cheaper, the first attempt fell out of the caps. The incomplete row and its span now leave `modelResponded` null, and the caps count the call at the highest price. That covers one attempt. If both are billed, the second can still go over the bound, as the README's Limits say.
+  - **A 200 with no readable message** closed at zero cost when the first event of a stream did not parse, or was an `error` event with no type of the API. A non-streaming body that is not a message, such as a proxy's HTML page, threw a raw `TypeError` and left the reservation open. All of them now throw an `ApiError` whose `usageId` names an incomplete row at its worst case. An error the API names before any message still counts as not billed.
+  - **A route lost after the request was sent** (`read EHOSTUNREACH` and the like) was taken for a connection that never opened and closed at zero cost. It now counts as a cut.
+  - **Text in a replayed `tool_use` input that looks like an attachment** (`type: 'base64'`, with or without a `source` around it) was left out of the input estimate. It now weighs its bytes. An `image` or `document` object inside such an input no longer counts as an attachment, so a request with no other attachment must drop its `attachmentTokenBound`.
+  
+  Two paths let data out:
+  
+  - **Model output could reach the console or the error** when a 200 did not parse. The client now gives the SDK a logger that prints only the first argument of each line. A non-streaming body labelled JSON that does not parse used to throw a raw `SyntaxError` with part of the body in its message. It now throws an `ApiError` with code `sdk_error`, and an incomplete row closes the call. If your code catches that `SyntaxError`, catch the `ApiError` instead.
+  - **The SDK sent trace headers to the API.** In an application with OpenTelemetry, it added the application's `traceparent` and `baggage` to each request, and its variables could not turn that off. It no longer adds them. An instrumentation of `fetch` or undici in your application works below the SDK and can still add them, so tell it to skip the API's host. If you relied on them to link a proxy's spans to yours, that link is gone.
+  
+  After upgrading, a call cut in one of these ways holds more of a cap than before. Lowering `max_tokens` for the task is the lever if that refuses calls you want.
+
 ## 0.2.0
 
 ### Minor Changes
