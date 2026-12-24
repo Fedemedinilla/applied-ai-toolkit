@@ -8,7 +8,8 @@
 # Once that is merged, the pack job builds and checks the tarballs and the publish job sends them
 # to npm with trusted publishing (OIDC) and provenance. No secret is read: npm trusts the OIDC
 # token GitHub issues to the publish job, and the Changesets actions take the job token as their
-# default input. Each job holds only what its step needs: the version job can push its branch and
+# default input. The publish job runs in the GitHub environment `npm`, which the trusted publisher of
+# each package names. Each job holds only what its step needs: the version job can push its branch and
 # open the pull request, the publish job can request an OIDC token and cannot push.
 # Every npm ci here has --ignore-scripts, so a dependency that a job does not load runs no code in
 # it. The flag goes on the command and not in env: npm pack would then skip prepack, which builds.
@@ -131,6 +132,8 @@ jobs:
     if: needs.select-mode.outputs.mode == 'publish'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Deploys from main only, and npm checks the name: .changeset/README.md, One-time setup.
+    environment: npm
     permissions:
       id-token: write
     steps:
