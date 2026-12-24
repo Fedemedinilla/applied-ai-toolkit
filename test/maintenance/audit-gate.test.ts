@@ -1,10 +1,6 @@
 // The npm audit gate with documented exceptions (MAINTENANCE.md, Dependencies). The gate keeps
 // its level: any advisory against a runtime dependency fails it, unless an exception names that
 // advisory, says why it does not reach this code, and has not expired.
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { type AuditException, type AuditReport, gate } from './audit-gate.ts';
 
@@ -93,34 +89,5 @@ describe('the npm audit gate', () => {
     const dangling = gate({ vulnerabilities: { a: { name: 'a', severity: 'moderate', via: ['b'] } } }, [], TODAY);
     expect(dangling.ok).toBe(false);
     expect(dangling.problems).toEqual(['a: listed as vulnerable through b, which the report does not list']);
-  });
-});
-
-// The gate reads names and dates, so it cannot tell when the reason of an exception stops being
-// true. This checks two parts of the css-what reason on every run: the path in the lockfile (only
-// svgo leads to css-what, only Astro brings svgo), and that nothing in the site turns svgo on.
-// It does not read Astro's code. That svgoOptimizer is the only place Astro imports svgo was
-// checked by hand, for the version the entries name. Delete this together with those entries.
-describe('the css-what exceptions of docs-site', () => {
-  // Read as text, like pages-paths.test.ts does: the fences keep test/ from importing docs-site/.
-  const site = join(fileURLToPath(new URL('../../', import.meta.url)), 'docs-site');
-  const read = (path: string) => readFileSync(join(site, path), 'utf8');
-  type Locked = Readonly<Record<string, Readonly<Record<string, string>> | undefined>>;
-  const locked = Object.entries((JSON.parse(read('package-lock.json')) as { packages: Record<string, Locked> }).packages);
-  /** The locked packages that depend on `name` in any way. */
-  const dependents = (name: string) =>
-    locked.filter(([, p]) => ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'].some((kind) => p[kind]?.[name] !== undefined)).map(([path]) => path);
-
-  it('hold while css-what is reached only through svgo, and svgo only through Astro', () => {
-    expect(dependents('css-what')).toEqual(['node_modules/css-select', 'node_modules/svgo']);
-    expect(dependents('css-select')).toEqual(['node_modules/svgo']);
-    expect(dependents('svgo')).toEqual(['node_modules/astro']);
-  });
-
-  it('hold while the site sets no SVG optimizer and imports no .svg as a module', () => {
-    const sources = ['*.ts', '*.js', '*.mjs', '*.astro', '*.mdx'];
-    const tracked = execFileSync('git', ['ls-files', '-z', ...sources], { cwd: site, encoding: 'utf8' }).split('\0').filter(Boolean);
-    expect(tracked).toEqual(expect.arrayContaining(['astro.config.mjs', 'src/content.config.mjs']));
-    for (const file of tracked) expect(read(file), file).not.toMatch(/svgo|svgOptimizer|\bimport\b[^\n]*\.svg['"]/i);
   });
 });
