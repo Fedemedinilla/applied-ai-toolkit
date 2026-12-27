@@ -37,6 +37,8 @@
   "types": "./dist/src/index.d.ts",
   "files": [
     "dist",
+    "sql/schema.sql",
+    "sql/upgrade.sql",
     "README.md",
     "LICENSE"
   ],
