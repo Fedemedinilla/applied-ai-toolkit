@@ -112,6 +112,14 @@ export function eventsFor(message: BetaMessage): Array<{ event: string; data: un
         if (piece === '') continue;
         events.push({ event: 'content_block_delta', data: { type: 'content_block_delta', index, delta: { type: 'text_delta', text: piece } } });
       }
+    } else if (block.type === 'tool_use') {
+      // The input starts empty and arrives as pieces of its JSON.
+      events.push({ event: 'content_block_start', data: { type: 'content_block_start', index, content_block: { ...block, input: {} } } });
+      const json = JSON.stringify(block.input);
+      const half = Math.ceil(json.length / 2);
+      for (const piece of [json.slice(0, half), json.slice(half)]) {
+        events.push({ event: 'content_block_delta', data: { type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: piece } } });
+      }
     } else {
       events.push({ event: 'content_block_start', data: { type: 'content_block_start', index, content_block: block } });
     }

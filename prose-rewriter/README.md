@@ -279,17 +279,17 @@ The evals use two invented people: a freelance web developer in Córdoba (`evals
 
 ## What the gateway records
 
-Every model call of the rewriter goes through the gateway, and the CV travels in the prompt. Before the rewriter made its first model call, a review checked what the gateway keeps or writes about a call, so the CV is known to stop at the request sent to the API (`gateway/src/gateway.ts:802` and `:805`). The review was held in November 2026, and its line numbers were checked again on the code of 2026-12-13.
+Every model call of the rewriter goes through the gateway, and the CV travels in the prompt. Before the rewriter made its first model call, a review checked what the gateway keeps or writes about a call, so the CV is known to stop at the request sent to the API (`gateway/src/gateway.ts:870` and `:805`). The review was held in November 2026, and its line numbers were checked again on the code of 2026-12-13.
 
 - **Ledger rows** (`UsageRow`, `gateway/src/ports.ts:64-106`; table `llm_usage`, `gateway/sql/schema.sql:113-152`) hold ids, the task, the prompt version, models, token counts, cost, stop reason, refusal category, request id, duration and an error code. There is no column for prompt or response text.
-- **Event logs** (`EventLog`, `gateway/src/ports.ts:23-26`) carry ids, counts, codes and costs, never text. Each logged error goes through `errorName()` (`gateway/src/gateway.ts:391-397`), which keeps the error's code or class name and drops its message. `jsonLinesLog` writes to `console.warn` by default (`gateway/src/ports.ts:28-29`).
+- **Event logs** (`EventLog`, `gateway/src/ports.ts:23-26`) carry ids, counts, codes and costs, never text. Each logged error goes through `errorName()` (`gateway/src/gateway.ts:456-462`), which keeps the error's code or class name and drops its message. `jsonLinesLog` writes to `console.warn` by default (`gateway/src/ports.ts:28-29`).
 - **Spans** (`CallSpan`, `gateway/src/observe.ts:16-64` and `:7-8`) have no field for text, the user or the job. The OpenTelemetry status message is the error code, never the error's own message (`gateway/src/observe.ts:153-154`).
 - **Errors** carry ids, codes, counts and costs (`gateway/src/errors.ts:1-5`). An `ApiError` message names the code, the HTTP status and the API's error type (`gateway/src/errors.ts:211-214`). A schema failure reports only the path and the zod code of each problem (`gateway/src/errors.ts:117-120`, `gateway/src/schema.ts:258-262`), and the JSON parse error, which quotes the text, is dropped (`gateway/src/schema.ts:256`).
-- **`userId` and `jobId` must be UUIDs** (`gateway/src/gateway.ts:372-374`), so neither can carry a name or an address.
+- **`userId` and `jobId` must be UUIDs** (`gateway/src/gateway.ts:415-417`), so neither can carry a name or an address.
 
 What the rewriter has to do on its side, from its first model call:
 
 - **Fixed task names and prompt versions.** `task` and `promptVersion` are free strings that reach the ledger, the logs and the spans (`gateway/src/ports.ts:76` and `:79`; `gateway/sql/schema.sql:122` and `:125` only check that they are not blank). The rewriter uses the five constants `rewrite.diagnose`, `rewrite.plan`, `rewrite.edit`, `rewrite.style` and `rewrite.judge` (`src/tasks.ts:21`), and never builds either from the input.
-- **Never log `error.cause` whole.** When the API or the network fails, an `ApiError` keeps a copy of the SDK's error with no message (`gateway/src/gateway.ts:871`). A call cut before it was sent keeps the abort reason or the store's error as its cause (`gateway/src/gateway.ts:328-329`), and the gateway does not redact those.
+- **Never log `error.cause` whole.** When the API or the network fails, an `ApiError` keeps a copy of the SDK's error with no message (`gateway/src/gateway.ts:939`). A call cut before it was sent keeps the abort reason or the store's error as its cause (`gateway/src/gateway.ts:367-368`), and the gateway does not redact those.
 - **Output schemas with fixed keys.** A problem's path is built from the output's keys (`gateway/src/schema.ts:262`). With fixed keys and arrays, a path holds field names and indices, never text from the CV.
 - **The result is the caller's.** The gateway returns the parsed output to the caller, and what the caller logs or stores is outside this review.

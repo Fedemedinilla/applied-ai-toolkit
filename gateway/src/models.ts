@@ -13,7 +13,8 @@ import { SetupError } from './errors.ts';
  * claude-fable-5-2 (added 11/2026): same request surface as claude-fable-5-1 per Anthropic's
  * migration guide (always-on adaptive thinking, temperature/top_p/top_k rejected, prefill and forced
  * tool_choice rejected, effort low..max, default high). Its thinking blocks are bound to the
- * conversation for every account; the gateway never replays thinking blocks, so nothing changes.
+ * conversation for every account; a tool loop replays them with
+ * assistantTurn (gateway.ts), which sends them back unchanged.
  */
 export const SUPPORTED_MODELS = ['claude-fable-5-2', 'claude-fable-5-1', 'claude-sonnet-5-5', 'claude-opus-5-5'] as const;
 export type SupportedModel = (typeof SUPPORTED_MODELS)[number];
@@ -77,7 +78,7 @@ export const ModelSurface = z.strictObject({
   thinking: z.enum(['always_on', 'adaptive_by_default', 'off_by_default']),
   /** temperature, top_p and top_k. The gateway sends none. */
   samplingParams: z.enum(['rejected', 'accepted']),
-  /** tool_choice any or tool. The gateway sends no tools. */
+  /** tool_choice any or tool. The gateway never forces a tool. */
   forcedToolChoice: z.enum(['rejected', 'accepted']),
   /** A conversation ending on an assistant turn. The gateway refuses it for every model. */
   assistantPrefill: z.enum(['rejected', 'accepted']),

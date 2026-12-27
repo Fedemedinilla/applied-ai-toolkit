@@ -24,7 +24,7 @@ export const ERROR_CODES = {
   truncated: 'stop_reason max_tokens.',
   context_window_exceeded: 'stop_reason model_context_window_exceeded.',
   invalid_output: 'The text is not JSON or does not satisfy the zod schema.',
-  unexpected_stop_reason: 'A stop_reason the gateway never asks for (tool_use, pause_turn, stop_sequence, compaction).',
+  unexpected_stop_reason: 'A stop_reason the gateway never asks for (pause_turn, stop_sequence, compaction, or tool_use in a request without tools).',
   // API and transport
   rate_limited: 'HTTP 429 or a rate_limit_error event. Retryable.',
   overloaded: 'HTTP 529 or an overloaded_error event. Retryable.',
