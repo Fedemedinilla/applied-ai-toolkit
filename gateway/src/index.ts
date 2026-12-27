@@ -1,7 +1,7 @@
 export { capWindows, checkCaps, type CapCheck, type CapWindows, type Unpriced, type UnpricedWindow } from './caps.ts';
 export { CLAUDE_API_URL, createClaudeClient, type ClaudeClientOptions } from './client.ts';
 export { AccountCaps, CallConfig, GlobalCaps, TaskConfig, UsageTotals } from './config.ts';
-export { costUsd, estimateInputTokens, PriceRow, pricesInForce, splitUsage, type AttemptKind, type AttemptUsage, type Cost, type InputParts, type Price, type TokenTotals } from './cost.ts';
+export { costUsd, estimateInputTokens, PriceRow, pricesInForce, splitUsage, TOOL_USE_PROMPT_TOKENS, type AttemptKind, type AttemptUsage, type Cost, type InputParts, type Price, type TokenTotals } from './cost.ts';
 export {
   ApiError,
   CapError,
@@ -23,10 +23,12 @@ export {
   type ResponseErrorCode,
 } from './errors.ts';
 export {
+  assistantTurn,
   createGateway,
   MAX_TOKENS_WITHOUT_STREAMING,
   responseText,
   type CallMeta,
+  type ClientTool,
   type ContentBlock,
   type Conversation,
   type FailureEvent,
@@ -38,6 +40,7 @@ export {
   type StructuredResult,
   type TextRequest,
   type TextResult,
+  type ToolCall,
 } from './gateway.ts';
 export {
   ConstraintViolation,

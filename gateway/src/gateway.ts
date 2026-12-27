@@ -11,8 +11,8 @@
  * 5. checks the caps again without its own reservation, so calls that reserved concurrently see
  *    each other; a reached cap closes the reservation with a zero-usage row and throws CapError;
  * 6. calls client.beta.messages with server-side fallbacks in "default" mode and nothing else the
- *    caller could set: no temperature, thinking, tool_choice or tools. Only this module builds the
- *    request body;
+ *    caller could set: no temperature, thinking or tool_choice, and only client tools, which cost
+ *    nothing beyond tokens. Only this module builds the request body;
  * 7. closes the reservation with a row for what happened: the measured response, priced per
  *    attempt at its model's price (also when the response is unusable); an incomplete row if the
  *    call was cut before the API reported everything; or a zero-usage row when the request is known
@@ -173,7 +173,23 @@ export interface GatewayRequest<M extends string = SupportedModel> {
   readonly timeoutMs?: number;
 }
 
+/**
+ * A tool the caller's own code runs. Server tools (web search, code execution) are rejected: they
+ * bill per use on top of tokens, and a reservation could not bound them.
+ */
+export interface ClientTool {
+  /** Letters, digits, `_` and `-`, up to 128. */
+  readonly name: string;
+  readonly description?: string;
+  /** JSON Schema of the input, an object at the top. Its size counts in the reservation of every call. */
+  readonly input_schema: { readonly type: 'object'; readonly [key: string]: unknown };
+  /** Asks the API to hold the input to the schema. */
+  readonly strict?: boolean;
+}
+
 export interface TextRequest<M extends string = SupportedModel> extends GatewayRequest<M> {
+  /** Tools the model may call. It chooses (tool_choice auto); the calls come back in TextResult.toolCalls. */
+  readonly tools?: readonly ClientTool[];
   /** Each piece of text as it arrives. */
   readonly onText?: (delta: string) => void;
 }
@@ -204,8 +220,19 @@ export interface StructuredResult<T, M extends string = SupportedModel> {
   readonly meta: CallMeta<M>;
 }
 
+/** A tool the model asks the caller to run. */
+export interface ToolCall {
+  /** Goes back as tool_use_id in the tool_result. */
+  readonly id: string;
+  readonly name: string;
+  /** Written by the model: validate it before running anything. */
+  readonly input: unknown;
+}
+
 export interface TextResult<M extends string = SupportedModel> {
   readonly text: string;
+  /** Empty when the model finished. Otherwise run each one and answer all of them in the next user turn. */
+  readonly toolCalls: readonly ToolCall[];
   readonly content: readonly ContentBlock[];
   readonly meta: CallMeta<M>;
 }
@@ -234,7 +261,7 @@ export interface Gateway<M extends string = SupportedModel> {
    * recorded with the measured input and max_tokens of output.
    */
   structuredStream<S extends z.ZodType>(schema: S, request: GatewayRequest<M>): StreamingCall<StructuredResult<z.output<S>, M>>;
-  /** Free text with streaming. */
+  /** Free text with streaming, and tool calls when the request brings tools. */
   text(request: TextRequest<M>): Promise<TextResult<M>>;
 }
 
@@ -243,6 +270,18 @@ export interface Gateway<M extends string = SupportedModel> {
 // ---------------------------------------------------------------------------
 
 const Id = z.guid();
+/** Strict: `type` marks a server tool, and any other field is one the reservation was not thought for. */
+const Tools = z
+  .array(
+    z.strictObject({
+      name: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/),
+      description: z.string().optional(),
+      input_schema: z.looseObject({ type: z.literal('object') }),
+      strict: z.boolean().optional(),
+    }),
+  )
+  .min(1)
+  .refine((tools) => new Set(tools.map((tool) => tool.name)).size === tools.length, 'repeated name');
 /** Cache breakpoints per request, across system and messages. */
 const MAX_CACHE_BREAKPOINTS = 4;
 /**
@@ -369,6 +408,10 @@ function validateRequest(request: GatewayRequest<string>, streaming: boolean, sc
   if (breakpoints > MAX_CACHE_BREAKPOINTS) {
     fail(`${breakpoints} cache breakpoints across system (${request.system.length}) and messages (max ${MAX_CACHE_BREAKPOINTS})`);
   }
+  if ('tools' in request && request.tools !== undefined) {
+    const tools = Tools.safeParse(request.tools);
+    if (!tools.success) fail(`tools: ${tools.error.issues.map((issue) => `${issue.path.join('.')} ${issue.code}`.trim()).join(', ')}`);
+  }
   for (const [name, value] of Object.entries({ userId: request.userId, jobId: request.jobId })) {
     if (value !== undefined && value !== null && !Id.safeParse(value).success) fail(`${name} is not a uuid`);
   }
@@ -382,6 +425,28 @@ export function responseText(content: readonly ContentBlock[]): string {
   let text = '';
   for (const block of content) if (block.type === 'text') text += block.text;
   return text;
+}
+
+/** Where the answer of the model that finished starts: after the last fallback block, or at 0. */
+function lastAttemptStart(content: readonly ContentBlock[]): number {
+  return content.findLastIndex((block) => block.type === 'fallback') + 1;
+}
+
+/**
+ * The calls to run. After a fallback midway, those of the refused model stay in the content but are not valid.
+ */
+function toolCallsIn(content: readonly ContentBlock[]): ToolCall[] {
+  return content.slice(lastAttemptStart(content)).flatMap((block) => (block.type === 'tool_use' ? [{ id: block.id, name: block.name, input: block.input }] : []));
+}
+
+/**
+ * The assistant turn to append to the conversation before the tool results. Thinking blocks go back
+ * unchanged, which the API requires. After a fallback midway, the refused model's thinking and calls
+ * are left out, as the API asks, and its text and the fallback block stay in place.
+ */
+export function assistantTurn(content: readonly ContentBlock[]): AssistantMessage {
+  const start = lastAttemptStart(content);
+  return { role: 'assistant', content: content.filter((block, index) => index >= start || block.type === 'text' || block.type === 'fallback') };
 }
 
 function fellBack(response: BetaMessage): boolean {
@@ -419,7 +484,7 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
   }
 
   /** Reads config and usage, checks the caps and builds the request body. The only place that builds it. */
-  async function prepare(request: GatewayRequest<string>, fixed: RegisteredCallConfig | null, format: StructuredFormat<unknown> | null, signal: AbortSignal): Promise<Prepared<M>> {
+  async function prepare(request: GatewayRequest<string> & Pick<TextRequest, 'tools'>, fixed: RegisteredCallConfig | null, format: StructuredFormat<unknown> | null, signal: AbortSignal): Promise<Prepared<M>> {
     const userId = request.userId;
     const jobId = request.jobId ?? null;
     const windows = { ...capWindows(deps.clock.now(), deps.timeZone), ...(deps.models ? { listPrices: deps.models.priceRows() } : {}) };
@@ -467,6 +532,7 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
       ...(request.system.length > 0
         ? { system: request.system.map((text) => ({ type: 'text' as const, text, cache_control: { type: 'ephemeral' as const } })) }
         : {}),
+      ...(request.tools ? { tools: request.tools.map((tool) => ({ ...tool })) } : {}),
       messages: [...request.messages],
     };
     return {
@@ -499,8 +565,9 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
       observed('text', request, async (trace) => {
         const mode: Mode = request.onText ? { kind: 'stream', onText: request.onText } : { kind: 'stream' };
         const { response, meta } = await call(request, null, mode, trace);
-        requireNormalStop(response, meta);
-        return { text: responseText(response.content), content: response.content, meta };
+        const toolCalls = request.tools && response.stop_reason === 'tool_use' ? toolCallsIn(response.content) : [];
+        if (toolCalls.length === 0) requireNormalStop(response, meta);
+        return { text: responseText(response.content), toolCalls, content: response.content, meta };
       }),
   };
 
@@ -586,6 +653,7 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
   }
 
   async function structure<S extends z.ZodType>(schema: S, request: GatewayRequest<string>, mode: Mode, trace: Trace | null): Promise<StructuredResult<z.output<S>, M>> {
+    if ('tools' in request && request.tools !== undefined) throw new RequestError('Malformed request: tools in a structured call: use text');
     const format = structuredFormat(schema);
     const { response, meta } = await call(request, format, mode, trace);
     requireNormalStop(response, meta);
@@ -1085,7 +1153,7 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
     });
   }
 
-  /** stop_reason first, content second: only end_turn continues. */
+  /** stop_reason first, content second: only end_turn continues. text() handles tool_use before this. */
   function requireNormalStop(response: BetaMessage, meta: CallMeta<string>): void {
     switch (response.stop_reason) {
       case 'end_turn':
@@ -1097,8 +1165,8 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
       case 'model_context_window_exceeded':
         throw responseError('context_window_exceeded', 'The request does not fit in the context window', response, meta);
       default:
-        // tool_use, pause_turn, stop_sequence and compaction need tools, stop sequences or
-        // compaction, which the gateway never sends.
+        // pause_turn, stop_sequence and compaction need server tools, stop sequences or compaction,
+        // which the gateway never sends. tool_use gets here only with no call to return.
         throw responseError('unexpected_stop_reason', `Unexpected stop_reason: ${response.stop_reason}`, response, meta);
     }
   }

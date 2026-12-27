@@ -175,7 +175,16 @@ export function costUsd(attempts: readonly AttemptUsage[], prices: ReadonlyMap<s
 }
 
 /** The parts of a request that weigh on input tokens. */
-export type InputParts = Pick<Anthropic.Beta.MessageCreateParamsNonStreaming, 'system' | 'messages' | 'output_config'>;
+export type InputParts = Pick<Anthropic.Beta.MessageCreateParamsNonStreaming, 'system' | 'messages' | 'output_config' | 'tools'>;
+
+/**
+ * Input tokens reserved for the system prompt the API adds when a request carries tools. The
+ * highest count Anthropic lists for tool_choice auto, the only one the gateway uses, is 675 (Claude
+ * Opus 4.7; the built-in models are at 286), read on 2026-12-27 in
+ * platform.claude.com/docs/en/agents-and-tools/tool-use/overview. The rest is margin for a model
+ * registered later.
+ */
+export const TOOL_USE_PROMPT_TOKENS = 1_024;
 
 /** Sources of an image or PDF whose tokens do not follow from the request size. */
 const ATTACHMENT_SOURCES: ReadonlySet<unknown> = new Set(['base64', 'url', 'file']);
@@ -216,11 +225,12 @@ function withoutBinary(value: unknown): unknown {
 /**
  * An upper bound on the text input tokens of a request whose usage never arrived (cut before a
  * non-streaming response, or before message_start): the UTF-8 bytes of the JSON of the system
- * prompt, the messages and the output schema. A text token takes at least one byte, and the JSON
+ * prompt, the messages, the output schema and the tools, plus TOOL_USE_PROMPT_TOKENS when there are
+ * tools. A text token takes at least one byte, and the JSON
  * keys and quotes cover the per-message overhead the API adds. Attachments are excluded: by bytes
  * they would count thousands of times over. Their bound comes with the request.
  */
 export function estimateInputTokens(parts: InputParts): number {
-  const json = JSON.stringify({ system: parts.system ?? null, messages: withoutBinary(parts.messages), format: parts.output_config?.format ?? null });
-  return new TextEncoder().encode(json).length;
+  const json = JSON.stringify({ system: parts.system ?? null, messages: withoutBinary(parts.messages), format: parts.output_config?.format ?? null, ...(parts.tools ? { tools: parts.tools } : {}) });
+  return new TextEncoder().encode(json).length + (parts.tools ? TOOL_USE_PROMPT_TOKENS : 0);
 }
