@@ -1,6 +1,7 @@
 // The promises of rewrite(), diagnose() and the CLI that a person relies on: the caps hold every
 // call, the judge's included; a cap or a refusal fails the rewrite instead of passing as a finished
-// one; an instruction hidden in the CV reaches no model; and each flag of the CLI changes the run.
+// one, except on the optional extra round, where a refusal keeps the round before it; an instruction
+// hidden in the CV reaches no model; and each flag of the CLI changes the run.
 // Offline, over the scripted gateway, with fictional data.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -92,6 +93,49 @@ describe('a refusal of the model', () => {
     };
     await expect(rewrite(mail(around(MAIL_BODY)), { gateway, refs: REFS, strategy: 'drafted' })).rejects.toBe(refusal);
     expect(asked).toBe(1);
+  });
+
+  const refused = (code: 'refusal' | 'invalid_output'): ResponseError => new ResponseError(code, 'refused', { usageId: 'u1', requestId: null, modelResponded: 'claude-fable-5-2', stopReason: null, costUsd: 0.25 });
+  /** The gateway with the call number `at` on rewrite.edit refused, and the number of those calls made. */
+  const refusingEdit = (scripted: ReturnType<typeof scriptedGateway>, at: number, refusal: Error = refused('refusal')): { gateway: Gateway; refusal: Error; made: () => number } => {
+    let made = 0;
+    const gateway: Gateway = {
+      ...scripted.gateway,
+      structured: (schema, request) => {
+        if (request.task !== 'rewrite.edit') return scripted.gateway.structured(schema, request);
+        made += 1;
+        return made === at ? Promise.reject(refusal) : scripted.gateway.structured(schema, request);
+      },
+    };
+    return { gateway, refusal, made: () => made };
+  };
+  const kept = edits({ sentenceId: 2, before: 'ya carga', after: 'ahora carga' });
+
+  it.each(['refusal', 'invalid_output'] as const)('on the extra round (%s) leaves the first round as it stands, asked once and paid for', async (code) => {
+    const scripted = scriptedGateway({ 'rewrite.plan': [plan(1)], 'rewrite.edit': [kept] });
+    const { gateway, made } = refusingEdit(scripted, 2, refused(code));
+    const result = await rewrite(whatsapp(), { gateway, refs: REFS, strategy: 'staged' });
+    expect(made()).toBe(2);
+    expect(result.rewritten).toBe(CHAT.replace('ya carga', 'ahora carga'));
+    expect(result.changes.map((c) => [c.id, c.status])).toEqual([['e1', 'applied']]);
+    // What the round was for is still there, and the result says so.
+    expect(result.lint.after.findings.some((f) => f.level === 1)).toBe(true);
+    expect(result.status).toBe('ok');
+    expect(result.usage.calls).toBe(3);
+    expect(result.usage.costUsd).toBeGreaterThanOrEqual(0.25);
+  });
+
+  it('on the extra round, any other error fails the rewrite', async () => {
+    const scripted = scriptedGateway({ 'rewrite.plan': [plan(1)], 'rewrite.edit': [kept] });
+    const { gateway, refusal } = refusingEdit(scripted, 2, new Error('the API is down'));
+    await expect(rewrite(whatsapp(), { gateway, refs: REFS, strategy: 'staged' })).rejects.toBe(refusal);
+  });
+
+  it('on the first round fails the rewrite', async () => {
+    const scripted = scriptedGateway({ 'rewrite.plan': [plan(1)] });
+    const { gateway, refusal, made } = refusingEdit(scripted, 1);
+    await expect(rewrite(whatsapp(), { gateway, refs: REFS, strategy: 'staged' })).rejects.toBe(refusal);
+    expect(made()).toBe(1);
   });
 });
 
