@@ -38,7 +38,7 @@ if (r?.ambiguous) askTheUser(r.reason, r.spans);
 
 ## Why this is not a model call
 
-- **Cost.** It runs on every sentence a user types or dictates, in the browser. On 2026-12-13, `node amount-parser/bench.ts` gave 23 to 41 µs per phrase over the 194 corpus phrases in 24 runs on Node 24.22.3. The 4 cores were shared with other jobs, at load averages from 1 to 17. A model call per entry costs money and a network round trip.
+- **Cost.** It runs on every sentence a user types or dictates, in the browser. On 2026-12-13, `node amount-parser/bench.ts` gave 23 to 41 µs per phrase over the 194 corpus phrases of that day in 24 runs on Node 24.22.3. The 4 cores were shared with other jobs, at load averages from 1 to 17. A model call per entry costs money and a network round trip.
 - **Determinism.** The same sentence always gives the same number. A model gives a number that is right most of the time, and nobody knows which entries were the other times until the books do not add up.
 - **A person can audit it.** Every result says which words it came from (`spans`) and how it was computed (`literal`: "3 x 12 mil", "80 mil - 20%"). When it is wrong, the rule that fired can be found and fixed, and the fix is checked against every phrase in the corpus.
 
@@ -46,7 +46,7 @@ Where a model is involved, it picks the fragment of a message that talks about m
 
 ## The families
 
-The corpus has 194 phrases in 15 families. The first 126 came from sweeping seven phrasing families. An adversarial review followed, in which every phrase had to be something a person would say and a second reader recomputed every expected value. Phrases that sounded synthetic were dropped. The other 39 came from a red-team read of the parser, in eight new families. Eight of those cases are controls, sentences that already worked and had to keep working, marked CONTROL in their notes. The last 29 came from an audit of this copy on 2026-11-15, each a sentence the parser misread, with 7 controls.
+The corpus has 206 phrases in 16 families. The first 126 came from sweeping seven phrasing families. An adversarial review followed, in which every phrase had to be something a person would say and a second reader recomputed every expected value. Phrases that sounded synthetic were dropped. The other 39 came from a red-team read of the parser, in eight new families. Eight of those cases are controls, sentences that already worked and had to keep working, marked CONTROL in their notes. Another 29 came from an audit of this copy on 2026-11-15, each a sentence the parser misread, with 7 controls. The last 12 came from the audit of 2026-12-22, all about an hour of the day beside an amount, and 3 of them are controls.
 
 | Family | Cases | Example | Result |
 |---|---|---|---|
@@ -65,12 +65,13 @@ The corpus has 194 phrases in 15 families. The first 126 came from sweeping seve
 | `ranges` | 5 | el gasista me pidio de 80 mil a 100 mil | ask: `range` |
 | `count-and-price` | 4 | me devolvieron 3 remeras de 12 mil | ask: `unit_or_total` |
 | `reference-amounts` | 2 | de los 80 mil me devolvieron 20 mil | 20000 |
+| `hours-of-day` | 12 | trabaje de 8 a 12 y cobre 40 mil | 40000 |
 
 The ten reasons for asking are `unit_or_total`, `open_remainder` ("un palo y pico"), `range`, `discount_unclear`, `tax_unclear`, `mixed_directions` (money in and out in one sentence), `net_or_gross`, `instalments` ("6 cuotas sin interés de 25 lucas"), `several_quantities` and `foreign_currency`. The last is the one case where the reading is clear. The caller stores one fixed currency, so a figure said in dollars would be filed as that many pesos.
 
 ## The corpus is the spec
 
-[`corpus/corpus.json`](corpus/corpus.json) holds each phrase with its family, the expected `total`, `quantity` and `unit_price`, whether it is `ambiguous`, and a note saying why that is the right answer. The 39 red-team cases and the 29 audit cases (`source: "audit"`) also record what the earlier version of the parser returned (`earlier_parser`). Each fix can be read next to the defect it closed. For "se me fueron 30 y pico de lucas" the field says 1000, and for "18 cuotas fijas de 40 mil" it says 40000.
+[`corpus/corpus.json`](corpus/corpus.json) holds each phrase with its family, the expected `total`, `quantity` and `unit_price`, whether it is `ambiguous`, and a note saying why that is the right answer. The 39 red-team cases and the 41 audit cases (`source: "audit"`) also record what the earlier version of the parser returned (`earlier_parser`). Each fix can be read next to the defect it closed. For "se me fueron 30 y pico de lucas" the field says 1000, and for "18 cuotas fijas de 40 mil" it says 40000.
 
 A change to the parser is done when every corpus phrase passes. A new rule starts as a phrase in the corpus, with its control.
 
@@ -132,7 +133,7 @@ A timeout counts as detected: the mutant made a loop run forever. That run took 
 
 The run showed four untested separator rules in `parseNumber`, and each is now a test. They are a comma at the start, a dot at the start before a comma, two or more dots, and three digits after a dot that is not the last group.
 
-The survivors are not claimed as equivalent. The corpus pins the reading of 194 sentences end to end (165 when this was measured), and a sentence checks the branches it goes through together, not one at a time. What that leaves open, by area:
+The survivors are not claimed as equivalent. The corpus pins the reading of 206 sentences end to end (165 when this was measured), and a sentence checks the branches it goes through together, not one at a time. What that leaves open, by area:
 
 - **`money.ts`.** About 220 of its survivors are a single condition, comparison or `&&` inside the rules that pick among several figures in a sentence. A mutant there changes the reading of a sentence shape the corpus does not have. About 45 are strings: the `literal` of a result and the role of a span, which few tests compare.
 - **`numbers.ts`.** `readWordNumber` after a million ("un millón doscientos"): the conditions that treat the next group as thousands survive, so that reading rests on few corpus sentences.
@@ -151,7 +152,7 @@ npm run bench:compare    # compares the run with test/bench/baseline.json; exit 
 
 | Bench | One iteration | Median |
 | --- | --- | --- |
-| `amount-parser/parse-corpus` | `parseAmount` over the corpus (165 phrases when measured; 194 now) | 3.30 ms (20 µs per phrase) |
+| `amount-parser/parse-corpus` | `parseAmount` over the corpus (165 phrases when measured; 206 now) | 3.30 ms (20 µs per phrase) |
 
 Measured on 2026-11-14 with Node 24.22.1 on 4 cores of a shared cloud container (Intel Xeon at 2.30 GHz). The milliseconds are that machine's on that day; [`test/bench/README.md`](../test/bench/README.md) explains how a run is compared with the baseline on another machine, and the limits of that comparison.
 
@@ -171,4 +172,4 @@ Measured on 2026-11-14 with Node 24.22.1 on 4 cores of a shared cloud container 
 - One amount per sentence. Two movements ("pague 5 mil de luz y 3 mil de gas") come back as their sum, and money in and out together is refused as `mixed_directions`, not split.
 - The vocabulary is Rioplatense Spanish only. Other Spanish varieties use other slang and, in some countries, the opposite separators.
 - Currencies with an ordinary homograph ("reales", "libras") are not detected, on purpose. A false alarm on "el precio real" would cost more than it saves.
-- The corpus is 194 phrases. It covers the shapes that came up in use and the ones found by reading the parser for weak spots. A phrasing outside them can still switch a rule off.
+- The corpus is 206 phrases. It covers the shapes that came up in use and the ones found by reading the parser for weak spots. A phrasing outside them can still switch a rule off.
