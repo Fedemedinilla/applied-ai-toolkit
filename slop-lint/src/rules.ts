@@ -1367,10 +1367,11 @@ const mail: Rule[] = [
     lang: 'both',
     level: 2,
     severity: 'medium',
-    // Without the m flag, ^ is the start of the text: only a subject on the first line counts.
+    // ^ is the start of the text: only a subject on the first line counts.
+    after: String.raw`^\s*(?:asunto|subject)[ \t]*:`,
     patterns: {
-      es: String.raw`(?<=^\s*(?:asunto|subject)[ \t]*:[^\n]*)${B}oportunidad(?:es)?[ \t]+emocionantes?${E}`,
-      en: String.raw`(?<=^\s*(?:asunto|subject)[ \t]*:[^\n]*)${B}exciting[ \t]+(?:new[ \t]+)?opportunit(?:y|ies)${E}`,
+      es: String.raw`${B}oportunidad(?:es)?[ \t]+emocionantes?${E}`,
+      en: String.raw`${B}exciting[ \t]+(?:new[ \t]+)?opportunit(?:y|ies)${E}`,
     },
     flags: 'giu',
     message: 'Generic subject. It says nothing the reader can sort the mail by.',

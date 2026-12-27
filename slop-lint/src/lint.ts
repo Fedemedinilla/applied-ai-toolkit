@@ -40,6 +40,13 @@ export function rawMatches(
   if (source === undefined || !appliesTo(rule, lang)) return [];
   const all = (src: string): Array<{ start: number; end: number; severity?: Severity }> => {
     const re = compile(src, rule.flags);
+    if (rule.after !== undefined) {
+      const from = compile(rule.after, 'iu').exec(text)?.[0].length;
+      if (from === undefined) return [];
+      const end = text.indexOf('\n', from);
+      const rest = text.slice(from, end === -1 ? undefined : end);
+      return [...rest.matchAll(re)].map((m) => ({ start: from + m.index, end: from + m.index + m[0].length }));
+    }
     if (rule.sentenceStart) {
       return sentences.flatMap((s) => {
         const m = [...s.text.matchAll(re)].find((x) => x.index === 0 && x[0].length > 0);
