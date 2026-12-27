@@ -547,6 +547,10 @@ describe('MAIL-03, a generic subject', () => {
     expect(found.map((f) => [f.line, f.column, f.match])).toEqual([[2, 15, 'oportunidad emocionante'], [2, 45, 'oportunidad emocionante']]);
   });
 
+  it('reads a subject that is the whole text, with no line after it', () => {
+    expect(ids('Subject: Exciting opportunity', { lang: 'en', genre: 'email' })).toContain('MAIL-03');
+  });
+
   // The English form of the report's example. The labelled set had it as slop with no rule (email-en-07).
   const bodyEn = '\n\nHi Dana,\n\nI rebuilt the sales dashboard for 2024.\n\nBest,\nSam';
 
