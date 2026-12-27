@@ -361,6 +361,8 @@ interface Executed {
 interface Call<M extends string> {
   readonly response: BetaMessage;
   readonly meta: CallMeta<M>;
+  /** The request that was sent carried tools. */
+  readonly tools: boolean;
 }
 
 /** A cut before the request left. usageId is set only if a reservation stayed open. */
@@ -377,8 +379,14 @@ function breakpointsInMessages(messages: Conversation): number {
   return total;
 }
 
-/** Validates the request and returns its fixed config, if any. */
-function validateRequest(request: GatewayRequest<string>, streaming: boolean, schemas: ConfigSchemas): RegisteredCallConfig | null {
+/** What a request holds once validated. The body is built from these tools, never from a second read of the request. */
+interface ValidRequest {
+  readonly fixed: RegisteredCallConfig | null;
+  readonly tools: readonly ClientTool[] | null;
+}
+
+/** Validates the request and returns its fixed config and its tools, if any. */
+function validateRequest(request: GatewayRequest<string>, streaming: boolean, schemas: ConfigSchemas): ValidRequest {
   const fail = (detail: string): never => {
     throw new RequestError(`Malformed request: ${detail}`);
   };
@@ -408,16 +416,18 @@ function validateRequest(request: GatewayRequest<string>, streaming: boolean, sc
   if (breakpoints > MAX_CACHE_BREAKPOINTS) {
     fail(`${breakpoints} cache breakpoints across system (${request.system.length}) and messages (max ${MAX_CACHE_BREAKPOINTS})`);
   }
+  let tools: ValidRequest['tools'] = null;
   if ('tools' in request && request.tools !== undefined) {
-    const tools = Tools.safeParse(request.tools);
-    if (!tools.success) fail(`tools: ${tools.error.issues.map((issue) => `${issue.path.join('.')} ${issue.code}`.trim()).join(', ')}`);
+    const parsed = Tools.safeParse(request.tools);
+    if (parsed.success) tools = parsed.data as ClientTool[];
+    else fail(`tools: ${parsed.error.issues.map((issue) => `${issue.path.join('.')} ${issue.code}`.trim()).join(', ')}`);
   }
   for (const [name, value] of Object.entries({ userId: request.userId, jobId: request.jobId })) {
     if (value !== undefined && value !== null && !Id.safeParse(value).success) fail(`${name} is not a uuid`);
   }
-  if (request.config === undefined) return null;
+  if (request.config === undefined) return { fixed: null, tools };
   if (request.hardCase) fail('hardCase does not combine with config, which already fixes the effort');
-  return parseCallConfig(request.config, schemas);
+  return { fixed: parseCallConfig(request.config, schemas), tools };
 }
 
 /** Text blocks in order. Thinking and fallback blocks carry no text. */
@@ -484,7 +494,7 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
   }
 
   /** Reads config and usage, checks the caps and builds the request body. The only place that builds it. */
-  async function prepare(request: GatewayRequest<string> & Pick<TextRequest, 'tools'>, fixed: RegisteredCallConfig | null, format: StructuredFormat<unknown> | null, signal: AbortSignal): Promise<Prepared<M>> {
+  async function prepare(request: GatewayRequest<string>, { fixed, tools }: ValidRequest, format: StructuredFormat<unknown> | null, signal: AbortSignal): Promise<Prepared<M>> {
     const userId = request.userId;
     const jobId = request.jobId ?? null;
     const windows = { ...capWindows(deps.clock.now(), deps.timeZone), ...(deps.models ? { listPrices: deps.models.priceRows() } : {}) };
@@ -532,7 +542,7 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
       ...(request.system.length > 0
         ? { system: request.system.map((text) => ({ type: 'text' as const, text, cache_control: { type: 'ephemeral' as const } })) }
         : {}),
-      ...(request.tools ? { tools: request.tools.map((tool) => ({ ...tool })) } : {}),
+      ...(tools ? { tools: [...tools] } : {}),
       messages: [...request.messages],
     };
     return {
@@ -564,8 +574,8 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
     text: async (request) =>
       observed('text', request, async (trace) => {
         const mode: Mode = request.onText ? { kind: 'stream', onText: request.onText } : { kind: 'stream' };
-        const { response, meta } = await call(request, null, mode, trace);
-        const toolCalls = request.tools && response.stop_reason === 'tool_use' ? toolCallsIn(response.content) : [];
+        const { response, meta, tools } = await call(request, null, mode, trace);
+        const toolCalls = tools && response.stop_reason === 'tool_use' ? toolCallsIn(response.content) : [];
         if (toolCalls.length === 0) requireNormalStop(response, meta);
         return { text: responseText(response.content), toolCalls, content: response.content, meta };
       }),
@@ -670,7 +680,7 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
    * reservation's id at once, and closes the reservation with a zero-usage row if it lands later.
    */
   async function call(request: GatewayRequest<string>, format: StructuredFormat<unknown> | null, mode: Mode, trace: Trace | null): Promise<Call<M>> {
-    const fixed = validateRequest(request, mode.kind === 'stream', schemas);
+    const valid = validateRequest(request, mode.kind === 'stream', schemas);
     if (request.signal?.aborted) throw cutBeforeSending('cancelled', request.signal.reason);
 
     const timeoutMs = request.timeoutMs ?? deps.timeoutMs;
@@ -687,7 +697,7 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
     let executed: Executed;
     try {
       try {
-        prepared = await prepare(request, fixed, format, deadline.signal);
+        prepared = await prepare(request, valid, format, deadline.signal);
       } catch (error) {
         // A read cut by the deadline or the signal fails like the store fails: report the cut.
         if (deadline.signal.aborted) throw cutBeforeSending(cutCode(), error);
@@ -721,7 +731,7 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
     } finally {
       clearTimeout(handle);
     }
-    return { response: executed.response, meta: await recordResponse(prepared, reservation, executed) };
+    return { response: executed.response, meta: await recordResponse(prepared, reservation, executed), tools: valid.tools !== null };
   }
 
   /**

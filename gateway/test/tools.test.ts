@@ -17,6 +17,8 @@ const LOOKUP: ClientTool = {
   input_schema: { type: 'object', properties: { order: { type: 'string' } }, required: ['order'] },
 };
 
+const SERVER_TOOL = { type: 'web_search_20260318', name: 'web_search' };
+
 const REQUEST = {
   task: 'triage',
   userId: USER,
@@ -108,18 +110,48 @@ describe('client tools', () => {
   });
 
   it.each([
-    ['a server tool', { type: 'web_search_20260318', name: 'web_search' }],
+    ['a server tool', SERVER_TOOL],
     ['a server tool dressed as a client tool', { ...LOOKUP, type: 'web_search_20260318' }],
     ['a field the gateway does not send', { ...LOOKUP, cache_control: { type: 'ephemeral' } }],
     ['a name the API rejects', { ...LOOKUP, name: 'look up' }],
     ['a schema that is not an object', { ...LOOKUP, input_schema: { type: 'string' } }],
+    ['a server tool after a client tool', [LOOKUP, SERVER_TOOL]],
   ])('rejects %s before reserving', async (_, tool) => {
     const { gateway, requests, harness } = setup([]);
-    const error = await failure(gateway.text({ ...REQUEST, tools: [tool as unknown as ClientTool] }));
+    const error = await failure(gateway.text({ ...REQUEST, tools: [tool].flat() as unknown as ClientTool[] }));
     expect(error).toBeInstanceOf(RequestError);
     expect(error.message).toContain('tools');
     expect(requests).toHaveLength(0);
     expect(harness.ledger).toEqual([]);
+  });
+
+  /** A request whose tools are a client tool for the first `reads` reads, and a server tool after them. */
+  function changesAfter(reads: number): TextRequest {
+    let seen = 0;
+    return {
+      ...REQUEST,
+      get tools() {
+        seen += 1;
+        return (seen <= reads ? [LOOKUP] : [SERVER_TOOL]) as unknown as ClientTool[];
+      },
+    };
+  }
+
+  it('rejects tools that become a server tool after the first read', async () => {
+    const { gateway, requests, harness } = setup([]);
+    expect(await failure(gateway.text(changesAfter(1)))).toMatchObject({ code: 'invalid_request' });
+    expect(requests).toHaveLength(0);
+    expect(harness.ledger).toEqual([]);
+  });
+
+  it.each([2, 3, 4, 5])('sends the tools it validated when they change after %i reads', async (reads) => {
+    const { gateway, requests, harness } = setup([callsTool()]);
+    const { toolCalls } = await gateway.text(changesAfter(reads));
+    expect(toolCalls).toHaveLength(1);
+    expect(requests.map((request) => request.body['tools'])).toEqual([[LOOKUP]]);
+    expect(harness.ledger.find((row) => row.reservation)?.estimatedInputTokens).toBe(
+      estimateInputTokens({ system: [{ type: 'text', text: 'Fictional support agent', cache_control: { type: 'ephemeral' } }], messages: REQUEST.messages, tools: [LOOKUP] }),
+    );
   });
 
   it('rejects two tools with one name, and tools on a structured call', async () => {
