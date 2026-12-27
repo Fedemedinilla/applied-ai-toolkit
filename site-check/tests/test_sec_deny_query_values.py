@@ -14,7 +14,6 @@ WordPress install [SIN VERIFICAR].
 
 from __future__ import annotations
 
-import time
 import unittest
 
 import support  # noqa: F401
@@ -65,11 +64,8 @@ class SitemapValueAsWordPressReadsItTest(unittest.TestCase):
         # WordPress removes "%41" and then finds the next one: replaying that loop
         # takes about 10 s in Python on these 150 KB.
         path = "/?sitemap=users" + "%25" * 30_000 + "41" * 30_000
-        start = time.perf_counter()
-        denied = matches_deny_pattern(path)
-        elapsed = time.perf_counter() - start
-        self.assertIsNotNone(denied)
-        self.assertLess(elapsed, 2.0)
+        self.assertIsNotNone(matches_deny_pattern(path))
+        self.assertLess(support.cpu_seconds(lambda: matches_deny_pattern(path), 2.0), 2.0)
 
     def test_e2e_a_cleaned_user_sitemap_declared_in_robots_is_never_requested(self) -> None:
         sc = school_scenario()
