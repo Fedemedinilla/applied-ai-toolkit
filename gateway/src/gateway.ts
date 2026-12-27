@@ -379,10 +379,19 @@ function breakpointsInMessages(messages: Conversation): number {
   return total;
 }
 
-/** What a request holds once validated. The body is built from these tools, never from a second read of the request. */
+/** What a request holds once validated. The body is built from these tools, which share nothing with the request's. */
 interface ValidRequest {
   readonly fixed: RegisteredCallConfig | null;
   readonly tools: readonly ClientTool[] | null;
+}
+
+/** The value as it would be sent, read once: a later change cannot send more than was reserved. Undefined if it is not JSON. */
+function jsonCopy(value: unknown): unknown {
+  try {
+    return JSON.parse(JSON.stringify(value));
+  } catch {
+    return undefined;
+  }
 }
 
 /** Validates the request and returns its fixed config and its tools, if any. */
@@ -418,7 +427,7 @@ function validateRequest(request: GatewayRequest<string>, streaming: boolean, sc
   }
   let tools: ValidRequest['tools'] = null;
   if ('tools' in request && request.tools !== undefined) {
-    const parsed = Tools.safeParse(request.tools);
+    const parsed = Tools.safeParse(jsonCopy(request.tools));
     if (parsed.success) tools = parsed.data as ClientTool[];
     else fail(`tools: ${parsed.error.issues.map((issue) => `${issue.path.join('.')} ${issue.code}`.trim()).join(', ')}`);
   }
@@ -681,6 +690,7 @@ export function createGateway<M extends string = SupportedModel>(deps: GatewayDe
    */
   async function call(request: GatewayRequest<string>, format: StructuredFormat<unknown> | null, mode: Mode, trace: Trace | null): Promise<Call<M>> {
     const valid = validateRequest(request, mode.kind === 'stream', schemas);
+    if (format !== null && valid.tools !== null) throw new RequestError('Malformed request: tools in a structured call: use text');
     if (request.signal?.aborted) throw cutBeforeSending('cancelled', request.signal.reason);
 
     const timeoutMs = request.timeoutMs ?? deps.timeoutMs;
