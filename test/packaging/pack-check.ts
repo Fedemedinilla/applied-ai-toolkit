@@ -10,7 +10,8 @@
  *    temporary copy of the repository whose node_modules links to the real one, and runs
  *    `npm pack` there. The package's own prepack script copies LICENSE and builds dist/, so the
  *    working tree is never written to.
- * 2. Reads the tarball's file list: only package.json, README.md, LICENSE and dist/, no test,
+ * 2. Reads the tarball's file list: only package.json, README.md, LICENSE, dist/ and the spec's
+ *    assets (files shipped as they are, byte for byte their source), no test,
  *    fixture or `.ts` source, and every file that exports, types and bin point at. A package that
  *    declares a license must ship the LICENSE file, so the root must have one. Every source map
  *    holds the text of each source the tarball leaves out, and every sourceMappingURL names a map
@@ -68,6 +69,8 @@ interface PackageSpec {
   readonly entries: readonly Entry[];
   /** JSON files exported by subpath, each imported by package name and compared with its source file. */
   readonly jsonEntries?: readonly Entry[];
+  /** Files shipped as they are, outside dist/, relative to the package folder. The tarball must hold each one. */
+  readonly assets?: readonly string[];
   /**
    * The dependencies and peer dependencies package.json must declare. They are linked from the
    * repository's node_modules when the tarball is extracted; without any, npm installs the tarball.
@@ -148,6 +151,7 @@ lint('text', { lang: 'fr' });
     folder: 'gateway',
     name: '@fedemedinilla/claude-gateway',
     entries: [{ subpath: '.', source: 'src/index.ts' }],
+    assets: ['sql/schema.sql', 'sql/upgrade.sql'],
     linkDependencies: ['@anthropic-ai/sdk', 'zod'],
     consumer: `import { ApiError, checkCaps, costUsd, createGateway, ResponseError, responseText, structuredFormat, type Gateway, type GatewayDeps, type GatewayRequest } from '@fedemedinilla/claude-gateway';
 import { z } from 'zod';
@@ -429,22 +433,26 @@ async function checkPackage(spec: PackageSpec, work: string): Promise<void> {
   // 2. The file list.
   const files = tarballFiles(tarball, work);
   const paths = [...files.keys()];
-  const outside = paths.filter((p) => !['package.json', 'README.md', 'LICENSE'].includes(p) && !p.startsWith('dist/'));
-  if (outside.length > 0) fail(`the tarball holds files outside dist/: ${outside.join(', ')}`);
+  const assets = spec.assets ?? [];
+  const outside = paths.filter((p) => !['package.json', 'README.md', 'LICENSE', ...assets].includes(p) && !p.startsWith('dist/'));
+  if (outside.length > 0) fail(`the tarball holds files outside dist/ that the spec does not name: ${outside.join(', ')}`);
   const sources = paths.filter((p) => /\.(ts|mts|cts|tsx)$/.test(p) && !/\.d\.(ts|mts|cts)$/.test(p));
   if (sources.length > 0) fail(`the tarball holds TypeScript sources: ${sources.join(', ')}`);
   const tests = paths.filter((p) => /(^|\/)(test|tests|fixtures|examples)\//.test(p) || /\.test\.(js|d\.ts)$/.test(p));
   if (tests.length > 0) fail(`the tarball holds tests or fixtures: ${tests.join(', ')}`);
-  for (const required of ['package.json', 'README.md', ...pointedAt(manifest)]) {
+  for (const required of ['package.json', 'README.md', ...assets, ...pointedAt(manifest)]) {
     if (!files.has(required)) fail(`the tarball has no ${required}`);
   }
   if (hasLicense !== files.has('LICENSE')) {
     fail(hasLicense ? 'the repository has a LICENSE and the tarball does not' : 'the tarball has a LICENSE the repository does not');
   }
-  say(`${paths.length} files, all under dist/ or package.json, README.md${hasLicense ? ', LICENSE' : ' (no root LICENSE yet, so none packed)'}`);
+  say(`${paths.length} files, all under dist/ or package.json, README.md${hasLicense ? ', LICENSE' : ' (no root LICENSE yet, so none packed)'}${assets.map((path) => `, ${path}`).join('')}`);
   const unpacked = join(work, 'unpacked', spec.folder);
   mkdirSync(unpacked, { recursive: true });
   mustRun('tar', ['-xzf', tarball, '--strip-components=1', '-C', unpacked], { cwd: work });
+  for (const path of assets) {
+    if (!readFileSync(join(unpacked, path)).equals(readFileSync(join(packageDir, path)))) fail(`the tarball's ${path} is not byte for byte ${spec.folder}/${path}`);
+  }
   const maps = checkSourceMaps(unpacked, paths);
   say(`${maps} source maps, each with the text of every source the tarball leaves out`);
 
