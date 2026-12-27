@@ -30,6 +30,8 @@ describe('the time of the patterns of the rules on one line', () => {
     { what: 'EST-03: two nouns and 60,000 spaces', text: `dedicación, responsabilidad${spaces(60_000)}x`, lang: 'es', format: 'text' },
     { what: 'SIN-11: "mi casa, mi perro" and 60,000 spaces', text: `mi casa, mi perro${spaces(60_000)}x`, lang: 'es', format: 'text' },
     { what: 'FMT-01-LIST: a list item of 60,000 spaces', text: `- Power BI\n- ${spaces(60_000)}x`, lang: 'es', format: 'text', genre: 'email' },
+    { what: 'MAIL-03: a Spanish subject of 40,000 words', text: `Asunto: ${'oportunidad '.repeat(40_000)}\n\nHola, Laura:`, lang: 'es', format: 'text', genre: 'email' },
+    { what: 'MAIL-03: an English subject of 40,000 words', text: `Subject: ${'exciting '.repeat(40_000)}\n\nHi Dana,`, lang: 'en', format: 'text', genre: 'email' },
     { what: 'FMT-04: 60,000 opening braces', text: '{'.repeat(60_000), lang: 'en', format: 'text' },
   ];
 
