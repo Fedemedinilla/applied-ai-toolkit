@@ -93,18 +93,20 @@ The model over the real gateway and a fake Anthropic HTTP API is tested in [`app
 ## Mutation testing
 
 ```sh
-npm run mutation:grounded-assistant   # StrykerJS over src/decide.ts and src/money-guard.ts; about 3.5 minutes on 4 cores on 2026-11-14
+npm run mutation:grounded-assistant   # StrykerJS over src/decide.ts and src/money-guard.ts; 4 minutes on 4 cores on 2026-12-27
 ```
 
 Stryker changes the code one small edit at a time and runs this folder's tests against each mutant; a mutant that survives is a line a bug could change with no test failing. The report goes to `reports/mutation/grounded-assistant/`.
 
-Measured on 2026-11-15 with StrykerJS 10.1.1, on 4 cores of a shared cloud container, after the fixes of the 2026-11-15 audit ([commit d3ff164](https://github.com/Fedemedinilla/applied-ai-toolkit/commit/d3ff164), in [pull request #3](https://github.com/Fedemedinilla/applied-ai-toolkit/pull/3)):
+Measured on 2026-12-27 with StrykerJS 10.1.1, on 4 cores of a shared cloud container, over [commit 1a71454](https://github.com/Fedemedinilla/applied-ai-toolkit/commit/1a71454):
 
 | File | Mutants | Killed | Timeout | Survived | Not covered | Score |
 | --- | --- | --- | --- | --- | --- | --- |
 | `src/decide.ts` | 276 | 263 | 0 | 9 | 4 | 95.29% |
-| `src/money-guard.ts` | 676 | 488 | 2 | 167 | 19 | 72.49% |
-| Both | 952 | 751 | 2 | 176 | 23 | 79.10% |
+| `src/money-guard.ts` | 771 | 624 | 6 | 134 | 7 | 81.71% |
+| Both | 1,047 | 887 | 6 | 143 | 11 | 85.29% |
+
+The run of 2026-11-15 scored 79.10%, with `money-guard.ts` at 72.49%. Since then the security audit of 2026-12-22 changed the guard ([pull request #138](https://github.com/Fedemedinilla/applied-ai-toolkit/pull/138)), and it and the tests audit of the same day added tests for it.
 
 The first run, on 2026-11-14, scored 70.69% (`decide.ts` 86.51%, `money-guard.ts` 64.64%) and took about 3.5 minutes ([commit 3b00773](https://github.com/Fedemedinilla/applied-ai-toolkit/commit/3b00773)). The gaps it showed, each now a test:
 
@@ -117,18 +119,18 @@ The first run, on 2026-11-14, scored 70.69% (`decide.ts` 86.51%, `money-guard.ts
 
 What survives in `decide.ts` (13 mutants) is equivalent on the shipped salon tables. The `too_long` refusal and the window arithmetic before it cannot be reached, because no service is longer than the shortest shift of someone who does it. `upper()` is applied to English service names that already start with a capital. The Spanish staff list is never shorter than two names. They would stop being equivalent if the tables changed, and the tests should grow with them.
 
-What survived in `money-guard.ts` (186 mutants) is not equivalent, and is listed here as untested on 2026-11-15:
+What survived in `money-guard.ts` (141 mutants) is listed here as untested on 2026-12-27:
 
 | Area | Lines | Left | What is not pinned |
 | --- | --- | --- | --- |
-| Amount readers | 20 to 52 | 12 | The cents arithmetic, which no price can make visible, a trailing run of punctuation in the raw match, and single members of the format-character and dash classes after the sign |
-| `quantityMentioned` | 53 to 104 | 86 | Most words of the quantity table, the weekday and month lists, and each exclusion taken alone |
-| Figures and sums | 105 to 176 | 7 | The Spanish reading of a figure only the English reader accepts, and the NFC step of `moneyIsOurs` taken alone |
-| Price phrase patterns | 177 to 191 | 30 | Each alternative of `STRONG_AFTER`, `WEAK_AFTER`, `STRONG_BEFORE` and `JOINER` needs a phrase of its own |
-| `misstatedRows` | 192 to 250 | 46 | Group totals, the figure before a name, and the boundaries of the quantity multiple |
-| Verdict and output | 251 on | 5 | Staff names with no accent in `withoutControls` |
+| Amount readers | 20 to 49 | 12 | The cents arithmetic, which no price can make visible, and the format characters after a minus |
+| `quantityMentioned` | 51 to 107 | 59 | Optional letters of the time units, half a dozen taken word by word, "la" before an hour, and the anchors of the digit patterns |
+| Figures and sums | 108 to 176 | 8 | A trailing run of punctuation in the raw match, and the early return of `moneyIsOurs` for a reply with no figure |
+| Price phrase patterns | 178 to 190 | 24 | The spaces and the brackets around the words of `STRONG_AFTER`, `WEAK_AFTER`, `STRONG_BEFORE` and `JOINER` |
+| `misstatedRows` | 192 to 250 | 25 | The boundaries of the quantity multiple, and a figure with another service between it and the name |
+| Verdict and output | 252 on | 13 | Single characters of the Markdown patterns of `asRead`, and staff names with no accent in `withoutControls` |
 
-The guard's verdict on whole replies is covered by the 55-reply corpus; these mutants are single alternatives inside its heuristics. A wrong one makes the guard stricter or looser on one phrasing, and the next test to write for this file is a phrase per alternative of the four patterns.
+The guard's verdict on whole replies is covered by the 55-reply corpus; these mutants are single alternatives inside its heuristics. A wrong one makes the guard stricter or looser on one phrasing, and the next tests to write for this file are for `quantityMentioned`, which holds 59 of the 141.
 
 `thresholds.break` in `stryker.config.json` is 76: a run below it exits non-zero. The weekly workflow `.github/workflows/quality.yml` runs it.
 
