@@ -161,6 +161,7 @@ const HOURS: Array<[string, Expected]> = [
   ['llegué a las 9 y gasté 8000 efectivo', 8_000], // returned 9
   ['gasté 3500 ayer a las 9', 3_500], // returned 9
   ['nafta 5000 18:30', 5_000], // no amount
+  ['nafta 500 18:30', 500], // no amount
   // Controls: these already read right, or ask, and have to keep doing it.
   ['trabajé de 9.30 a 18.30 y cobré 40 mil', 40_000],
   ['trabajé de 9 y media a 18 y cobré 40 mil', 40_000],

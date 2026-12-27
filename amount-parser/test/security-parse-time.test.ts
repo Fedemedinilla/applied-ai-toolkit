@@ -26,5 +26,8 @@ describe('the time of a long text', () => {
   it('the figures after a price per unit are still added up to the word that stops them', () => {
     expect(parseAmount('3 tortas a 500 c/u y 1000 de envío mas 200 de caja')?.value).toBe(2700);
     expect(parseAmount('3 tortas a 500 c/u y 1000 de envío, me deben 200')?.value).toBe(2500);
+    // With no "y" or "mas" before it, a figure is not added.
+    expect(parseAmount('3 tortas a 500 c/u 1000 de envío')?.value).toBe(1500);
+    expect(parseAmount('compré 3 tortas a 500 c/u pagando 2000')?.value).toBe(1500);
   });
 });

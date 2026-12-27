@@ -8,6 +8,12 @@ import { corpus } from './corpus-data.ts';
 const brief = (spans: Span[]) => spans.map((s) => [s.role, s.text]);
 
 describe('spans', () => {
+  it.each(['gasté 5000 en nafta\n', '  gasté 5000 en nafta'])('%j: the space around the text does not lose them', (text) => {
+    const { spans } = parseAmount(text)!;
+    expect(brief(spans)).toEqual([['amount', '5000']]);
+    expect(spans.map((s) => text.slice(s.start, s.end))).toEqual(['5000']);
+  });
+
   it('a unit price, its count and nothing else', () => {
     expect(brief(parseAmount('Vendí 3 docenas a 12 mil la docena')!.spans)).toEqual([
       ['quantity', '3'],
