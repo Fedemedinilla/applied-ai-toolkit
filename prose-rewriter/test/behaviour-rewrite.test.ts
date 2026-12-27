@@ -95,9 +95,9 @@ describe('a refusal of the model', () => {
     expect(asked).toBe(1);
   });
 
+  const refused = (code: 'refusal' | 'invalid_output'): ResponseError => new ResponseError(code, 'refused', { usageId: 'u1', requestId: null, modelResponded: 'claude-fable-5-2', stopReason: null, costUsd: 0.25 });
   /** The gateway with the call number `at` on rewrite.edit refused, and the number of those calls made. */
-  const refusingEdit = (scripted: ReturnType<typeof scriptedGateway>, at: number): { gateway: Gateway; refusal: ResponseError; made: () => number } => {
-    const refusal = new ResponseError('refusal', 'refused', { usageId: 'u1', requestId: null, modelResponded: 'claude-fable-5-2', stopReason: 'refusal', costUsd: 0.25 });
+  const refusingEdit = (scripted: ReturnType<typeof scriptedGateway>, at: number, refusal: Error = refused('refusal')): { gateway: Gateway; refusal: Error; made: () => number } => {
     let made = 0;
     const gateway: Gateway = {
       ...scripted.gateway,
@@ -111,17 +111,24 @@ describe('a refusal of the model', () => {
   };
   const kept = edits({ sentenceId: 2, before: 'ya carga', after: 'ahora carga' });
 
-  it('on the extra round leaves the first round as it stands, asked once and paid for', async () => {
+  it.each(['refusal', 'invalid_output'] as const)('on the extra round (%s) leaves the first round as it stands, asked once and paid for', async (code) => {
     const scripted = scriptedGateway({ 'rewrite.plan': [plan(1)], 'rewrite.edit': [kept] });
-    const { gateway, made } = refusingEdit(scripted, 2);
+    const { gateway, made } = refusingEdit(scripted, 2, refused(code));
     const result = await rewrite(whatsapp(), { gateway, refs: REFS, strategy: 'staged' });
     expect(made()).toBe(2);
     expect(result.rewritten).toBe(CHAT.replace('ya carga', 'ahora carga'));
     expect(result.changes.map((c) => [c.id, c.status])).toEqual([['e1', 'applied']]);
     // What the round was for is still there, and the result says so.
     expect(result.lint.after.findings.some((f) => f.level === 1)).toBe(true);
+    expect(result.status).toBe('ok');
     expect(result.usage.calls).toBe(3);
     expect(result.usage.costUsd).toBeGreaterThanOrEqual(0.25);
+  });
+
+  it('on the extra round, any other error fails the rewrite', async () => {
+    const scripted = scriptedGateway({ 'rewrite.plan': [plan(1)], 'rewrite.edit': [kept] });
+    const { gateway, refusal } = refusingEdit(scripted, 2, new Error('the API is down'));
+    await expect(rewrite(whatsapp(), { gateway, refs: REFS, strategy: 'staged' })).rejects.toBe(refusal);
   });
 
   it('on the first round fails the rewrite', async () => {
