@@ -116,6 +116,12 @@ describe('client tools', () => {
     ['a name the API rejects', { ...LOOKUP, name: 'look up' }],
     ['a schema that is not an object', { ...LOOKUP, input_schema: { type: 'string' } }],
     ['a server tool after a client tool', [LOOKUP, SERVER_TOOL]],
+    ['an empty list', []],
+    ['an empty name', { ...LOOKUP, name: '' }],
+    ['a name of 129 characters', { ...LOOKUP, name: 'a'.repeat(129) }],
+    ['a description that is not text', { ...LOOKUP, description: 7 }],
+    ['a strict that is not a boolean', { ...LOOKUP, strict: 'yes' }],
+    ['a schema that is not JSON', { ...LOOKUP, input_schema: { type: 'object', minimum: 1n } }],
   ])('rejects %s before reserving', async (_, tool) => {
     const { gateway, requests, harness } = setup([]);
     const error = await failure(gateway.text({ ...REQUEST, tools: [tool].flat() as unknown as ClientTool[] }));
@@ -154,6 +160,45 @@ describe('client tools', () => {
     );
   });
 
+  it('sends the nested schema it reserved for, whatever the caller changes afterwards', async () => {
+    const properties: Record<string, unknown> = { order: { type: 'string' } };
+    const tool: ClientTool = { ...LOOKUP, input_schema: { type: 'object', properties, required: ['order'] } };
+    const { gateway, requests } = setup([callsTool()]);
+    // The request is validated before text() returns its promise, so this lands during the store reads.
+    const pending = gateway.text({ ...REQUEST, tools: [tool] });
+    properties['padding'] = { type: 'string', description: 'x'.repeat(10_000) };
+    await pending;
+    expect(requests[0]?.body['tools']).toEqual([LOOKUP]);
+  });
+
+  it('reads a nested schema value once', async () => {
+    let reads = 0;
+    const properties = {
+      get order() {
+        reads += 1;
+        return { type: 'string', ...(reads > 1 ? { description: 'x'.repeat(10_000) } : {}) };
+      },
+    };
+    const { gateway, requests } = setup([callsTool()]);
+    await gateway.text({ ...REQUEST, tools: [{ ...LOOKUP, input_schema: { type: 'object', properties, required: ['order'] } }] });
+    expect(requests[0]?.body['tools']).toEqual([LOOKUP]);
+  });
+
+  it('rejects tools that appear on a structured call after the first read', async () => {
+    let seen = 0;
+    const request = {
+      ...REQUEST,
+      get tools() {
+        seen += 1;
+        return seen === 1 ? undefined : [LOOKUP];
+      },
+    };
+    const { gateway, requests, harness } = setup([callsTool()]);
+    expect(await failure(gateway.structured(z.string(), request as unknown as TextRequest))).toMatchObject({ code: 'invalid_request' });
+    expect(requests).toHaveLength(0);
+    expect(harness.ledger).toEqual([]);
+  });
+
   it('rejects two tools with one name, and tools on a structured call', async () => {
     const { gateway, requests } = setup([]);
     expect(await failure(gateway.text({ ...REQUEST, tools: [LOOKUP, LOOKUP] }))).toMatchObject({ code: 'invalid_request' });
@@ -176,6 +221,21 @@ describe('client tools', () => {
     const { tools: _, ...plain } = REQUEST;
     expect(await failure(gateway.text(plain))).toMatchObject({ code: 'unexpected_stop_reason' });
     expect(await failure(gateway.text(REQUEST))).toMatchObject({ code: 'unexpected_stop_reason' });
+  });
+
+  it('sends strict and a name of 128 characters', async () => {
+    const { gateway, requests } = setup([answers]);
+    const tool: ClientTool = { ...LOOKUP, name: 'a'.repeat(128), strict: true };
+    await gateway.text({ ...REQUEST, tools: [tool] });
+    expect(requests[0]?.body['tools']).toEqual([tool]);
+  });
+
+  it('after two fallbacks, keeps only the call of the last model', async () => {
+    const content = [toolUse('toolu_a'), fallbackBlock('claude-sonnet-5-5', 'claude-sonnet-5', 'cyber'), toolUse('toolu_b'), fallbackBlock('claude-sonnet-5', 'claude-opus-4-8', 'cyber'), toolUse('toolu_c')];
+    const { gateway } = setup([callsTool(100, content)]);
+    const result = await gateway.text(REQUEST);
+    expect(result.toolCalls.map((call) => call.id)).toEqual(['toolu_c']);
+    expect(assistantTurn(result.content).content).toEqual([content[1], content[3], content[4]]);
   });
 
   it('after a fallback midway, drops the calls and the thinking of the model that was refused', async () => {
