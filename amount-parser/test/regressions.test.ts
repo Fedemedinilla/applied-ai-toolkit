@@ -158,6 +158,9 @@ const HOURS: Array<[string, Expected]> = [
   ['gasté 40 mil, son las 18:30', 40_000], // returned 40030
   ['trabajé de 9:30 a 18:30 y cobré 40 mil', 40_000], // returned 40030
   ['trabajé de 8 a 12 y cobré 8500', 8_500], // asked unit_or_total
+  ['llegué a las 9 y gasté 8000 efectivo', 8_000], // returned 9
+  ['gasté 3500 ayer a las 9', 3_500], // returned 9
+  ['nafta 5000 18:30', 5_000], // no amount
   // Controls: these already read right, or ask, and have to keep doing it.
   ['trabajé de 9.30 a 18.30 y cobré 40 mil', 40_000],
   ['trabajé de 9 y media a 18 y cobré 40 mil', 40_000],
@@ -173,6 +176,9 @@ const HOURS: Array<[string, Expected]> = [
   ['pagué las 3 cuotas de 5 mil', 15_000],
   ['cobré 40 mil por trabajar de 8 a 12', 40_000],
 ];
+
+// A count beside an hour is still a count, whatever its size, and names no price.
+const COUNT_BESIDE_AN_HOUR = ['pagué 3 entradas 20:30', 'compré 3 18:30', '300 clavos 18:30'];
 
 // Beside an amount, a small figure is a time or a number of something. Dropping only the ones that
 // look like an hour let the next one into the sum. Found by the review of the rule above.
@@ -296,5 +302,11 @@ describe('caller slang', () => {
 
   it.each([-500, 0, Number.NaN, Number.POSITIVE_INFINITY])('rejects a scale of %s instead of returning it as an amount', (bad) => {
     expect(() => parseAmount('gaste 20 quinas', { quinas: bad })).toThrow(RangeError);
+  });
+});
+
+describe('a count beside an hour', () => {
+  it.each(COUNT_BESIDE_AN_HOUR)('%j names no amount', (phrase) => {
+    expect(parseAmount(phrase)).toBeNull();
   });
 });
