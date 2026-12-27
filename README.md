@@ -117,7 +117,7 @@ Each folder has its own README, tests and public entry.
 
 | Folder | What it is | What it demonstrates | Test |
 |---|---|---|---|
-| [`amount-parser/`](amount-parser/) | A deterministic parser for one money amount in a Rioplatense Spanish sentence. Browser-safe, no dependencies. | A 194-phrase corpus as the spec; property tests with fast-check; `ambiguous: true` instead of a guess | `npx vitest run amount-parser` |
+| [`amount-parser/`](amount-parser/) | A deterministic parser for one money amount in a Rioplatense Spanish sentence. Browser-safe, no dependencies. | A 206-phrase corpus as the spec; property tests with fast-check; `ambiguous: true` instead of a guess | `npx vitest run amount-parser` |
 | [`idempotent-orders/`](idempotent-orders/) | Postgres functions and a TypeScript client for an order that survives a lost response and a double tap. | One order per client-made key with a fingerprint check; stock taken once however many confirms race; a four-way result that includes "unknown" | `npx vitest run idempotent-orders` |
 | [`deterministic-sim/`](deterministic-sim/) | A replayable simulation core: seeded named streams, one rounding per formula, a canonical SHA-256 run hash. | A purity test on the syntax tree, fast-check replay properties, Claude Code guard hooks and a read-only reviewer agent | `npx vitest run deterministic-sim` |
 | [`pdf-receipt/`](pdf-receipt/) | Delivery-note PDFs with pdf-lib alone, in Node or a browser tab. | A WinAnsi sanitizer that reports what it dropped; pagination; an amount size that fits the box | `npx vitest run pdf-receipt` |
