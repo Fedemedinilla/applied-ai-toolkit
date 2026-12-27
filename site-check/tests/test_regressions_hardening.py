@@ -479,16 +479,11 @@ class EmailMaskSpeedTest(unittest.TestCase):
     SVG = "%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E" + "%3Cpath%20d%3D%22M0%200h10v10H0z%22%2F%3E" * 1300
 
     def test_a_50_kib_percent_encoded_string_masks_in_well_under_a_second(self) -> None:
-        import time
-
         from sitecheck import artifacts
 
         self.assertGreater(len(self.SVG), 50 * 1024)
-        start = time.perf_counter()
-        out = artifacts.mask_personal_data(self.SVG)
-        elapsed = time.perf_counter() - start
-        self.assertLess(elapsed, 0.5)
-        self.assertEqual(out, self.SVG, "nothing to mask in it")
+        self.assertLess(support.cpu_seconds(lambda: artifacts.mask_personal_data(self.SVG), 0.5), 0.5)
+        self.assertEqual(artifacts.mask_personal_data(self.SVG), self.SVG, "nothing to mask in it")
 
     def test_control_the_usual_addresses_are_still_masked(self) -> None:
         from sitecheck import artifacts, outputs

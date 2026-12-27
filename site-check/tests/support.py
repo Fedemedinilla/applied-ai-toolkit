@@ -17,7 +17,8 @@ import os
 import socket
 import sys
 import tempfile
-from collections.abc import Iterator, Mapping
+import time
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
 TESTS_DIR = Path(__file__).resolve().parent
@@ -210,3 +211,24 @@ def read_comparison(path: Path) -> dict:
     from sitecheck import runformat
 
     return runformat.comparison_to_internal(json.loads(Path(path).read_text(encoding="utf-8")))
+
+
+# --------------------------------------------------------------------------
+# Time
+# --------------------------------------------------------------------------
+
+
+def cpu_seconds(call: Callable[[], object], limit: float, tries: int = 3) -> float:
+    """The least CPU time of this thread that ``call`` takes, stopping at the first try under ``limit``.
+
+    CPU time leaves out the waits for a busy machine, and the best of a few tries leaves out a slow
+    moment of the processor. A pattern that went quadratic is over the limit on every try.
+    """
+    best = float("inf")
+    for _ in range(tries):
+        start = time.thread_time()
+        call()
+        best = min(best, time.thread_time() - start)
+        if best < limit:
+            break
+    return best

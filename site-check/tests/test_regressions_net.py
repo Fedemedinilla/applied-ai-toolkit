@@ -471,9 +471,8 @@ class EvidenceEncodedPersonalDataTest(unittest.TestCase):
         from sitecheck.artifacts import mask_personal_data
 
         text = "&#106;" * 100_000 + "&nbsp;" * 100_000
-        t0 = time.perf_counter()
         self.assertEqual(mask_personal_data(text), text)
-        self.assertLess(time.perf_counter() - t0, 0.5)
+        self.assertLess(support.cpu_seconds(lambda: mask_personal_data(text), 0.5), 0.5)
 
     def test_e2e_a_utf16_home_without_a_byte_order_mark_is_read_in_its_declared_charset(self) -> None:
         page = school_scenario().routes[f"{BASE}/"].body.decode("utf-8").replace("charset=utf-8", "charset=utf-16")
@@ -530,25 +529,23 @@ class HostileParsingTimeTest(unittest.TestCase):
     def test_sitemap_with_unclosed_locs(self) -> None:
         from sitecheck.sitemapfeed import parse_sitemap
 
-        t0 = time.perf_counter()
-        doc = parse_sitemap("<urlset>" + "<loc>" * 16000)
-        self.assertLess(time.perf_counter() - t0, 0.5)
-        self.assertEqual(doc.locs, [])
+        text = "<urlset>" + "<loc>" * 16000
+        self.assertLess(support.cpu_seconds(lambda: parse_sitemap(text), 0.5), 0.5)
+        self.assertEqual(parse_sitemap(text).locs, [])
 
     def test_feed_with_unclosed_items(self) -> None:
         from sitecheck.sitemapfeed import parse_feed
 
-        t0 = time.perf_counter()
-        parse_feed("<rss>" + "<item>" * 16000)
-        self.assertLess(time.perf_counter() - t0, 0.5)
+        self.assertLess(support.cpu_seconds(lambda: parse_feed("<rss>" + "<item>" * 16000), 0.5), 0.5)
 
     def test_robots_with_many_wildcards(self) -> None:
         from sitecheck.robots import is_allowed, parse_robots
 
-        robots = parse_robots("User-agent: *\nDisallow: /" + "*a" * 10 + "*b\n")
-        t0 = time.perf_counter()
-        self.assertTrue(is_allowed(robots, "/" + "a" * 39, "*"))
-        self.assertLess(time.perf_counter() - t0, 0.2)
+        text = "User-agent: *\nDisallow: /" + "*a" * 10 + "*b\n"
+        path = "/" + "a" * 39
+        self.assertTrue(is_allowed(parse_robots(text), path, "*"))
+        # Parsed again on every try: is_allowed keeps the index of the rules in what parse_robots gives.
+        self.assertLess(support.cpu_seconds(lambda: is_allowed(parse_robots(text), path, "*"), 0.2), 0.2)
 
 
 # ---------------------------------------------------------------------------

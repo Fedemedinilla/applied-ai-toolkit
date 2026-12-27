@@ -6,7 +6,6 @@ Each test reproduces one confirmed finding and failed before its fix.
 from __future__ import annotations
 
 import json
-import time
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -180,16 +179,14 @@ class CssUrlParsingTimeTest(unittest.TestCase):
     def test_style_element_of_open_url_fragments(self) -> None:
         from sitecheck.htmlextract import extract_page
 
-        t0 = time.perf_counter()
-        extract_page("<html><head><style>" + "url(" * 20_000 + "</style></head><body></body></html>", f"{BASE}/")
-        self.assertLess(time.perf_counter() - t0, 1.0)
+        page = "<html><head><style>" + "url(" * 20_000 + "</style></head><body></body></html>"
+        self.assertLess(support.cpu_seconds(lambda: extract_page(page, f"{BASE}/"), 1.0), 1.0)
 
     def test_style_attribute_of_open_url_fragments(self) -> None:
         from sitecheck.htmlextract import extract_page
 
-        t0 = time.perf_counter()
-        extract_page('<html><body><div style="' + "url(" * 20_000 + '"></div></body></html>', f"{BASE}/")
-        self.assertLess(time.perf_counter() - t0, 1.0)
+        page = '<html><body><div style="' + "url(" * 20_000 + '"></div></body></html>'
+        self.assertLess(support.cpu_seconds(lambda: extract_page(page, f"{BASE}/"), 1.0), 1.0)
 
     def test_ordinary_css_urls_are_still_read(self) -> None:
         from sitecheck.htmlextract import extract_page
