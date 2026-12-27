@@ -541,10 +541,11 @@ class HostileParsingTimeTest(unittest.TestCase):
     def test_robots_with_many_wildcards(self) -> None:
         from sitecheck.robots import is_allowed, parse_robots
 
-        robots = parse_robots("User-agent: *\nDisallow: /" + "*a" * 10 + "*b\n")
+        text = "User-agent: *\nDisallow: /" + "*a" * 10 + "*b\n"
         path = "/" + "a" * 39
-        self.assertTrue(is_allowed(robots, path, "*"))
-        self.assertLess(support.cpu_seconds(lambda: is_allowed(robots, path, "*"), 0.2), 0.2)
+        self.assertTrue(is_allowed(parse_robots(text), path, "*"))
+        # Parsed again on every try: is_allowed keeps the index of the rules in what parse_robots gives.
+        self.assertLess(support.cpu_seconds(lambda: is_allowed(parse_robots(text), path, "*"), 0.2), 0.2)
 
 
 # ---------------------------------------------------------------------------
