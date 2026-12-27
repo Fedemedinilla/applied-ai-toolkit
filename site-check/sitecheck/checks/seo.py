@@ -1084,7 +1084,7 @@ def evaluate_vis07(obs: "Observations", ctx: "EvalContext") -> "Finding":
             invalid += 1
             continue
         _walk(data, orgs)
-    keys: list[str] = []
+    keys: set[str] = set()
     has_address = False
     for org in orgs:
         key = org.get("@id") if isinstance(org.get("@id"), str) else None
@@ -1093,8 +1093,7 @@ def evaluate_vis07(obs: "Observations", ctx: "EvalContext") -> "Finding":
             key = "name:" + normalize_for_match(name) if isinstance(name, str) and name.strip() else None
         if key is None:
             key = f"anon:{len(keys)}"
-        if key not in keys:
-            keys.append(key)
+        keys.add(key)
         if org.get("address"):
             has_address = True
     n_orgs = len(keys)
