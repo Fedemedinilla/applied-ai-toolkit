@@ -82,6 +82,12 @@ export interface PatternRule extends RuleBase {
   /** Only tested against the start of each sentence. */
   sentenceStart?: boolean;
   /**
+   * Regex source, starting with ^, for what comes before the place the rule reads: the rule then
+   * matches only on the rest of that line. A lookbehind in each pattern would say the same, but it
+   * walks back to the start of the line from every word of it.
+   */
+  after?: string;
+  /**
    * Alternatives whose source is weaker than the rule's own, reported at a lower severity. They
    * belong to the rule: same id, level, budget and place in the Tier 2 pool. A setting that changes
    * the rule's severity, from a genre profile or a config file, changes theirs too.
