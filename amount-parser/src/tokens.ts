@@ -47,69 +47,35 @@ export function splitWords(listed: string): RawWord[] {
 
 /**
  * Maps positions in the prepared sentence back to the caller's text. Built alongside `normalize`
- * and `spellOutCommas` and checked against them; when the rebuilt string differs (an exotic Unicode
+ * and `spellOutCommas` and checked against them: for each code unit of the prepared sentence, the
+ * [start, end) it came from in the input. When the rebuilt string differs (an exotic Unicode
  * sequence), there is no map and results carry no spans. The parse itself never depends on it.
  */
-export interface OffsetMap {
-  /** For each code unit of the prepared sentence, the [start, end) it came from in the input. */
-  start: readonly number[];
-  end: readonly number[];
-}
+export type OffsetMap = ReadonlyArray<readonly [unit: string, start: number, end: number]>;
 
-export function buildOffsetMap(text: string, clean: string, listed: string): OffsetMap | null {
-  // normalize, one input code point at a time
-  const chars: string[] = [];
-  const from: number[] = [];
-  const to: number[] = [];
+export function buildOffsetMap(text: string, listed: string): OffsetMap | null {
+  // normalize, one input code point at a time, with a run of spaces as one
+  const units: Array<[string, number, number]> = [];
   let at = 0;
   for (const ch of text) {
-    const piece = ch.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-    for (const unit of piece.split('')) {
-      chars.push(unit);
-      from.push(at);
-      to.push(at + ch.length);
+    const end = at + ch.length;
+    for (const unit of ch.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().split('')) {
+      const space = /\s/u.test(unit);
+      const last = units.at(-1);
+      if (space && last?.[0] === ' ') last[2] = end;
+      else units.push([space ? ' ' : unit, at, end]);
     }
-    at += ch.length;
+    at = end;
   }
-
-  // collapse whitespace runs into one space, then trim
-  const c2: string[] = [];
-  const f2: number[] = [];
-  const t2: number[] = [];
-  for (let k = 0; k < chars.length; k++) {
-    const isSpace = /\s/u.test(chars[k]!);
-    if (isSpace && c2[c2.length - 1] === ' ') {
-      t2[t2.length - 1] = to[k]!;
-      continue;
-    }
-    c2.push(isSpace ? ' ' : chars[k]!);
-    f2.push(from[k]!);
-    t2.push(to[k]!);
-  }
-  let lo = 0;
-  let hi = c2.length;
-  if (c2[lo] === ' ') lo++;
-  if (hi > lo && c2[hi - 1] === ' ') hi--;
-  if (c2.slice(lo, hi).join('') !== clean) return null;
-  const cf = f2.slice(lo, hi);
-  const ct = t2.slice(lo, hi);
+  if (units[0]?.[0] === ' ') units.shift();
+  if (units.at(-1)?.[0] === ' ') units.pop();
 
   // spell out commas the way spellOutCommas does
-  const isDigit = (c: string | undefined) => c !== undefined && c >= '0' && c <= '9';
-  const out: string[] = [];
-  const start: number[] = [];
-  const end: number[] = [];
-  for (let k = 0; k < clean.length; k++) {
-    const c = clean[k]!;
-    const replaced = c === ',' && !(isDigit(clean[k - 1]) && isDigit(clean[k + 1]));
-    for (const unit of replaced ? ' y ' : c) {
-      out.push(unit);
-      start.push(cf[k]!);
-      end.push(ct[k]!);
-    }
-  }
-  if (out.join('') !== listed) return null;
-  return { start, end };
+  const isDigit = (k: number) => /\d/.test(units[k]?.[0] ?? '');
+  const map = units.flatMap(([unit, start, end], k): OffsetMap =>
+    unit === ',' && !(isDigit(k - 1) && isDigit(k + 1)) ? [...' y '].map((c) => [c, start, end] as const) : [[unit, start, end]],
+  );
+  return map.map(([unit]) => unit).join('') === listed ? map : null;
 }
 
 export interface Token {

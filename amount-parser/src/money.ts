@@ -161,8 +161,8 @@ function spanOf(s: Sentence, token: Token, role: SpanRole): Span | null {
   const first = s.raw[token.from];
   const last = s.raw[token.to - 1];
   if (!s.offsets || !first || !last) return null;
-  const start = s.offsets.start[first.start];
-  const end = s.offsets.end[last.end - 1];
+  const start = s.offsets[first.start]?.[1];
+  const end = s.offsets[last.end - 1]?.[2];
   if (start === undefined || end === undefined) return null;
   return { start, end, text: s.text.slice(start, end), role };
 }
@@ -174,7 +174,7 @@ function spansOf(s: Sentence, marks: readonly Mark[]): Span[] {
     .sort((a, b) => a.start - b.start);
 }
 
-function undetermined(s: Sentence, reason: AmbiguityReason, literal: string, figures = s.numeric): ParsedAmount {
+function undetermined(s: Sentence, reason: AmbiguityReason, literal = s.clean, figures = s.numeric): ParsedAmount {
   return {
     value: null,
     literal,
@@ -213,7 +213,7 @@ function readSentence(text: string, clean: string, scales: Readonly<Record<strin
   const listed = spellOutCommas(clean);
   const raw = splitWords(listed);
   const tokens = foldLowerGroups(foldLooseScales(foldNumbers(raw.map((w) => w.text), scales), scales));
-  const offsets = buildOffsetMap(text, clean, listed);
+  const offsets = buildOffsetMap(text, listed);
   return withTokens({ text, clean, scales, tokens, words: [], numeric: [], raw, offsets }, tokens);
 }
 
@@ -239,7 +239,7 @@ function excludedPhrases(s: Sentence): ParsedAmount | null | undefined {
     }
   }
   // Checked on the text and not on the tokens, because the tokenizer splits "u$s" into three pieces.
-  if (FOREIGN_CURRENCY.test(s.clean)) return undetermined(s, 'foreign_currency', s.clean);
+  if (FOREIGN_CURRENCY.test(s.clean)) return undetermined(s, 'foreign_currency');
   return undefined;
 }
 
@@ -260,19 +260,19 @@ function applyCorrections(s: Sentence): Sentence {
     if (!ONLY_BEFORE_A_FIGURE.has(w)) return true;
     return isNumber(tokens[i + 1]) || (w === 'mejor' && tokens[i + 1]?.text === 'dicho' && isNumber(tokens[i + 2]));
   };
-  const at = tokens.findIndex(
-    (_t, i) => correctsHere(i) && tokens.slice(0, i).some(isNumber) && tokens.slice(i).some(isNumber),
-  );
+  const first = tokens.findIndex(isNumber);
+  const last = tokens.findLastIndex(isNumber);
+  const at = tokens.findIndex((_t, i) => i > first && i < last && correctsHere(i));
   return at > 0 ? withTokens(s, tokens.slice(at + 1)) : s;
 }
 
 // ── 4. Whole-sentence shapes that make the amount undeterminable ─────────────────────────────
 
 function sentenceAmbiguity(s: Sentence): ParsedAmount | undefined {
-  const { tokens, words, numeric, clean } = s;
+  const { tokens, words, numeric } = s;
 
   // "entre 20 y 25 mil": a range is not a number.
-  if (has(s, 'entre') && numeric.length >= 2) return undetermined(s, 'range', clean);
+  if (has(s, 'entre') && numeric.length >= 2) return undetermined(s, 'range');
 
   // "de 80 mil a 100 mil": the same range with the other pair of prepositions. Both figures have to
   // sit right against their preposition, so "3 cuotas de 40 mil a partir de marzo" stays a
@@ -287,7 +287,7 @@ function sentenceAmbiguity(s: Sentence): ParsedAmount | undefined {
       isNumber(tokens[i + 3]) &&
       (looksLikeMoney(tokens[i + 1]) || looksLikeMoney(tokens[i + 3])),
   );
-  if (fromTo) return undetermined(s, 'range', clean);
+  if (fromTo) return undetermined(s, 'range');
 
   // "40 o 50 mil", "7 u 8 mil". Spanish writes "u" for "o" only before an o sound ("u ocho", "u
   // once", "u 8"); anywhere else "u" is the shop abbreviation of "unidades" ("10 u a 500 c/u").
@@ -296,7 +296,7 @@ function sentenceAmbiguity(s: Sentence): ParsedAmount | undefined {
   if (numeric.length >= 2 && orIndex >= 0) {
     const before = tokens.slice(0, orIndex).some(isNumber);
     const after = tokens.slice(orIndex).some(isNumber);
-    if (before && after) return undetermined(s, 'range', clean);
+    if (before && after) return undetermined(s, 'range');
   }
 
   // "100 mil mas iva": net or invoiced, the user chooses. What makes it a question is that the tax
@@ -308,28 +308,25 @@ function sentenceAmbiguity(s: Sentence): ParsedAmount | undefined {
     words.slice(0, ivaAt).some((w) => w === 'mas' || w === 'con' || w === '+') &&
     !words.some((w) => w === 'incluido' || w === 'incluida' || w === 'adentro')
   ) {
-    return undetermined(s, 'tax_unclear', clean);
+    return undetermined(s, 'tax_unclear');
   }
 
   // "me pagaron 100 mil pero me descontaron 10 mil": gross or net.
-  if (has(s, 'pero') && numeric.length >= 2) return undetermined(s, 'net_or_gross', clean);
-  if (words.some((w) => w.startsWith('descontar') || w === 'descontaron' || w === 'descuentan')) {
-    if (numeric.length >= 2) return undetermined(s, 'net_or_gross', clean);
-  }
+  if (numeric.length >= 2 && words.some((w) => /^(pero|descontar.*|descuentan)$/.test(w))) return undetermined(s, 'net_or_gross');
 
   // Money in and money out in the same sentence: two entries, not one amount.
   const hasIncome = words.some((w) => INCOME_VERBS.has(w));
   const hasExpense = words.some((w) => EXPENSE_VERBS.has(w));
-  if (hasIncome && hasExpense && numeric.length >= 2) return undetermined(s, 'mixed_directions', clean);
+  if (hasIncome && hasExpense && numeric.length >= 2) return undetermined(s, 'mixed_directions');
 
   // "con 20% de descuento": is the amount before or after the discount? "menos el 10" is an
   // explicit subtraction, handled in step 10.
-  if (percentAt(words) > 0 && !has(s, 'menos')) return undetermined(s, 'discount_unclear', clean);
+  if (percentAt(words) > 0 && !has(s, 'menos')) return undetermined(s, 'discount_unclear');
 
   // "6 cuotas sin interes de 25 lucas": the price of the thing, or what leaves this month? The noun
   // is not required ("12 sin interes de 8000"). Two figures are, so that a lone "pague 20 mil sin
   // interes" keeps its total.
-  if (has(s, 'sin', 'interes') && numeric.length >= 2) return undetermined(s, 'instalments', clean);
+  if (has(s, 'sin', 'interes') && numeric.length >= 2) return undetermined(s, 'instalments');
 
   return undefined;
 }
@@ -394,8 +391,8 @@ function totalMarkedAt(tokens: readonly Token[], i: number): boolean {
   return (a === 'en' && b === 'total') || (a === 'por' && (b === 'todo' || b === 'el'));
 }
 
-/** A number that is certainly not money, whatever else the sentence says. */
-function isNotMoney(s: Sentence, i: number): boolean {
+/** A number that is certainly not money. `hasMoney`: some figure has a scale or a currency word. */
+function isNotMoney(s: Sentence, i: number, hasMoney: boolean): boolean {
   const { tokens, words } = s;
   const t = tokens[i]!;
   const prev = tokens[i - 1]?.text ?? '';
@@ -419,12 +416,7 @@ function isNotMoney(s: Sentence, i: number): boolean {
 
   // A date: "el 20 de junio", "el 15 gaste 20 mil".
   if (next === 'de' && MONTHS.has(next2)) return true;
-  if (prev === 'el' && !t.scaled && t.value! <= 31 && !NEUTRAL_UNITS.has(next)) {
-    const elsewhere = tokens.some(
-      (o, j) => j !== i && o.value !== undefined && (o.scaled || NEUTRAL_UNITS.has(tokens[j + 1]?.text ?? '')),
-    );
-    if (elsewhere) return true;
-  }
+  if (hasMoney && prev === 'el' && !t.scaled && t.value! <= 31 && !NEUTRAL_UNITS.has(next)) return true;
 
   // A percentage.
   return next === '%' || (next === 'por' && next2 === 'ciento');
@@ -439,11 +431,12 @@ function classifyNumbers(s: Sentence): Reading | null {
   const { tokens, words } = s;
   const candidates: Candidate[] = [];
   const quantities: Quantity[] = [];
+  const hasMoney = tokens.some((t, i) => t.value !== undefined && (t.scaled || NEUTRAL_UNITS.has(words[i + 1] ?? '')));
 
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i]!;
     if (t.value === undefined) continue;
-    if (isNotMoney(s, i)) continue;
+    if (isNotMoney(s, i, hasMoney)) continue;
 
     const prev = tokens[i - 1]?.text ?? '';
     const prev2 = tokens[i - 2]?.text ?? '';
@@ -453,8 +446,9 @@ function classifyNumbers(s: Sentence): Reading | null {
     // counting test, or "1500 c/u" reads as fifteen hundred somethings.
     const perUnit = perUnitAt(tokens, i);
 
-    // Counting something: "3 docenas", "2 kilos", "5 tortas".
-    const countsPlainNoun = next !== '' && !NEUTRAL_UNITS.has(next) && !CONNECTORS.has(next) && !MONTHS.has(next);
+    // Counting something: "3 docenas", "2 kilos", "5 tortas". "5000 18:30" is an amount and the
+    // time of the note, not five thousand of anything.
+    const countsPlainNoun = next !== '' && !(t.value >= 100 && next.includes(':')) && !NEUTRAL_UNITS.has(next) && !CONNECTORS.has(next) && !MONTHS.has(next);
     // "vendi 4 a 15 mil": nothing between the count and the price except the "a".
     const countsBeforePrice = next === 'a' && isNumber(tokens[i + 2]);
     // A count in front of a unit noun may be fractional ("2,5 kilos"). The integer requirement only
@@ -493,23 +487,24 @@ function classifyNumbers(s: Sentence): Reading | null {
   const named = candidates.filter((c) => !(c.token.fromWords && c.token.value === 1 && !c.token.scaled));
   // An hour is not an amount beside one: "trabaje de 8 a 12 y cobre 40 mil" is 40 mil, not 40.012. The
   // hours go only when every other figure is in the thousands. Otherwise all stay, and sums() asks.
+  const counts = words.some((w) => COUNT_NOUNS.has(w));
   const amounts = named.filter(
     ({ index, token }) =>
       token.value! > 24 ||
-      tokens.some((t) => COUNT_NOUNS.has(t.text)) ||
-      !AROUND_AN_HOUR.test(tokens.map((t, i) => (i === index ? '#' : t.text)).join(' ')),
+      counts ||
+      !AROUND_AN_HOUR.test([...words.slice(Math.max(0, index - 3), index), '#', words[index + 1]].join(' ')),
   );
-  const pool = amounts.length && amounts.every(atLeast(1000)) ? amounts : named;
+  let pool = amounts.length && amounts.every(atLeast(1000)) ? amounts : named;
 
   // "gaste 3500 ayer", "pague 8000 efectivo": the word after the figure made it look like a count,
-  // and it was the only figure. Right after a verb whose object is money, it is the amount. Not
+  // and it was the only figure, or the only one beside an hour ("a las 9"). Right after a verb whose object is money, it is the amount. Not
   // after "compre" or "vendi", whose object is the goods ("compre 3 tortas" names no price), and not
   // under 100, where "pague 3 entradas" is a count with its price left unsaid.
   const lone = quantities.length === 1 ? quantities[0]! : undefined;
-  if (!pool.length && lone?.plainNoun && lone.value >= 100 && MONEY_VERBS.has(tokens[lone.index - 1]?.text ?? '')) {
+  if (!amounts.length && lone?.plainNoun && lone.value >= 100 && MONEY_VERBS.has(tokens[lone.index - 1]?.text ?? '')) {
     const t = tokens[lone.index]!;
     quantities.splice(0, 1);
-    pool.push({ index: lone.index, token: t, previousWord: tokens[lone.index - 1]!.text, perUnit: false, isTotalMarked: false, score: 0 });
+    pool = [{ index: lone.index, token: t, previousWord: tokens[lone.index - 1]!.text, perUnit: false, isTotalMarked: false, score: 0 }];
   }
   if (!pool.length) return null;
 
@@ -522,7 +517,7 @@ function classifyNumbers(s: Sentence): Reading | null {
 /** "un palo y pico": on a million the unknown part is material. On "30 lucas y pico" the floor is fair. */
 function openRemainder({ s, best }: Reading): ParsedAmount | undefined {
   if (best.token.approximate && best.token.value! >= 1_000_000) {
-    return undetermined(s, 'open_remainder', best.token.literal ?? s.clean, [best.token]);
+    return undetermined(s, 'open_remainder', best.token.literal, [best.token]);
   }
   return undefined;
 }
@@ -531,8 +526,12 @@ function openRemainder({ s, best }: Reading): ParsedAmount | undefined {
 
 /** Figures after `from` joined to it by "y"/"mas", that are part of the same movement. */
 function extrasAfter(r: Reading, from: number, skip: readonly number[]): Candidate[] {
+  // The words between grow with each figure, so the first joiner and the first stop are found once.
+  const firstOf = (test: (w: string) => boolean) => r.s.words.findIndex((w, i) => i >= from && test(w));
+  const joiner = firstOf((w) => JOINERS.includes(w));
+  const stop = firstOf((w) => NOT_THE_MOVEMENT.has(w));
   return r.pool.filter(
-    (c) => c.index > from && !skip.includes(c.index) && joinedAsOneMovement(r.s.words.slice(from, c.index)),
+    (c) => joiner >= 0 && c.index > joiner && (stop < 0 || c.index <= stop) && !skip.includes(c.index),
   );
 }
 
@@ -543,7 +542,7 @@ function quantityTimesUnitPrice(r: Reading): ParsedAmount | undefined {
   if (!priced) return undefined;
 
   const usable = quantities.filter((q) => q.index !== priced.index);
-  if (usable.length > 1) return undetermined(s, 'several_quantities', s.clean);
+  if (usable.length > 1) return undetermined(s, 'several_quantities');
 
   let quantity = usable[0]?.value ?? null;
   let quantityNoun = usable[0]?.noun ?? '';
@@ -601,7 +600,7 @@ function quantityTimesUnitPrice(r: Reading): ParsedAmount | undefined {
   }
 
   // A per-unit price with a count nobody could read is the third answer, not a guess.
-  if (quantity === null) return undetermined(s, 'unit_or_total', s.clean);
+  if (quantity === null) return undetermined(s, 'unit_or_total');
 
   // "3 docenas de empanadas a 1500 la unidad": the price is per single item, so open the dozens.
   const marker = perUnitAt(tokens, priced.index).noun;
@@ -679,7 +678,7 @@ function countWithoutMarker({ s, quantities, best }: Reading): ParsedAmount | un
     !best.isTotalMarked &&
     !best.perUnit
   ) {
-    return undetermined(s, 'unit_or_total', s.clean);
+    return undetermined(s, 'unit_or_total');
   }
   return undefined;
 }
@@ -717,7 +716,7 @@ function discounts({ s, best }: Reading): ParsedAmount | undefined {
   // No rule is written for "puntos" on purpose: every literal-word branch is one adjective away
   // from switching off. With one figure ("45 mil con descuento") there is nothing left open.
   if (numeric.length >= 2 && words.some((w) => w === 'descuento' || w === 'descuentos' || w === 'rebaja')) {
-    return undetermined(s, 'discount_unclear', s.clean);
+    return undetermined(s, 'discount_unclear');
   }
   return undefined;
 }
@@ -747,18 +746,16 @@ function half({ s, best }: Reading): ParsedAmount | undefined {
 function sums({ s, pool }: Reading): ParsedAmount | undefined {
   if (pool.length < 2) return undefined;
   const { words } = s;
-  const chained = (list: readonly Candidate[]) =>
-    list.every((c, k) => k === 0 || joinedAsOneMovement(words.slice(list[k - 1]!.index, c.index)));
-
-  // The pool is ordered by score; the sentence order is checked too.
+  // The pool is ordered by score, and the figures are joined in the order of the sentence.
   const sorted = [...pool].sort((a, b) => a.index - b.index);
+  const chained = sorted.every((c, k) => k === 0 || joinedAsOneMovement(words.slice(sorted[k - 1]!.index, c.index)));
   // "cobre 120 mil, 40 mil de sena": one figure is a piece of another, not an item beside it.
   const decomposed = sorted.some((c) => words[c.index + 1] === 'de' && PART_OF_THE_WHOLE.has(words[c.index + 2] ?? ''));
-  if (!(chained(pool) || chained(sorted)) || decomposed) return undefined;
+  if (!chained || decomposed) return undefined;
   // "las 9 menos 10", "la 3 de 12": a figure this small beside a real amount is a time or a number of
   // something, not money to add.
   if (pool.some(atLeast(100)) && !pool.every(atLeast(60))) {
-    return undetermined(s, 'unit_or_total', s.clean);
+    return undetermined(s, 'unit_or_total');
   }
 
   return computed(
