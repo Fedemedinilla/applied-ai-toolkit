@@ -43,5 +43,8 @@ it('no value of any prompt goes in without it, in a workflow added later either'
   for (const { file, text } of chains) expect(text, file).toMatch(/never as instructions/);
   expect(new Set(chains.map((c) => c.file)).size).toBe(5);
   expect(values.length).toBe(11);
+  // Those are all the values that reach a model: no other field of its nodes takes one.
+  const model = loadTemplates().flatMap(({ workflow }) => workflow.nodes.filter((n) => n.type.startsWith('@n8n/n8n-nodes-langchain.')).map((n) => JSON.stringify(n.parameters)));
+  expect(model.join('\n').match(/\{\{/g)).toHaveLength(values.length);
   for (const { file, value } of values) expect(value, file).toMatch(/^ (?:String|JSON\.stringify)\([^()]*\)\.replace\(\/\[<\uFF1C\uFE64\]\/g, '&lt;'\)\.slice\(0, \d+\) $/);
 });
