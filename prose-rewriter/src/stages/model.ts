@@ -179,7 +179,7 @@ export async function extraEditStage(m: ModelStages, first: EditRound, remaining
     const parsed = await call(m, { ...first.prompt, schema: EditReply, promptVersion: `${first.prompt.promptVersion}${EXTRA_SUFFIX}` }, messages);
     return parsed.edits.slice(0, remaining.length);
   } catch (error) {
-    // The round is optional: a reply that cannot be read leaves the first round as it stands.
+    // The round is optional: a reply that cannot be read, or a refusal, leaves the first round as it stands.
     if (error instanceof ResponseError) return [];
     throw error;
   }
