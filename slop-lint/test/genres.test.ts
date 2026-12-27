@@ -541,6 +541,12 @@ describe('MAIL-03, a generic subject', () => {
     expect(ids(notFirst, { lang: 'es', genre: 'email' })).not.toContain('MAIL-03');
   });
 
+  it('reports the phrase where it is in the text, however often the subject repeats it', () => {
+    const subject = '\n Asunto : una oportunidad emocionante, otra oportunidad emocionante';
+    const found = lint(subject + body, { lang: 'es', genre: 'email' }).findings.filter((f) => f.ruleId === 'MAIL-03');
+    expect(found.map((f) => [f.line, f.column, f.match])).toEqual([[2, 15, 'oportunidad emocionante'], [2, 45, 'oportunidad emocionante']]);
+  });
+
   // The English form of the report's example. The labelled set had it as slop with no rule (email-en-07).
   const bodyEn = '\n\nHi Dana,\n\nI rebuilt the sales dashboard for 2024.\n\nBest,\nSam';
 
