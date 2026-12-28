@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { sha256, sha256Hex, utf8 } from '../src/index.ts';
 
@@ -25,16 +25,16 @@ describe('sha256', () => {
     }
   });
 
-  it('matches node:crypto on random bytes', () => {
-    fc.assert(
+  it('matches node:crypto on random bytes', async () => {
+    await fc.assert(
       fc.property(fc.uint8Array({ maxLength: 600 }), (bytes) => hex(sha256(bytes)) === node(bytes)),
       { numRuns: 300 },
     );
   });
 
-  it('encodes UTF-8 exactly as TextEncoder does, lone surrogates included', () => {
+  it('encodes UTF-8 exactly as TextEncoder does, lone surrogates included', async () => {
     const encoder = new TextEncoder();
-    fc.assert(
+    await fc.assert(
       fc.property(anyString, (text) => {
         expect([...utf8(text)]).toEqual([...encoder.encode(text)]);
       }),

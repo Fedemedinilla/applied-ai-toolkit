@@ -2,7 +2,7 @@
 // amounts, in what order, at what size and where. The expected texts are written out whole.
 
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { PDFDocument, PDFPage } from 'pdf-lib';
 import { buildReceipt, buildReceiptPdf, LABELS_EN, MAX_CENTS, type ReceiptData, type ReceiptOptions, type ReceiptWarning } from '../src/index.ts';
 import { columns, LAYOUT } from '../src/receipt.ts';

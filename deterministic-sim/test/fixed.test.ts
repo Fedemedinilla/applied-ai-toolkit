@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { applyPermille, clamp, divRound, lookup, mulDiv, type Rounding } from '../src/index.ts';
 
@@ -34,8 +34,8 @@ describe('divRound', () => {
     expect(MODES.map((m) => divRound(6, 3, m))).toEqual([2, 2, 2, 2, 2]);
   });
 
-  it('agrees with an exact reference for every safe numerator and divisor (property)', () => {
-    fc.assert(
+  it('agrees with an exact reference for every safe numerator and divisor (property)', async () => {
+    await fc.assert(
       fc.property(
         fc.maxSafeInteger(),
         fc.integer({ min: 1, max: Number.MAX_SAFE_INTEGER }),
@@ -76,8 +76,8 @@ describe('mulDiv and applyPermille: one rounding at the end', () => {
     expect(applyPermille(11, [1250, 1100, 800], 'floor')).toBe(12);
   });
 
-  it('never rounds lower than chained flooring (property)', () => {
-    fc.assert(
+  it('never rounds lower than chained flooring (property)', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 1000 }), fc.array(fc.integer({ min: 0, max: 5000 }), { maxLength: 4 }), (v, ps) => {
         let chained = v;
         for (const p of ps) chained = Math.floor((chained * p) / 1000);

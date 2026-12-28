@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { advance, canApply, start, type Input, type State } from '../../src/index.ts';
 
 /** What a player tries to do; legalize() turns an unaffordable roll into a rest. */

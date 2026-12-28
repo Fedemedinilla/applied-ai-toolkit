@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { PDFDocument, StandardFonts, type PDFFont } from 'pdf-lib';
 import { isWinAnsi, toWinAnsiLine, toWinAnsiParagraphs } from '../src/index.ts';
 
@@ -73,8 +73,8 @@ describe('toWinAnsiLine', () => {
     expect(line('para\u00ADguas').text).toBe('paraguas');
   });
 
-  it('returns encodable text for any string (fast-check over all of Unicode)', () => {
-    fc.assert(
+  it('returns encodable text for any string (fast-check over all of Unicode)', async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: 'binary', maxLength: 200 }), (s) => {
         const { text } = line(s);
         expect(isWinAnsi(text)).toBe(true);
