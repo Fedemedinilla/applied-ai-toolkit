@@ -4,7 +4,7 @@
 // target and rel. Inputs are built from fragments chosen to collide: markup, schemes, quotes,
 // placeholders, Markdown punctuation and digits.
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { renderInline, renderMarkdown } from '../src/index.ts';
 import { problems } from './helpers/inspect.ts';
@@ -44,8 +44,8 @@ const policies = fc.constantFrom(
 );
 
 describe('the output is inert', () => {
-  it('renderMarkdown', () => {
-    fc.assert(
+  it('renderMarkdown', async () => {
+    await fc.assert(
       fc.property(anyReply, policies, (s, policy) => {
         expect(problems(renderMarkdown(s, policy), policy)).toEqual([]);
       }),
@@ -53,8 +53,8 @@ describe('the output is inert', () => {
     );
   }, 60_000);
 
-  it('renderInline', () => {
-    fc.assert(
+  it('renderInline', async () => {
+    await fc.assert(
       fc.property(anyReply, policies, (s, policy) => {
         expect(problems(renderInline(s, policy), policy)).toEqual([]);
       }),
@@ -62,9 +62,9 @@ describe('the output is inert', () => {
     );
   }, 60_000);
 
-  it('any printable text without Markdown punctuation comes back as the same text', () => {
+  it('any printable text without Markdown punctuation comes back as the same text', async () => {
     const plain = fc.string({ unit: fc.constantFrom(...'abc <>&"\'é字 '.split('')), maxLength: 40 }).filter((s) => s.trim() !== '');
-    fc.assert(
+    await fc.assert(
       fc.property(plain, (s) => {
         const doc = new DOMParser().parseFromString(renderMarkdown(s, { internalHosts: [] }), 'text/html');
         expect(doc.body.textContent?.replace(/\s+/g, ' ').trim()).toBe(s.replace(/\s+/g, ' ').trim());

@@ -1,5 +1,5 @@
 import type { PGlite } from '@electric-sql/pglite';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fingerprint, linesProblem, type OrderLine } from '../src/index.ts';
 import { toSqlLines } from '../src/lines.ts';

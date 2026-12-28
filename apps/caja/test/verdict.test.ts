@@ -1,7 +1,7 @@
 // The verdict as a pure function: a table of model readings against the parser and the lists, and
 // a property over the parser's corpus that the amount never comes from the model.
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { readSentence } from '../src/entry.ts';
 import { dayNumber, daysBefore, isReading, verdict, type Flag, type ModelReading, type Verdict } from '../src/verdict.ts';
@@ -138,8 +138,8 @@ describe('verdict', () => {
     expect(() => verdict('pagué la luz 45 lucas', reading({}), '04/11/2026')).toThrow(/not a date/u);
   });
 
-  it('the amount is the parser’s on every corpus phrase, whatever the model says', () => {
-    fc.assert(
+  it('the amount is the parser’s on every corpus phrase, whatever the model says', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom(...corpus.map((c) => c.phrase)),
         fc.record({

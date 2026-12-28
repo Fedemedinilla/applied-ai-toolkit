@@ -2,7 +2,7 @@
 // overlapped. Real lock waits on a real Postgres are covered by the opt-in sql/race.sh.
 
 import type { PGlite } from '@electric-sql/pglite';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { confirm, count, edit, key, onHand, openDb, orderOf, place, resetDb, seedProducts } from './helpers/db.ts';
 

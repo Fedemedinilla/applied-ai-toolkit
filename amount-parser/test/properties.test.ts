@@ -1,6 +1,6 @@
 // Properties checked with fast-check over generated inputs, on top of the fixed corpus.
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { normalize, parseAmount } from '../src/index.ts';
 import { corpus } from './corpus-data.ts';
@@ -55,8 +55,8 @@ function withoutSpans(r: ReturnType<typeof parseAmount>) {
 }
 
 describe('numbers written the Argentine way', () => {
-  it('a formatted integer parses back to the integer', () => {
-    fc.assert(
+  it('a formatted integer parses back to the integer', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 1_000_000_000 }), (n) => {
         expect(parseAmount(`pague $${argentine.format(n)} de luz`)?.value).toBe(n);
       }),
@@ -64,8 +64,8 @@ describe('numbers written the Argentine way', () => {
     );
   });
 
-  it('a formatted amount with cents parses back to the amount', () => {
-    fc.assert(
+  it('a formatted amount with cents parses back to the amount', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 100_000_000 }), (cents) => {
         const value = cents / 100;
         expect(parseAmount(`pague ${argentineCents.format(value)} de luz`)?.value).toBe(value);
@@ -74,16 +74,16 @@ describe('numbers written the Argentine way', () => {
     );
   });
 
-  it('"mil" multiplies by a thousand', () => {
-    fc.assert(
+  it('"mil" multiplies by a thousand', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 999 }), (n) => {
         expect(parseAmount(`gaste ${n} mil en el mayorista`)?.value).toBe(n * 1000);
       }),
     );
   });
 
-  it('an integer spelled out in words parses back to the integer', () => {
-    fc.assert(
+  it('an integer spelled out in words parses back to the integer', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 3, max: 999_999 }), (n) => {
         const phrase = `pague ${spell(n)} de luz`;
         expect(parseAmount(phrase)?.value, phrase).toBe(n);
@@ -92,13 +92,13 @@ describe('numbers written the Argentine way', () => {
     );
   });
 
-  it('an integer in the millions spelled out in words parses back to the integer', () => {
+  it('an integer in the millions spelled out in words parses back to the integer', async () => {
     // Left out: a million followed by a bare group under a thousand ("un millon doscientos"). That
     // is said for 1.200.000, not 1.000.200, and the corpus pins the colloquial reading.
     const standard = fc
       .integer({ min: 1_000_000, max: 999_999_999 })
       .filter((n) => n % 1_000_000 === 0 || n % 1_000_000 >= 1000);
-    fc.assert(
+    await fc.assert(
       fc.property(standard, (n) => {
         const phrase = `pague ${spellMillions(n)} de luz`;
         expect(parseAmount(phrase)?.value, phrase).toBe(n);
@@ -109,8 +109,8 @@ describe('numbers written the Argentine way', () => {
 });
 
 describe('approximations', () => {
-  it('"y pico" never returns an exact value', () => {
-    fc.assert(
+  it('"y pico" never returns an exact value', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 5000 }), fc.constantFrom('lucas', 'mil', 'palos'), (n, scale) => {
         const r = parseAmount(`me salio ${n} ${scale} y pico`);
         expect(r).not.toBeNull();
@@ -122,8 +122,8 @@ describe('approximations', () => {
 });
 
 describe('arbitrary input', () => {
-  it('never throws, and a value is always finite', () => {
-    fc.assert(
+  it('never throws, and a value is always finite', async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: 'grapheme', maxLength: 80 }), (text) => {
         const r = parseAmount(text);
         if (r && r.value !== null) expect(Number.isFinite(r.value)).toBe(true);
@@ -139,8 +139,8 @@ describe('arbitrary input', () => {
     }
   });
 
-  it('normalize is idempotent', () => {
-    fc.assert(
+  it('normalize is idempotent', async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: 'grapheme' }), (s) => {
         expect(normalize(normalize(s))).toBe(normalize(s));
       }),

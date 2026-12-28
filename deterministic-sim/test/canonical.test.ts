@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CanonicalJsonError, canonicalJson } from '../src/index.ts';
 
@@ -29,8 +29,8 @@ describe('canonicalJson', () => {
     expect(canonicalJson({ '\u{1f600}': 1, '': 2, a: 3, B: 4 })).toBe('{"B":4,"a":3,"\u{1f600}":1,"":2}');
   });
 
-  it('gives the same text whatever the key order (property)', () => {
-    fc.assert(fc.property(fc.jsonValue(), (value) => canonicalJson(reversed(value)) === canonicalJson(value)), { numRuns: 300 });
+  it('gives the same text whatever the key order (property)', async () => {
+    await fc.assert(fc.property(fc.jsonValue(), (value) => canonicalJson(reversed(value)) === canonicalJson(value)), { numRuns: 300 });
   });
 
   it('keeps a "__proto__" key as data, in either key order', () => {
@@ -39,8 +39,8 @@ describe('canonicalJson', () => {
     expect(canonicalJson(reversed(value))).toBe('{"__proto__":{"a":1},"b":2}');
   });
 
-  it('round-trips through JSON.parse to the same text (property)', () => {
-    fc.assert(fc.property(fc.jsonValue(), (value) => canonicalJson(JSON.parse(canonicalJson(value))) === canonicalJson(value)), {
+  it('round-trips through JSON.parse to the same text (property)', async () => {
+    await fc.assert(fc.property(fc.jsonValue(), (value) => canonicalJson(JSON.parse(canonicalJson(value))) === canonicalJson(value)), {
       numRuns: 300,
     });
   });
