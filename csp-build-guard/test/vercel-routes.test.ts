@@ -99,6 +99,7 @@ describe('the routes of a Build Output', () => {
 
   it('does not count a route for another method', () => {
     expect(check([{ src: '/.*', methods: ['POST'], headers: send, continue: true }])).toEqual(missing);
+    expect(check([{ src: '/.*', methods: ['HEAD', 'OPTIONS'], headers: send, continue: true }])).toEqual(missing);
     expect(check([{ src: '/.*', methods: ['GET', 'HEAD'], headers: send, continue: true }])).toEqual([]);
   });
 
@@ -107,12 +108,20 @@ describe('the routes of a Build Output', () => {
     expect(check([{ src: '/', dest: '/index.html' }, { src: '/.*', headers: send, continue: true }])).toEqual(missing);
     expect(check([{ src: '/.*', headers: { 'X-A': '1' }, continue: true }, { src: '/.*', headers: send }])).toEqual([]);
     expect(check([{ src: '/other', headers: { 'X-A': '1' } }, { src: '/.*', headers: send }])).toEqual([]);
+    // The second policy is never sent, so it is no conflict.
+    expect(check([{ src: '/.*', headers: send }, { src: '/.*', headers: { [CSP]: OTHER }, continue: true }])).toEqual([]);
   });
 
   it('reads the hit phase after a match with no continue, which ends its own phase only', () => {
     expect(check([{ src: '/.*', headers: { 'X-A': '1' } }, { handle: 'hit' }, { src: '/.*', headers: send, continue: true }])).toEqual([]);
     const both = check([{ src: '/.*', headers: send }, { handle: 'hit' }, { src: '/.*', headers: { [CSP]: OTHER }, continue: true }]);
     expect(both).toEqual([expect.stringContaining('2 rules set Content-Security-Policy')]);
+  });
+
+  it('is content with one form of a folder, since a route may redirect the other', () => {
+    const routes = [{ src: '^/blog/$', status: 308, headers: { Location: '/blog' } }, { src: '^/blog$', headers: send, continue: true }];
+    const report = guard({ 'config.json': JSON.stringify({ version: 3, routes }), 'static/blog/index.html': '<p>x</p>' }, { csp: { from: 'vercel-output' }, policy });
+    expect(messages(report, 'policy')).toEqual([]);
   });
 
   it('refuses a condition only where it could decide the headers of a page', () => {
@@ -133,6 +142,10 @@ describe('an ordinary build with the two files of a Build Output', () => {
     expect(report.pages).toBe(3);
     expect(messages(report, 'inline-hashes').join('\n')).toContain('index.html');
     expect(report.ok).toBe(false);
+  });
+
+  it('is not a Build Output because a deeper folder is called static', () => {
+    expect(guard({ ...added, 'blog/static/x.html': inline }, config).pages).toBe(2);
   });
 
   it('is still a Build Output when the only other pages are fallbacks in functions/', () => {
