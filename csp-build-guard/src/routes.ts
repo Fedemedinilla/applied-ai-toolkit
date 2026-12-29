@@ -4,6 +4,7 @@
  * `_headers` file. Each reader returns every rule whose pattern matches the page, so a caller can
  * tell one matching rule from two.
  */
+import type { FolderUrls } from './site.ts';
 
 export interface HeaderRule {
   /** Where the rule came from, for reports: the file and the rule's pattern. */
@@ -20,8 +21,8 @@ export interface HeaderRule {
 /**
  * Converts a vercel.json `source` (path-to-regexp syntax) into a RegExp. Supports the subset that
  * shows up in vercel.json files: literal segments, `(regex)` groups, and `:name` parameters with an
- * optional `(regex)` and a `?`, `*` or `+` modifier. Matching is whole-path, case-insensitive, with
- * an optional trailing slash, which are path-to-regexp's defaults. Anything else throws, so a rule
+ * optional `(regex)` and a `?`, `*` or `+` modifier. Matching is whole-path and case-insensitive. The
+ * last slash counts, as in Vercel, so `/blog` does not match `/blog/`. Anything else throws, so a rule
  * the guard cannot read is a configuration error instead of a rule that silently never matches.
  */
 export function vercelSourceToRegExp(source: string): RegExp {
@@ -67,10 +68,11 @@ export function vercelSourceToRegExp(source: string): RegExp {
       i++;
     }
   }
-  return new RegExp(`^${out}\\/?$`, 'i');
+  return new RegExp(`^${out}$`, 'i');
 }
 
 interface VercelJson {
+  trailingSlash?: unknown;
   headers?: Array<{ source?: unknown; headers?: Array<{ key?: unknown; value?: unknown }>; has?: unknown; missing?: unknown }>;
 }
 
@@ -90,6 +92,14 @@ export function vercelJsonRules(json: unknown, file: string): HeaderRule[] {
       headers: (rule.headers ?? []).map(({ key, value }) => [String(key).toLowerCase(), String(value)] as const),
     };
   });
+}
+
+/** The folder URLs a host with this vercel.json serves: it redirects one form to the other, or serves both. */
+export function vercelJsonFolders(json: unknown, file: string): FolderUrls {
+  const slash = (json as VercelJson | null)?.trailingSlash;
+  if (slash === undefined) return 'both';
+  if (typeof slash !== 'boolean') throw new Error(`${file}: "trailingSlash" must be true or false`);
+  return slash ? 'slash' : 'no-slash';
 }
 
 interface BuildOutputConfig {
@@ -162,9 +172,14 @@ export function netlifyHeadersRules(text: string, file: string): HeaderRule[] {
 /**
  * The values of one header from every rule that matches any of the page's URL forms. An index page
  * is asked for by its folder ("/", "/blog/"), so when no rule covers a folder form the page has none:
- * a rule for "/index.html" alone sends nothing with "/".
+ * a rule for "/index.html" alone sends nothing with "/". With `both`, each folder form needs one.
  */
-export function headerValues(rules: readonly HeaderRule[], urlPaths: readonly string[], name: string): Array<{ origin: string; value: string }> {
+export function headerValues(
+  rules: readonly HeaderRule[],
+  urlPaths: readonly string[],
+  name: string,
+  folderUrls: FolderUrls = 'either',
+): Array<{ origin: string; value: string }> {
   // Each URL form is a request of its own, so a final rule ends its phase for that form only.
   const read = (path: string) => {
     const matching = rules.filter((rule) => rule.matches(path));
@@ -174,9 +189,14 @@ export function headerValues(rules: readonly HeaderRule[], urlPaths: readonly st
       return last === -1 ? phase : phase.slice(0, last + 1);
     });
   };
-  const valuesFor = (paths: readonly string[]) =>
-    [...new Set(paths.flatMap(read))]
-      .flatMap((rule) => rule.headers.filter(([key]) => key === name).map(([, value]) => ({ origin: rule.origin, value })));
+  const valuesOf = (list: readonly HeaderRule[]) =>
+    list.flatMap((rule) => rule.headers.filter(([key]) => key === name).map(([, value]) => ({ origin: rule.origin, value })));
   const folders = urlPaths.filter((p) => !p.endsWith('/index.html'));
-  return folders.length > 0 && valuesFor(folders).length === 0 ? [] : valuesFor(urlPaths);
+  const covered = folders.filter((p) => valuesOf(read(p)).length > 0).length;
+  const isIndex = folders.length < urlPaths.length;
+  if (folders.length > 0 && covered < (isIndex && folderUrls === 'both' ? folders.length : 1)) return [];
+  const all = valuesOf([...new Set(urlPaths.flatMap(read))]);
+  // Two rules that send the same value, each to its own URL form, meet on no request.
+  const meet = urlPaths.some((p) => valuesOf(read(p)).length > 1);
+  return !meet && new Set(all.map((v) => v.value)).size === 1 ? all.slice(0, 1) : all;
 }
