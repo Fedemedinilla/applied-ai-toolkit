@@ -2,7 +2,7 @@ import type { GuardConfig } from './config.ts';
 import type { Policy } from './csp.ts';
 import type { PageParts } from './html.ts';
 import type { HeaderRule } from './routes.ts';
-import type { Site } from './site.ts';
+import type { FolderUrls, Site } from './site.ts';
 
 export type CheckId = 'inline-hashes' | 'policy' | 'headers' | 'secrets' | 'lookbehind' | 'js-budget';
 export type Status = 'pass' | 'fail' | 'skip';
@@ -49,6 +49,8 @@ export interface Context {
   readonly pages: readonly Page[];
   /** Header rules when the CSP source is a headers file; null for meta and literal. */
   readonly headerRules: readonly HeaderRule[] | null;
+  /** The URLs that host serves a folder at, so that each one is asked for its headers. */
+  readonly folderUrls: FolderUrls;
   readonly env: Readonly<Record<string, string | undefined>>;
 }
 

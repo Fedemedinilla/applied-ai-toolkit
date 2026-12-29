@@ -75,18 +75,24 @@ export function openSite(dir: string, basePath: string, exclude: readonly string
 }
 
 /**
- * The URL paths a page can be requested at. "blog/index.html" is "/blog/index.html", "/blog/" and
- * "/blog"; "about.html" is also "/about" (clean URLs). Header rules are matched against all of them.
+ * The URLs a host serves a folder's index page at, "/blog/" and "/blog". `both`: each of them, so each needs its headers.
+ * `slash` or `no-slash`: that one, and the other redirects to it. `either`: the guard cannot tell, and one is enough.
  */
-export function urlPathsForPage(site: Site, page: string): string[] {
+export type FolderUrls = 'both' | 'slash' | 'no-slash' | 'either';
+
+/**
+ * The URL paths a page can be requested at. "blog/index.html" is "/blog/index.html", "/blog/" and
+ * "/blog"; "about.html" is also "/about" (clean URLs), or "/about/" on a host that adds the slash.
+ * Header rules are matched against all of them.
+ */
+export function urlPathsForPage(site: Site, page: string, folderUrls: FolderUrls = 'either'): string[] {
   const full = `${site.basePath}/${page}`;
-  const paths = [full];
   if (page === 'index.html' || page.endsWith('/index.html')) {
     const folder = full.slice(0, -'index.html'.length);
-    paths.push(folder);
-    if (folder.length > 1) paths.push(folder.slice(0, -1));
-  } else if (page.endsWith('.html')) paths.push(full.slice(0, -'.html'.length));
-  return paths;
+    if (folder === '/') return [full, folder];
+    return [full, ...(folderUrls === 'no-slash' ? [] : [folder]), ...(folderUrls === 'slash' ? [] : [folder.slice(0, -1)])];
+  }
+  return page.endsWith('.html') ? [full, `${full.slice(0, -'.html'.length)}${folderUrls === 'slash' ? '/' : ''}`] : [full];
 }
 
 export type Resolved =

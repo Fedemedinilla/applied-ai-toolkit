@@ -16,7 +16,7 @@ export function checkHeaders(ctx: Context): CheckResult {
   const problems: Array<{ page: string; message: string }> = [];
   for (const page of ctx.pages) {
     for (const [name, value] of Object.entries(expected)) {
-      const found = headerValues(ctx.headerRules, page.urlPaths, name.toLowerCase());
+      const found = headerValues(ctx.headerRules, page.urlPaths, name.toLowerCase(), ctx.folderUrls);
       if (found.length === 0) problems.push({ page: page.display, message: `missing ${name}: ${value}` });
       else if (found.length > 1) problems.push({ page: page.display, message: `${found.length} rules set ${name} (${found.map((f) => f.origin).join('; ')})` });
       else if (found[0]?.value !== value) problems.push({ page: page.display, message: `${name} is "${found[0]?.value}", expected "${value}"` });

@@ -5,9 +5,9 @@ import { buildOutputRules, headerValues, netlifyHeadersRules, vercelJsonRules, v
 describe('vercelSourceToRegExp', () => {
   it.each([
     ['/(.*)', ['/', '/a', '/a/b/'], []],
-    ['/blog/:slug', ['/blog/x', '/blog/x/'], ['/blog', '/blog/x/y']],
+    ['/blog/:slug', ['/blog/x'], ['/blog', '/blog/x/', '/blog/x/y']],
     ['/blog/:slug?', ['/blog', '/blog/x'], ['/blog/x/y']],
-    ['/docs/:path*', ['/docs', '/docs/', '/docs/a/b'], ['/docsx']],
+    ['/docs/:path*', ['/docs', '/docs/a/b'], ['/docs/', '/docs/a/', '/docsx']],
     ['/docs/:path+', ['/docs/a', '/docs/a/b'], ['/docs', '/docs/']],
     ['/post/:id(\\d+)', ['/post/12'], ['/post/ab']],
     ['/((?!api/).*)', ['/', '/about'], ['/api/x']],
