@@ -11,7 +11,7 @@ export interface Site {
   readonly dir: string;
   /** Where the served files are: --dir itself, or its static/ folder for a Vercel Build Output. */
   readonly staticRoot: string;
-  /** True when --dir is a Vercel Build Output folder (config.json with a version, and static/). */
+  /** True when --dir is a Vercel Build Output folder (config.json with a version, static/, and no page outside static/ and functions/). */
   readonly buildOutput: boolean;
   readonly basePath: string;
   /** HTML pages, as paths relative to the static root with forward slashes, sorted. */
@@ -60,6 +60,8 @@ export function openSite(dir: string, basePath: string, exclude: readonly string
       buildOutput = false;
     }
   }
+  // A Build Output keeps its pages in static/, and prerendered fallbacks in functions/. Any other page means an ordinary build.
+  if (buildOutput && listFiles(root).some((p) => p.endsWith('.html') && !/^(?:static|functions)\//.test(p))) buildOutput = false;
   const staticRoot = buildOutput ? join(root, 'static') : root;
   const html = listFiles(staticRoot).filter((p) => p.endsWith('.html'));
   const pages = html.filter((p) => !matchesAny(p, exclude));
