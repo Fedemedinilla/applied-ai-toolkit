@@ -39,8 +39,8 @@ describe('header rules', () => {
     expect(() => vercelJsonRules({ headers: [{ source: '/(.*)', has: [{ type: 'host', value: 'x' }], headers: [] }] }, 'vercel.json')).toThrow(/has/);
   });
 
-  it('reads Build Output routes with headers, anchoring src and skipping handle phases', () => {
-    const rules = buildOutputRules({ routes: [{ src: '/a', headers: { 'X-A': '1' } }, { handle: 'filesystem' }, { src: '^/(.*)$', headers: { 'X-B': '2' } }, { src: '/.*', dest: '/_render' }] }, 'config.json');
+  it('reads Build Output routes with headers, anchoring src and skipping the phases a static file never reaches', () => {
+    const rules = buildOutputRules({ routes: [{ src: '/a', headers: { 'X-A': '1' } }, { src: '^/(.*)$', headers: { 'X-B': '2' }, continue: true }, { handle: 'filesystem' }, { src: '^/(.*)$', headers: { 'X-C': '3' } }, { src: '/.*', dest: '/_render' }] }, 'config.json');
     expect(rules).toHaveLength(2);
     expect(headerValues(rules, ['/a'], 'x-a')).toHaveLength(1);
     expect(headerValues(rules, ['/ab'], 'x-a')).toHaveLength(0);
