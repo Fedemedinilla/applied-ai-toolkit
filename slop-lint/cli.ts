@@ -6,6 +6,7 @@
 // short text with no mark of a mail, and cover-letter otherwise (autoGenre in src/genres.ts).
 // --previous names the earlier message of a follow-up; SEG-03 compares the text with it.
 // A file ending in .md is read as Markdown unless --format says otherwise; anything else, stdin included, as text.
+// After -- every argument is a file, so a file named like an option can be linted: slop-lint --lang en -- *.md.
 // With several files, each one's findings are followed by its own summary line, prefixed with its name.
 // --sarif prints one SARIF 2.1.0 log for every file instead; --sarif-uri names stdin in it ("stdin" by default).
 // slop-lint.config.json is looked for from the working directory upward, up to the repository root; --config names
@@ -24,7 +25,7 @@ import { artifactUri, toSarif } from './src/sarif.ts';
 import type { Finding, Format, Genre, Lang, LintOptions, LintResult, Rule, Variety } from './src/types.ts';
 
 const USAGE =
-  'usage: slop-lint <file|-> [file...] --lang en|es [--format text|markdown] [--genre g|auto] [--variety rioplatense|neutral] [--previous file] [--json | --sarif [--sarif-uri uri]] [--anchors a,b,c] [--config file | --no-config]\n' +
+  'usage: slop-lint <file|-> [file...] --lang en|es [--format text|markdown] [--genre g|auto] [--variety rioplatense|neutral] [--previous file] [--json | --sarif [--sarif-uri uri]] [--anchors a,b,c] [--config file | --no-config] [-- file...]\n' +
   '       slop-lint --list-rules [--json] [--genre g] [file] [--config file | --no-config]';
 
 interface Args {
@@ -62,6 +63,10 @@ function parseArgs(argv: readonly string[]): Args | string {
   let listRules = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] ?? '';
+    if (arg === '--') {
+      files.push(...argv.slice(i + 1));
+      break;
+    }
     if (arg === '--json') json = true;
     else if (arg === '--sarif') sarif = true;
     else if (arg === '--sarif-uri') sarifUri = argv[++i] ?? '';
@@ -202,8 +207,10 @@ function listRules(settings: Settings, configFile: string | null, json: boolean)
 
 function main(): number {
   const argv = process.argv.slice(2);
-  // Help wins over everything else on the line, as in most CLIs, and is not a usage error.
-  if (argv.includes('--help') || argv.includes('-h')) {
+  // Help wins over every other option, as in most CLIs, and is not a usage error. After -- it is a file name.
+  const end = argv.indexOf('--');
+  const options = end === -1 ? argv : argv.slice(0, end);
+  if (options.includes('--help') || options.includes('-h')) {
     process.stdout.write(`${USAGE}\n`);
     return 0;
   }

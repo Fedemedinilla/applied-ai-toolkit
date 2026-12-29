@@ -60,7 +60,7 @@ Input is plain text by default, the way a portal's text field receives it. A fil
 
 Two habits for files that someone else wrote:
 
-- **Start a glob with `./`.** The shell passes the name of a file as it is, so with `*.md` a file named `--config=notes.md` is an option and its neighbour becomes the config. `./*.md` makes every name a path. The action does this on its own.
+- **Put `--` before a glob.** The shell passes the name of a file as it is, so with `*.md` a file named `--config=notes.md` is an option and its neighbour becomes the config. In `slop-lint --lang en -- *.md` every argument after `--` is a file. `-` is still standard input there. A glob that starts with `./` does the same in any version, and the action does that on its own.
 - **The output quotes the file and stays text.** Control characters, the marks that reorder text and the `[` of `##[` are printed as `\u` escapes, in every format and on stderr, and a name that opens with `::` gets `./` in front. An escape sequence in a document cannot erase the findings above it on a terminal, and a line of it cannot be a GitHub workflow command in a job log.
 
 From code, `lint` is a pure function:
@@ -478,7 +478,7 @@ A rule can hold alternatives whose source is weaker than its own, reported at a 
 
 ## What the tests cover
 
-On 2026-12-22, `npx vitest run slop-lint` ran 858 tests in 38 files, all offline and without an API key:
+On 2026-12-29, `npx vitest run slop-lint` ran 874 tests in 39 files, all offline and without an API key:
 
 - `rules.test.ts`: catalog integrity (unique ids, every regex compiles with `giu` and with its flags, no `i` on FMT-03 and FMT-04, a pattern per declared language, level 1 only for high or disqualifying rules, a source and section on every rule, its own source and a lower severity for a rule's weaker alternatives, one structural check per structural rule, every id listed in this README), and the positive and near-miss example of every rule.
 - `lint.test.ts`: the shared Tier 2 budget and the no-repeat rule, Tier 3 words with and without anchors, caller anchors, overlap resolution, quote exemption and stray quote marks, closers by position, language filtering, the Unicode boundary, offsets, line and column, score weights, disqualification, purity, empty input, and the structural checks (register mixing, em dash and raya budgets, opening signs per sentence, openers at every sentence start).
@@ -492,6 +492,7 @@ On 2026-12-22, `npx vitest run slop-lint` ran 858 tests in 38 files, all offline
 - `widenings.test.ts`: the REG-02 and LEX-04 phrases added in 0.2.0, in every genre, with the Tier 2 budget they spend and the severity they are reported at, the hits inside X they never swallow, the noun "matters" they leave alone, line breaks between their words and "encantaría" without its accent or in NFD.
 - `markdown.test.ts`: the masked copy keeps length and newlines; code blocks, inline code, tables, comments, link URLs and markers are masked; findings point into the original file; FMT-01 is skipped and the other rules still fire; list items do not merge into one sentence; EST-10 scope; inline code as an anchor; the three directives; text mode unchanged.
 - `cli.test.ts`: exit codes 0, 1 and 2, `--help` and `-h` on stdout with exit 0, text and JSON output, stdin, `--anchors`, `--format` and the `.md` default, several files with one summary line each.
+- `cli-double-dash.test.ts`: files named like an option after `--`, the options before it, standard input after it, `--list-rules` and SARIF with it, and `--` with no file.
 - `output-regression.test.ts`: the text and JSON output for one file and for two, and the SARIF output for two, byte for byte against `test/golden/`, on a fixture with accents, emoji and a ZWJ sequence.
 - `sarif.test.ts`: the level mapping for every level and severity, `helpUri` from the source references, uri normalization (`./`, absolute paths, Windows separators and drives, percent-encoding, the paths it refuses), code point columns on the multibyte fixture, regions across a line break, the log against a zod schema of what code scanning requires (`sarif-schema.ts`), clean input, several files, the same file given twice, determinism, and fingerprints that survive moved lines and columns, tell repeated matches apart, and count them again from 0 in each file.
 - `wikipedia-source.test.ts`: the help link of every rule that cites Wikipedia's list of signs of AI writing opens the list itself, not the article about it, in the catalog and in SARIF. ORT-05 names its section and says Wikipedia now files it as a historical indicator.
