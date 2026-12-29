@@ -11,6 +11,10 @@ export interface HeaderRule {
   readonly matches: (urlPath: string) => boolean;
   /** Header names lowercased, values as written. */
   readonly headers: ReadonlyArray<readonly [string, string]>;
+  /** A Build Output route without `continue`: when it matches a path, no later rule of its phase is read for that path. */
+  readonly final?: boolean;
+  /** A Build Output route after `handle: hit`, a phase that runs for a file that was found, whatever ended the first phase. */
+  readonly hit?: boolean;
 }
 
 /**
@@ -89,11 +93,11 @@ export function vercelJsonRules(json: unknown, file: string): HeaderRule[] {
 }
 
 interface BuildOutputConfig {
-  routes?: Array<{ src?: unknown; headers?: Record<string, unknown>; handle?: unknown; has?: unknown; missing?: unknown }>;
+  routes?: Array<{ src?: unknown; headers?: Record<string, unknown>; handle?: unknown; has?: unknown; missing?: unknown; methods?: unknown; continue?: unknown }>;
 }
 
 /**
- * The routes with `headers` of a Vercel Build Output `config.json` (version 3). `src` is a regular
+ * The routes of a Vercel Build Output `config.json` (version 3) that Vercel reads for a page. `src` is a regular
  * expression; it is anchored at both ends here when it is not already, and matched
  * case-insensitively, which can only make more rules match.
  */
@@ -101,10 +105,17 @@ export function buildOutputRules(json: unknown, file: string): HeaderRule[] {
   const routes = (json as BuildOutputConfig | null)?.routes ?? [];
   if (!Array.isArray(routes)) throw new Error(`${file}: "routes" must be an array`);
   const rules: HeaderRule[] = [];
+  // A page is a file in static/, so it gets the routes before the first handle and those of the "hit" phase.
+  let phase: unknown;
   routes.forEach((route, index) => {
-    if (route.handle !== undefined || route.headers === undefined) return;
+    if (route.handle !== undefined) phase = route.handle;
+    if (route.handle !== undefined || (phase !== undefined && phase !== 'hit')) return;
+    if (Array.isArray(route.methods) && !route.methods.includes('GET')) return;
+    const conditional = route.has !== undefined || route.missing !== undefined;
+    // Without headers a route only matters because it can end its phase, and a conditional one may not match.
+    if (route.headers === undefined && (typeof route.src !== 'string' || conditional || route.continue === true)) return;
     if (typeof route.src !== 'string') throw new Error(`${file}: routes[${index}].src must be a string`);
-    if (route.has !== undefined || route.missing !== undefined) {
+    if (conditional) {
       throw new Error(`${file}: routes[${index}] (${route.src}) has "has" or "missing" conditions, which this guard does not evaluate`);
     }
     const anchored = `${route.src.startsWith('^') ? '' : '^'}${route.src}${route.src.endsWith('$') ? '' : '$'}`;
@@ -112,7 +123,9 @@ export function buildOutputRules(json: unknown, file: string): HeaderRule[] {
     rules.push({
       origin: `${file} routes[${index}] ${route.src}`,
       matches: (path) => re.test(path),
-      headers: Object.entries(route.headers).map(([key, value]) => [key.toLowerCase(), String(value)] as const),
+      final: route.continue !== true,
+      hit: phase === 'hit',
+      headers: Object.entries(route.headers ?? {}).map(([key, value]) => [key.toLowerCase(), String(value)] as const),
     });
   });
   return rules;
@@ -152,9 +165,17 @@ export function netlifyHeadersRules(text: string, file: string): HeaderRule[] {
  * a rule for "/index.html" alone sends nothing with "/".
  */
 export function headerValues(rules: readonly HeaderRule[], urlPaths: readonly string[], name: string): Array<{ origin: string; value: string }> {
+  // Each URL form is a request of its own, so a final rule ends its phase for that form only.
+  const read = (path: string) => {
+    const matching = rules.filter((rule) => rule.matches(path));
+    return [false, true].flatMap((hit) => {
+      const phase = matching.filter((rule) => (rule.hit ?? false) === hit);
+      const last = phase.findIndex((rule) => rule.final === true);
+      return last === -1 ? phase : phase.slice(0, last + 1);
+    });
+  };
   const valuesFor = (paths: readonly string[]) =>
-    rules
-      .filter((rule) => paths.some((p) => rule.matches(p)))
+    [...new Set(paths.flatMap(read))]
       .flatMap((rule) => rule.headers.filter(([key]) => key === name).map(([, value]) => ({ origin: rule.origin, value })));
   const folders = urlPaths.filter((p) => !p.endsWith('/index.html'));
   return folders.length > 0 && valuesFor(folders).length === 0 ? [] : valuesFor(urlPaths);
