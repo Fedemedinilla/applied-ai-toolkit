@@ -46,7 +46,9 @@ describe('-- on the command line', () => {
 
   it('names the file in the SARIF log and takes one for --list-rules', () => {
     expect(run(['--lang', 'en', '--sarif', '--', '--unknown.md']).stdout).toContain('"uri": "--unknown.md"');
-    expect(run(['--list-rules', '--', '--unknown.md']).status).toBe(0);
+    // The override applies only if the name after -- is the file whose rules are listed.
+    writeFileSync(join(dir, 'rules.json'), JSON.stringify({ overrides: [{ files: ['--unknown.md'], ruleSettings: { 'LEX-03': 'off' } }] }));
+    expect(run(['--list-rules', '--config', 'rules.json', '--', '--unknown.md']).stdout).toContain('1 off (LEX-03)');
   });
 
   it('is a usage error with no file after it, and none before', () => {
