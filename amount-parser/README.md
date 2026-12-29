@@ -107,7 +107,7 @@ The two source versions of the corpus did not disagree. The earlier 126 phrases 
 | `test/numbers.test.ts` | `parseNumber` on separators, including the dot as a decimal point ("1.5", "250000.00") |
 | `test/spans.test.ts` | Roles and offsets for each kind of result, and that every span is a slice of the input |
 | `test/limits.test.ts` | The known limits below, pinned as they behave today |
-| `test/security-parse-time.test.ts` | Four texts of 80,000 to 168,000 characters, each in under a second of CPU; before 2026-12-27 they took from 5 to 43 s |
+| `test/security-parse-time.test.ts` | Four texts of 80,000 to 168,000 characters, which before 2026-12-27 took from 5 to 43 s: each takes less than 24 times the CPU of one eight times shorter, so the time grows with the length and not with its square |
 | `test/package.test.ts` | The CLI on stdin and arguments, with one set of keys for every answer; `src/` imports only its own files (static, side-effect and dynamic imports), uses no Node API and no regex lookbehind, for Safari before 16.4 |
 
 All the tests run offline.
