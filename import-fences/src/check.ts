@@ -3,7 +3,7 @@ import { isBuiltin } from 'node:module';
 import { posix } from 'node:path';
 import type ts from 'typescript';
 import type { FencesConfig, RuleConfig } from './config.ts';
-import { moduleRefs, namesOf, parse, reexports, stringsContaining, type ModuleRef } from './extract.ts';
+import { isCodeFile, moduleRefs, namesOf, parse, reexports, stringsContaining, syntaxError, type ModuleRef } from './extract.ts';
 import type { FileSource } from './files.ts';
 import { globMatcher } from './glob.ts';
 
@@ -17,7 +17,8 @@ export type RuleId =
   | 'relative-extension'
   | 'dynamic-import'
   | 'stale-allow'
-  | 'empty-group';
+  | 'empty-group'
+  | 'unparsed-file';
 
 export interface Violation {
   /** Path relative to the root, or the config label for empty-group and stale-allow on a missing file. */
@@ -177,6 +178,7 @@ function list(paths: readonly string[]): string {
 
 export function check(config: FencesConfig, files: FileSource, configLabel = 'import-fences config'): CheckResult {
   const all = files.list();
+  const violations: Violation[] = [];
   const parsed = new Map<string, Parsed>();
   const get = (path: string): Parsed | null => {
     const cached = parsed.get(path);
@@ -186,6 +188,13 @@ export function check(config: FencesConfig, files: FileSource, configLabel = 'im
     const source = parse(path, content);
     const entry = { source, refs: moduleRefs(source) };
     parsed.set(path, entry);
+    // Reported here, once per file: whatever rule asked for it would judge what is left of it. The walk also reaches a .css or
+    // a .json, which is not TypeScript's to parse.
+    const error = isCodeFile(path) ? syntaxError(source) : null;
+    if (error !== null) {
+      const { line, column, text } = error;
+      violations.push({ file: path, line, column, rule: 'unparsed-file', reason: `TypeScript cannot parse this file (${text}), so an import in it may go unseen` });
+    }
     return entry;
   };
 
@@ -199,7 +208,6 @@ export function check(config: FencesConfig, files: FileSource, configLabel = 'im
     );
   }
 
-  const violations: Violation[] = [];
   for (const [name, group] of Object.entries(config.groups)) {
     if (!group.allowEmpty && members.get(name)?.length === 0) {
       violations.push({

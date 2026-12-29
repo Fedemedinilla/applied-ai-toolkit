@@ -47,7 +47,7 @@ describe('a source saved as UTF-16', () => {
     const cut = Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from(crossing, 'utf16le').swap16(), Buffer.from([0x00])]);
     const root = tree({ 'server/db.ts': '', 'web/a.ts': cut });
     const config = parseConfig({ groups: { web }, rules: [{ rule: 'forbidden-import', group: 'web', paths: ['server/**'] }] });
-    expect(places(check(config, diskSource(root)).violations)).toEqual(['web/a.ts:1 forbidden-import']);
+    expect(places(check(config, diskSource(root)).violations)).toEqual(['web/a.ts:1 unparsed-file', 'web/a.ts:1 forbidden-import']);
   });
 });
 

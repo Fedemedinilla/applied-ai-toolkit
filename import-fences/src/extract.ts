@@ -78,8 +78,9 @@ function lineStarts(file: ts.SourceFile): readonly number[] {
   return starts;
 }
 
-function position(file: ts.SourceFile, node: ts.Node): { line: number; column: number } {
-  const offset = node.getStart(file);
+const position = (file: ts.SourceFile, node: ts.Node) => positionAt(file, node.getStart(file));
+
+function positionAt(file: ts.SourceFile, offset: number): { line: number; column: number } {
   const starts = lineStarts(file);
   let low = 0;
   let high = starts.length - 1;
@@ -91,6 +92,20 @@ function position(file: ts.SourceFile, node: ts.Node): { line: number; column: n
   // A byte order mark is not a column an editor shows.
   const bom = low === 0 && file.text.startsWith('﻿') ? 1 : 0;
   return { line: low + 1, column: offset - (starts[low] ?? 0) - bom + 1 };
+}
+
+/**
+ * The first syntax error of a file, or null when TypeScript parsed all of it. After an error the parser guesses, and an import
+ * can end up inside a string or be left out. `parseDiagnostics` is not in TypeScript's public types. The public ways to the same
+ * list parse the file again or build a program for it. The version is pinned, and a release without the field stops the run
+ * here instead of passing every file.
+ */
+export function syntaxError(file: ts.SourceFile): Located | null {
+  const { parseDiagnostics } = file as ts.SourceFile & { parseDiagnostics?: readonly ts.DiagnosticWithLocation[] };
+  if (parseDiagnostics === undefined) throw new Error(`TypeScript ${ts.version} does not say whether it could parse a file`);
+  const [first] = parseDiagnostics;
+  if (first === undefined) return null;
+  return { ...positionAt(file, first.start), text: ts.flattenDiagnosticMessageText(first.messageText, ' ').replace(/\.$/, '') };
 }
 
 function excerpt(file: ts.SourceFile, node: ts.Node): string {

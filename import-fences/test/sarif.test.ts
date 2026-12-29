@@ -98,7 +98,7 @@ const regionOf = (r: Result) => r.locations[0]?.physicalLocation.region;
 const fingerprintOf = (r: Result) => r.partialFingerprints[FINGERPRINT_KEY];
 const place = (r: Result) => `${uriOf(r)}:${regionOf(r)?.startLine ?? 0}:${regionOf(r)?.startColumn ?? 0} ${r.ruleId}`;
 
-const ALL_RULES: RuleId[] = ['forbidden-import', 'unresolved-import', 'single-importer', 'no-reexport', 'single-reader', 'single-string', 'relative-extension', 'dynamic-import', 'stale-allow', 'empty-group'];
+const ALL_RULES: RuleId[] = ['forbidden-import', 'unresolved-import', 'single-importer', 'no-reexport', 'single-reader', 'single-string', 'relative-extension', 'dynamic-import', 'stale-allow', 'empty-group', 'unparsed-file'];
 
 describe('--sarif', () => {
   it('a clean tree is a valid log with every rule, no result, and exit 0', () => {
