@@ -75,6 +75,11 @@ export const RULES: Readonly<Record<RuleId, RuleText>> = {
     short: 'A group of the config matches no file',
     full: 'A group that matches no file leaves its rules checking nothing, which is what a renamed folder does. Set allowEmpty on a group kept for code that does not exist yet.',
   },
+  'unparsed-file': {
+    name: 'UnparsedFile',
+    short: 'A file a rule reads has a syntax error',
+    full: 'After a syntax error the parser guesses the rest of the file, and an import can be lost. The place is the first error. Fix it, or take the file out of the groups and the imports that reach it.',
+  },
 };
 
 const RULE_IDS = Object.keys(RULES) as RuleId[];
