@@ -55,7 +55,7 @@ A major PR gets the same steps plus the package's migration guide, and the READM
 The `audit` job in [.github/workflows/quality.yml](.github/workflows/quality.yml) runs once per lockfile, for the root and for `docs-site/`, weekly and by hand:
 
 - **The gate** is `npm audit --omit=dev --audit-level=low`, read by `test/maintenance/audit-gate.ts`. Any advisory of any severity against a runtime dependency fails the job. Those are the packages the libraries and apps ship or run with. The one way past it is an exception in the folder's `audit-exceptions.json`, described below.
-- **The report** is the full `npm audit`, dev dependencies included. It never fails the job and is uploaded as the `npm-audit-root` and `npm-audit-docs-site` artifacts, in JSON and in text. Read it after each run. On 2026-12-24, with the overrides below, it found 0 vulnerabilities in both lockfiles.
+- **The report** is the full `npm audit`, dev dependencies included. It never fails the job and is uploaded as the `npm-audit-root` and `npm-audit-docs-site` artifacts, in JSON and in text. Read it after each run. On 2026-12-30, with the overrides below, it found 0 vulnerabilities in both lockfiles.
 
 The same two commands run locally from the root and from `docs-site/`:
 
@@ -74,7 +74,7 @@ When the fixed version is outside the range a dependency declares, Dependabot's 
 
 | `package.json` | Override | Why | Remove it when |
 |---|---|---|---|
-| root | `minimatch` 11.0.15 under `@stryker-mutator/core` | Stryker 10.1.1 asks for `~10.2.4`, and the advisories cover up to 11.0.9 | Stryker asks for `minimatch` 11.0.10 or later |
+| root | `minimatch` 11.0.25 under `@stryker-mutator/core` | Stryker 10.2.0 asks for `~10.2.4`, and so does 10.3.0. The advisories cover up to 11.0.24 | Stryker asks for `minimatch` 11.0.25 or later |
 | root | `qs` 6.17.1 under `typed-rest-client`, which Stryker brings | typed-rest-client 2.3.1 asks for 6.15.1, and the advisories cover up to 6.16.0 | typed-rest-client asks for `qs` 6.16.1 or later |
 | `docs-site/` | `css-select` 7.0.0 under `svgo` | svgo 4.1.0 asks for `css-select` 6, which asks for `domutils` 3. The fix is `domutils` 4.1.0, and `css-select` 7 accepts it | svgo asks for `css-select` 7 |
 | `docs-site/` | `css-what` 8.1.0 under `svgo` | svgo 4.1.0 asks for `css-what` 7, and the fix is 8.1.0 | svgo asks for `css-what` 8.1.0 or later |
