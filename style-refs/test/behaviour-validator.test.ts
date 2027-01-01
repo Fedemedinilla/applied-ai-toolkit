@@ -94,9 +94,9 @@ describe('the excerpt caps and the year, at the number the README states and one
 
   // The United States frees a work on 1 January, 95 full years after the one it was published in. The
   // cap in src/ moves by hand each January, so this holds that it never runs ahead of the law.
-  it('takes a work published in 1930 and never one whose 95 years have not passed', () => {
+  it('takes a work published in 1931 and never one whose 95 years have not passed', () => {
     const published = (year: number): RefsData => ({ ...empty, sources: [{ ...work, published: year }] });
-    expect(paths(published(1930))).toEqual([]);
+    expect(paths(published(1931))).toEqual([]);
     expect(paths(published(new Date().getUTCFullYear() - 95))).toEqual(['sources.json 0.published']);
   });
 
