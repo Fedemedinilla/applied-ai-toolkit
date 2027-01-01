@@ -47,7 +47,7 @@ npm run check                # tsc --noEmit, strict
 `validateRefs()` enforces them and `test/licensing.test.ts` breaks each one on purpose:
 
 - An excerpt comes only from a source marked `excerpts` and in the public domain in the United States. An open licence is not enough, and `unverified` is not free.
-- That source was published in 1930 or earlier (`US_FREE_THROUGH`, what the United States frees as of 2026-01-01; it moves one year each January), and an unknown year counts as not free. A Gutenberg excerpt comes from the ebook its source names. Any other excerpt URL, a Wikisource page above all, is the source's `url` or one of its `excerptUrls`. Otherwise an excerpt could pass another work's text under a cleared source.
+- That source was published in 1931 or earlier (`US_FREE_THROUGH`, what the United States frees as of 2027-01-01; it moves one year each January), and an unknown year counts as not free. A Gutenberg excerpt comes from the ebook its source names. Any other excerpt URL, a Wikisource page above all, is the source's `url` or one of its `excerptUrls`. Otherwise an excerpt could pass another work's text under a cleared source.
 - No excerpt of an Argentine author while the paid public domain of Decreto-ley 1224/58 is unresolved (design decision D12). Quiroga, Arlt, Mansilla and Sarmiento give principles in our own words; Arlt only for the casual register of WhatsApp.
 - A translation needs its translator and the year they died.
 - An excerpt has at most two sentences and 45 words (D11), its text comes from gutenberg.org or wikisource.org (or a subdomain, never a lookalike host) without what they add, and it never names Project Gutenberg, whose licence allows the text to travel only without that name.
@@ -56,7 +56,7 @@ npm run check                # tsc --noEmit, strict
 - A principle never cites a `link-only` or `excluded` source. Baroja, Azorín, Orwell's essay and the Strunk and White edition of 1959 are recorded as excluded.
 - Every legal status is REPORTADO and was not checked against each law. For 22 sources it comes from the public-domain research of 2026-11-15, and for the nine sources of [Writing for the reader](#writing-for-the-reader) from the checks of 2026-11-21.
 
-`test/behaviour-validator.test.ts` tries the caps at their number and one past it. It takes an excerpt of 45 words and refuses one of 46. It takes a work of 1930 and refuses one whose 95 years have not ended. A principle, an example or a channel guide that repeats an id is refused, and so is a misspelt field on any entry, since a lost `scope` would let a casual lesson into a formal prompt.
+`test/behaviour-validator.test.ts` tries the caps at their number and one past it. It takes an excerpt of 45 words and refuses one of 46. It takes a work of 1931 and refuses one whose 95 years have not ended. A principle, an example or a channel guide that repeats an id is refused, and so is a misspelt field on any entry, since a lost `scope` would let a casual lesson into a formal prompt.
 
 ## Decreto-ley 1224/58 (D12)
 
@@ -66,7 +66,7 @@ Argentina charges a fee for the use of works in the public domain (the "dominio 
 
 1. Add the work to `sources.json` with its status in each of `ar`, `us`, `eu` and `es`. A status taken from research is `REPORTADO`; a cell the research left unverified is `unverified`, never `public-domain`. A place that frees the work on a known day goes in `freeFrom`, with a status that is not free yet.
 2. Give its year of publication, or `null` when it is unverified, and the year its author died. A translation names its translator and the year they died. An Argentine author needs `paidPublicDomain`.
-3. Choose its use. `excerpts` needs `public-domain` in the United States and a year of 1930 or earlier, and a URL on gutenberg.org or wikisource.org. A source under an open licence needs its `attribution`.
+3. Choose its use. `excerpts` needs `public-domain` in the United States and a year of 1931 or earlier, and a URL on gutenberg.org or wikisource.org. A source under an open licence needs its `attribution`.
 4. For an excerpt, fetch the plain text outside the repository, check the excerpt is an exact substring after collapsing whitespace, and record the URL and the day it was fetched. A Wikisource variant of the source page (such as a manuscript copy) goes in the source's `excerptUrls`. Keep it to two sentences and 45 words, with what it teaches and what not to imitate.
 5. Run `npx vitest run style-refs prose-rewriter`.
 

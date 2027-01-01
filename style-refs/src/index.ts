@@ -57,10 +57,10 @@ export const EXCERPT_MAX_SENTENCES = 2;
 export const EXCERPT_MAX_WORDS = 45;
 
 /**
- * The last year of publication that is free in the United States: since 2026-01-01, what was published
- * in 1930 or earlier (design 4.8, after Duke CSPD). It moves one year each January; raise it then.
+ * The last year of publication that is free in the United States: since 2027-01-01, what was published
+ * in 1931 or earlier (design 4.8, after Duke CSPD). It moves one year each January; raise it then.
  */
-export const US_FREE_THROUGH = 1930;
+export const US_FREE_THROUGH = 1931;
 
 /** Excerpt text comes only from these hosts (and their subdomains), without what they add to it. */
 export const TEXT_HOSTS = ['gutenberg.org', 'wikisource.org'] as const;
