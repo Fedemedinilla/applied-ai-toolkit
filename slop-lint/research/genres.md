@@ -7,7 +7,7 @@ Each claim carries an evidence tag of the report, written as code so the linter 
 ## Sources
 
 - **The report.** The curated deep-research report behind the 52 rules (see [PROMPT.md](PROMPT.md)). It is not in this repository. Entries cite it by section and item.
-- **WhatsApp Help Center**, "How to format your messages", https://faq.whatsapp.com/539178204879377, read on 15 November 2026 `[NORMA]`.
+- **WhatsApp Help Center**, "How to format your messages", https://faq.whatsapp.com/539178204879377, read on 15 November 2026 and again on 2 January 2027 `[NORMA]`.
 - **Wikipedia**, "Wikipedia:Signs of AI writing", sections "Collaborative communication" and "Phrasal templates and placeholder text", https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing, read on 15 November 2026. The page publishes no method, so it counts as `[REPORTADO]`, as the report already treats it.
 - **The pages listed under "Second pass", below**, opened on 15 November 2026 for MAIL-04, SEG-01, SEG-02, WA-02 and channel length. Their quotes came through a summarizing fetch tool, so each one has to be checked against the live page before a rule cites it in code.
 
@@ -40,16 +40,16 @@ Each claim carries an evidence tag of the report, written as code so the linter 
 
 <!-- slop-lint-disable -->
 - **Copying the previous message.** The report sets a limit of 8 words copied in a row from the job posting (section 11, item 5, and ESP-03 in section 13.1). Applying the same limit to the previous message of a follow-up is our own extension `[SÍNTESIS]`.
-- **Empty follow-up formulas** such as "just following up", "circling back", "bumping this", "solo quería hacer un seguimiento" or "perdón por molestar". Neither the report nor the Wikipedia page lists them. The second pass found sources for some of them and against one (see SEG-01 below). They wait.
-- **A follow-up with no reference to the first message** (no date, subject or request). The second pass found sources that ask for context, the topic and the role, but none that asks for the date (see SEG-02 below). It waits.
+- **Empty follow-up formulas** such as "just following up", "circling back", "bumping this", "solo quería hacer un seguimiento" or "perdón por molestar". Neither the report nor the Wikipedia page lists them. The second and fourth passes found sources for some of them and against one. SEG-01 reports the sourced ones.
+- **A follow-up with no reference to the first message** (no date, subject or request). The second pass found sources that ask for context, the topic and the role, but none that asks for the date. SEG-02 reports one form of it, an earlier message mentioned and left unnamed (see the fourth pass).
 <!-- slop-lint-enable -->
 
 ### WhatsApp
 
-- **Official formatting.** The WhatsApp Help Center documents single asterisks for bold, underscores for italic, tildes for strikethrough and three backticks for monospace `[NORMA]`. It also documents a backtick on each side for inline code, a leading `*` or `-` for a bulleted list, `1.` for a numbered list and `>` for a quote, each followed by a space. It does not document double asterisks or `#` headings. So `**` and `#` are Markdown that WhatsApp shows as literal characters, which supports WA-01. A list with `-` or `1.` is valid WhatsApp formatting and must not be reported there.
+- **Official formatting.** The WhatsApp Help Center documents single asterisks for bold, underscores for italic, tildes for strikethrough and three backticks for monospace `[NORMA]`. It also documents a backtick on each side for inline code, a leading `*` or `-` for a bulleted list, `1.` for a numbered list and `>` for a quote, each followed by a space. It does not document double asterisks or `#` headings. So the marks of Markdown bold and headings are not WhatsApp formatting, and WA-01 reports them. A list with `-` or `1.` is valid WhatsApp formatting and must not be reported there.
 - **Emoji as bullets.** The report lists emoji used as bullets as a format sign (section 4.4) `[REPORTADO]`. That supports WA-03.
 - **Forced informality.** The report says that "che", an emoji or a joke added to sound human do not make a text human (section 11, item 6) `[SÍNTESIS]`. It is not a rule: the rewriter compares the rewritten text with the user's original.
-- **Email formulas in a chat** (a formal salutation, a formal closing, a signature of several lines). The second pass found only indirect support (see WA-02 below). It waits.
+- **Email formulas in a chat** (a formal salutation, a formal closing, a signature of several lines). The second pass found only indirect support, and the fourth found sources on both sides. WA-02 stays out.
 - **Written rioplatense register.** The report finds voseo the normal form of address in Argentina, recognized by the Academia Argentina de Letras `[NORMA/REPORTADO]`. Usted stays the formal form, and tuteo is out of place in a rioplatense text (section 7.3). That supports REG-01 with `variety`.
 
 ### Internal documents
@@ -84,11 +84,11 @@ No change. The 52 rules stay as they are, and the cover letter stays the default
 | MAIL-02 | email, follow-up | "Estimado/a" with a slash | report, section 11, item 3 | implemented in 0.2.0 |
 | MAIL-03 | email, follow-up | a generic subject on a `Subject:` or `Asunto:` line | report, section 11, item 8, which names one generic subject and no list; Tracker `[REPORTADO]` for the English "exciting opportunity" | implemented in 0.2.0, for that subject only; the English form added on 4 December 2026 |
 | MAIL-04 | email, follow-up, whatsapp | the opener "I hope this email/message finds you well" (also "Hope this finds you well", "I trust this email finds you well") and its Spanish calques ("Espero que este mensaje te encuentre bien", "Espero que te encuentres / se encuentre bien"), and the closers "please do not hesitate to contact", "at your earliest convenience", "I look forward to hearing from you" or "to your reply", "quedo atenta a tu(s) comentarios", "quedo a la espera de su respuesta", "quedo a disposición", "agradezco de antemano" | Opener: Wikipedia `[REPORTADO]`, checked on the live page on 17 November 2026; Grammarly and Emphasis `[CONSENSO]`, not rechecked. Closers and the Spanish calque: no published source; the live rewriter eval of 17 November 2026 `[SÍNTESIS]` | implemented in 0.2.0, at level 2 and severity low; "I wanted to reach out" stays out |
-| SEG-01 | follow-up | "just following up", "solo quería hacer un seguimiento", "perdón por molestar" | Grammarly and LanguageTool `[REPORTADO]` for "just following up"; Proton `[REPORTADO]` for "Perdón por molestar". Against: Grammarly accepts "circle back". None for "bumping this" or the Spanish "solo quería hacer un seguimiento" | waits; "circling back" stays out |
-| SEG-02 | follow-up | no concrete reference to the previous message | Grammarly and Proton `[REPORTADO]`, Denver and UGA career centers `[CONSENSO]`, for context, topic and role; none for a date | waits; a rule could ask for the topic or the role, not the date |
+| SEG-01 | follow-up | "just following up", "just checking in", "I just wanted to follow up", "just bumping this", "I wanted to bump this", "solo quería saber si viste mi correo", "te escribo para dar seguimiento", "hago seguimiento de mi propuesta", "retomo mi mensaje anterior", "perdón por molestar" | Grammarly, LanguageTool, Reply.io and Proton `[REPORTADO]`, read on the live pages; "solo quería hacer un seguimiento" is a variant of our own `[SÍNTESIS]`. Against: Grammarly accepts "circle back" | implemented on 2 January 2027, at level 2 and severity low; "circling back" stays out |
+| SEG-02 | follow-up | an earlier message mentioned ("my previous email") and left there, with no topic in the clause | Grammarly and Proton `[REPORTADO]`, read on the live pages, for context; none for a date | implemented on 2 January 2027, at level 2 and severity low; a follow-up that never mentions the earlier message is not reported |
 | SEG-03 | follow-up | more than 8 words in a row copied from the previous message | report, section 11, item 5 `[SÍNTESIS]` | implemented in 0.2.0, with the `previous` option |
-| WA-01 | whatsapp | `**` and `#` | WhatsApp Help Center `[NORMA]` | source verified on 15 November 2026; not implemented yet |
-| WA-02 | whatsapp | email formulas in a chat | one marketing blog on excess formality `[REPORTADO]`, indirect; WhatsApp Business templates do use "Estimado [nombre]" | waits; at most a low signal |
+| WA-01 | whatsapp | `**` and `#` | WhatsApp Help Center `[NORMA]`, read on the live page | implemented on 2 January 2027, at level 1 |
+| WA-02 | whatsapp | email formulas in a chat | for: a guide to business SMS and a blog on excess formality `[REPORTADO]`, neither about these formulas in WhatsApp; against: WhatsApp templates that use them | out: no source (see the fourth pass) |
 | WA-03 | whatsapp | emoji used as a bullet | report, section 4.4 `[REPORTADO]` | implemented in 0.2.0 |
 | MAIL-05 | email, follow-up, whatsapp | "take … to the next level", an inflated "digital presence", "exciting (new) opportunity", and the same phrases in Spanish | HubSpot, Fortune, Wikipedia and Tracker `[REPORTADO]` for English; none for Spanish, which is the English translated `[SÍNTESIS]` (see the third pass) | implemented on 4 December 2026, at level 2 and severity low |
 <!-- slop-lint-enable -->
@@ -143,6 +143,8 @@ Each entry gives the page, a quote under 30 words, and the tag. Only pages that 
 
 ### Still without a source
 
+As of 15 November 2026. The fourth pass, below, found a source for "bumping this" and for the Spanish formulas.
+
 <!-- slop-lint-disable -->
 - **MAIL-04 in Spanish, and its closers.** No page opened treats "Espero que este mensaje lo encuentre bien" as a sign of generated text or as a cliché, and none was opened for the closers. MAIL-04 reports them on the strength of the live rewriter eval of 17 November 2026 ([147 fictional cases](../../prose-rewriter/README.md#on-147-cases-d3)), where the register-fit judge named them as the line that decided a failure and no rule had reported them; that is our own measurement with a model as the judge, so they stay at severity low.
 - **WA-02.** Nothing solid on "Estimado", "Saludos cordiales" or a signature of several lines being out of place in WhatsApp. Search results showed WhatsApp Business templates that do use "Estimado [nombre]", so the rule would be a low signal, not an error.
@@ -179,6 +181,38 @@ The toolkit plan of 4 December 2026 listed four phrases slop-lint did not report
 - Emphasis, "Has ‘I hope you’re well’ had its day?", https://www.emphasis.co.uk/blog/has-i-hope-youre-well-had-its-day/, by Rob Ashton `[REPORTADO]`: "Personally, I'm on the fence about 'I hope you're well'. Yes, it's a cliché. Yet it's also a ritual – like asking 'How are you?'"
 - Neither page treats the greeting as a sign of generated text, and MAIL-04 already left it out as an ordinary greeting. It stays out. `test/stock-formulas.test.ts` checks that no rule reports it, in any genre.
 
+<!-- slop-lint-enable -->
+
+## Fourth pass, 2 January 2027
+
+SEG-01, SEG-02, WA-01 and WA-02 again, for the toolkit plan. Each page under a rule that entered was read on the live page, without a summarizing tool, and each quote is copied from it.
+
+<!-- slop-lint-disable -->
+### WA-01, Markdown in WhatsApp
+
+- WhatsApp Help Center, "How to format your messages", https://faq.whatsapp.com/539178204879377 `[NORMA]`, in English and in Spanish: "To bold your message, place an asterisk on both sides of the text", "To add a bulleted list to your message, place an asterisk or hyphen and a space before each word or sentence". Its sections are italic, bold, strikethrough, monospace, bulleted list, numbered list, quote and inline code. None is a heading, and none uses two asterisks.
+- The page does not say what happens to a mark it leaves out. That the reader sees the extra asterisks or the hash is our reading of it `[SÍNTESIS]`; it was not tried on a phone.
+
+### SEG-01, empty follow-up openers
+
+- Grammarly, "How to Write a Follow-Up Email", https://www.grammarly.com/blog/emailing/follow-up-email/, updated 7 May 2026 `[REPORTADO]`: "Avoid phrases like “Just following up,” which don’t add new information or give the reader a reason to continue." On "bumping": "overly casual language like “Hey, just bumping this!” can feel unprofessional in some contexts." It offers "I wanted to circle back on the timeline we discussed" as a replacement, so "circling back" stays out.
+- Grammarly, "Just Checking In", https://www.grammarly.com/blog/business-writing/just-checking-in/ `[REPORTADO]`: the phrase "doesn’t provide context for the email". The page also says "it may be fine to send" one.
+- LanguageTool, https://languagetool.org/insights/post/word-choice-i-just-wanted-to-follow-up/, modified 12 March 2026 `[REPORTADO]`, on "I just wanted to follow up (or its variations like I’m just following up)": "it doesn’t explicitly state what you’re asking for or seeking."
+- Reply.io, "Correo de seguimiento", https://reply.io/es/blog/correo-de-seguimiento/, modified 7 October 2026 `[REPORTADO]`. A table of empty formulas ("Fórmula vacía") holds «Solo quería saber si viste mi correo», «Te escribo para dar seguimiento», «Retomo mi mensaje anterior», «¿Alguna novedad?» and «Hago seguimiento de mi propuesta». Of the first it says: "no es la cortesía: es que no dice nada. La frase existe para justificar el envío, no para dar un motivo a quien lee." The rule leaves «¿Alguna novedad?» out, since it is also a plain question.
+- Proton, https://proton.me/es-419/business/blog/follow-up-email, published 15 October 2026 `[REPORTADO]`. It asks how to follow up "sin disculparse demasiado («Perdón por molestar, solo quería consultar…»)".
+- All four are vendors of writing, mail or sales tools, none gives a figure, and none is about generated text.
+
+### SEG-02, an earlier message left unnamed
+
+- Grammarly, the same page `[REPORTADO]`: "The opening line should quickly remind the recipient what you’re referring to and why you’re reaching out."
+- Proton, the same page, on reminders `[REPORTADO]`: "Responda en un hilo existente o dé algo de contexto en una o dos frases".
+- Neither gives a test for "context". The rule reports the case a pattern can tell: the sentence follows up on "my previous email" and ends there.
+
+### WA-02, email formulas in a chat, left out
+
+- Textmagic, "The ultimate guide to business texting etiquette", https://www.textmagic.com/blog/ultimate-guide-to-business-texting-etiquette/, modified 21 December 2026, read on the live page: "You also don’t need email-style greetings and sign-offs like “Dear” or “Best regards.” They use up characters for no reason." It is about SMS, where a second part costs money. WhatsApp allows 4,096 characters in a message, so the reason does not carry over.
+- Four searches, two in English and two in Spanish, looked for a page on "Dear", "Best regards", "Estimado", "Saludos cordiales" or a signature in WhatsApp. They showed templates for WhatsApp that use "Dear [Name]" and a sign-off (dunefox.io) and "Estimado/a" with "Saludos cordiales" (wando.online), and a guide against "Dear Sir/Madam", for the sake of the first name. Only the search results were read, not those pages. No page from Fundéu or the RAE came up.
+- So the one page that names the formulas is about another channel, and the WhatsApp pages disagree. The rule stays out.
 <!-- slop-lint-enable -->
 
 ## What this note did not cover

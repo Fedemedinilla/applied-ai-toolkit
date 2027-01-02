@@ -172,7 +172,7 @@ export const GENRE_PROFILES: Readonly<Record<Genre, GenreProfile>> = {
     // Quoting the earlier message is what a follow-up is for, so process narration is off.
     rules: { ...NOT_A_LETTER, 'EST-09': 'off', 'EST-11': 'off' },
     splits: { 'FMT-01': FMT_01_IN_A_MAIL },
-    adds: [...MAIL_RULES, ruleById('SEG-03')],
+    adds: [...MAIL_RULES, ruleById('SEG-01'), ruleById('SEG-02'), ruleById('SEG-03')],
     tier2Budget: COVER_LETTER.tier2Budget,
     thresholds: COVER_LETTER.thresholds,
     experimental: false,
@@ -189,7 +189,7 @@ export const GENRE_PROFILES: Readonly<Record<Genre, GenreProfile>> = {
       'RET-01': 'off',
       'EST-09': { severity: 'low' },
       'EST-11': 'off',
-      // FMT-01 and FMT-02 are off as findings; WA-03 reports emoji used as bullets; WA-01 (`**` and `#`) is not implemented yet.
+      // FMT-01 and FMT-02 are off as findings; WA-01 reports the Markdown WhatsApp does not format (`**` and `#`), and WA-03 emoji used as bullets.
       'FMT-01': 'off',
       'FMT-02': 'off',
       'ORT-02': 'off',
@@ -207,7 +207,7 @@ export const GENRE_PROFILES: Readonly<Record<Genre, GenreProfile>> = {
       // REG-01 keeps its default severity, high: a voseo and tuteo mix is flagged without voiding the message.
     },
     // A mail's stock formula, or a sales slogan, is further out of place in a chat.
-    adds: [ruleById('MAIL-04'), ruleById('MAIL-05'), ruleById('WA-03')],
+    adds: [ruleById('MAIL-04'), ruleById('MAIL-05'), ruleById('WA-01'), ruleById('WA-03')],
     tier2Budget: COVER_LETTER.tier2Budget,
     thresholds: { ...COVER_LETTER.thresholds, openingMarksFollowText: true },
     experimental: true,
