@@ -280,12 +280,17 @@
         {
           "text": "Solo quería hacer un seguimiento de mi mensaje anterior.",
           "slop": true,
-          "rules": []
+          "rules": [
+            "SEG-01",
+            "SEG-02"
+          ]
         },
         {
           "text": "Perdón por molestar, sé que estás con mil cosas.",
           "slop": true,
-          "rules": []
+          "rules": [
+            "SEG-01"
+          ]
         },
         {
           "text": "No dudes en escribirme si tenés alguna consulta.",
@@ -368,7 +373,9 @@
         {
           "text": "Retomo mi mensaje anterior para reiterar mi interés.",
           "slop": true,
-          "rules": []
+          "rules": [
+            "SEG-01"
+          ]
         },
         {
           "text": "Es importante destacar que me encantaría tener la oportunidad de colaborar con ustedes.",
@@ -381,7 +388,9 @@
         {
           "text": "Agradezco de antemano su tiempo y consideración.",
           "slop": true,
-          "rules": ["MAIL-04"]
+          "rules": [
+            "MAIL-04"
+          ]
         },
         {
           "text": "Atentamente,",

@@ -159,7 +159,9 @@
         {
           "text": "Please find attached the **commercial proposal** for your consideration.",
           "slop": true,
-          "rules": []
+          "rules": [
+            "WA-01"
+          ]
         },
         {
           "text": "Kind regards,",

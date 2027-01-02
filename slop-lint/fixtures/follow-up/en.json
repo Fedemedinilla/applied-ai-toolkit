@@ -278,17 +278,24 @@
         {
           "text": "Just following up on my previous email.",
           "slop": true,
-          "rules": []
+          "rules": [
+            "SEG-01",
+            "SEG-02"
+          ]
         },
         {
           "text": "I know you are busy, so I wanted to bump this to the top of your inbox.",
           "slop": true,
-          "rules": []
+          "rules": [
+            "SEG-01"
+          ]
         },
         {
           "text": "Please don’t hesitate to reach out if you have any questions.",
           "slop": true,
-          "rules": ["MAIL-04"]
+          "rules": [
+            "MAIL-04"
+          ]
         },
         {
           "text": "Thank you for your time and consideration.",

@@ -160,7 +160,8 @@
           "text": "Por medio de la presente le envío la **propuesta comercial** para su consideración.",
           "slop": true,
           "rules": [
-            "LEX-01"
+            "LEX-01",
+            "WA-01"
           ]
         },
         {

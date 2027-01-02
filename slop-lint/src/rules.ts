@@ -1518,7 +1518,109 @@ const mail: Rule[] = [
   },
 ];
 
+/** SEG-01: "check in" on someone, not at a hotel, for a flight or of a file. */
+const CHECK_IN_REST = String.raw`(?= (?:on|about|with|to see)${E}|[ \t]*(?:[.,!?…\n]|$))`;
+/** SEG-01: the verbs of having seen a message, in "solo quería saber si ...". */
+const SEEN_ES = String.raw`(?:viste|vio|hab[ií]as? visto|has? visto|pudiste ver|pudo ver)`;
+const MESSAGE_ES = '(?:mensaje|correo|mail|e-?mail)';
+
+/**
+ * SEG-02: how a follow-up gets to the earlier message, from the start of a clause: "I am following up on",
+ * "te escribo por". Only these few words may come between, so "I am writing this and deleting my last
+ * message" is not read, and neither is a sentence that has said something else first.
+ */
+const CLAUSE_START = String.raw`(?:^|[.!?…,:\n])\s{0,3}`;
+const FOLLOWS_UP_EN = String.raw`${CLAUSE_START}(?:(?:I|I['’]m|am|we|we['’]re|are|just|wanted|to) ){0,5}(?:(?:follow(?:ing)?[ -]up|circl(?:e|ing) back|check(?:ing)? in|writing|reaching out)(?: again)? (?:on|about|regarding|to)|bump(?:ing)?) `;
+const FOLLOWS_UP_ES = String.raw`${CLAUSE_START}(?:(?:te|les?|s[oó]lo|quer[ií]a|(?:hacer|dar)(?:te|les?)?|hago|un|para|escribo|en) ){0,7}(?:seguimiento (?:de|a)|escribo (?:de nuevo )?(?:por|sobre)|retomo) `;
+/** SEG-02: the end of a sentence, a paragraph or the text. One line break alone may be a wrapped line that goes on. */
+const SENTENCE_END = String.raw`(?=[ \t]*(?:[.!?…]|\r?\n[ \t]*\r?\n)|\s*$)`;
+
 const followUp: Rule[] = [
+  {
+    kind: 'pattern',
+    id: 'SEG-01',
+    name: 'Empty follow-up opener',
+    lang: 'both',
+    level: 2,
+    severity: 'low',
+    patterns: {
+      en: wordList([
+        // Not after a past "be": "I was just following up a lead" tells what happened.
+        String.raw`(?<!\b(?:was|were|been) )just (?:following up|bumping this|checking in${CHECK_IN_REST})`,
+        String.raw`(?:I )?just wanted to (?:follow up|check in${CHECK_IN_REST})`,
+        '(?:I )?(?:just )?wanted to bump this',
+      ]),
+      es: wordList([
+        String.raw`s[oó]lo quer[ií]a saber si (?:ya )?(?:l[oa] ${SEEN_ES}|${SEEN_ES}(?:l[oa]| (?:mi|el|este) ${MESSAGE_ES}))`,
+        's[oó]lo quer[ií]a (?:hacer|dar)(?:te|le|les)? (?:un )?seguimiento',
+        '(?:te|le|les) escribo para (?:hacer|dar)(?:te|le|les)? (?:un )?seguimiento',
+        `hago (?:un )?seguimiento de mi (?:propuesta|${MESSAGE_ES})`,
+        `retomo mi ${MESSAGE_ES} anterior`,
+        'perd[oó]n por molestar(?:te|lo|la|los|las)?',
+      ]),
+    },
+    flags: 'giu',
+    quoteExempt: true,
+    message: 'Empty follow-up opener. It says that you are writing again, not why.',
+    suggestion: 'Open with what the message was about and what is new, or with the question you need answered.',
+    source: {
+      evidence: ['REPORTADO', 'SÍNTESIS'],
+      ref:
+        'Read on the live pages on 2 January 2027. English: Grammarly, "How to Write a Follow-Up Email" (grammarly.com/blog/emailing/follow-up-email: ' +
+        '"Avoid phrases like “Just following up,” which don’t add new information or give the reader a reason to continue") and "Just Checking In"; ' +
+        'LanguageTool on "I just wanted to follow up". Spanish: Reply.io, "Correo de seguimiento" (reply.io/es/blog/correo-de-seguimiento), whose table of ' +
+        'empty formulas holds "Solo quería saber si viste mi correo", "Te escribo para dar seguimiento", "Retomo mi mensaje anterior" and "Hago seguimiento de ' +
+        'mi propuesta"; Proton on "Perdón por molestar"',
+      section: '11',
+    },
+    deviation:
+      'Every source is the blog of a writing, mail or sales tool, and none is about generated text, so the rule is level 2 at severity low, like MAIL-04. ' +
+      '"Solo quería hacer un seguimiento" is in no source: it is Reply.io\'s "Te escribo para dar seguimiento" with the opening of its first formula ' +
+      '(SÍNTESIS). "Circling back" is left out, since Grammarly offers "I wanted to circle back on the timeline we discussed" as the fix, and so is ' +
+      'Reply.io\'s "¿Alguna novedad?", which is also a plain question. "Solo quería saber si" counts only before a verb of having seen the message, ' +
+      'because "solo quería saber si el jueves te queda bien" asks something. Grammarly\'s "just bumping this" also counts as "I wanted to bump this".',
+    falsePositives: 'A short nudge between people who write every day, and an opener that goes on to name the topic ("Just following up on the March quote").',
+    examples: [
+      { lang: 'en', fire: 'Just following up on our conversation.', pass: 'Following up on our call, I kept thinking about the season.' },
+      { lang: 'en', fire: 'I just wanted to check in.', pass: 'I wanted to circle back on the timeline we discussed.' },
+      { lang: 'es', fire: 'Solo quería saber si viste mi correo.', pass: 'Solo quería saber si el jueves te queda bien.' },
+      { lang: 'es', fire: 'Te escribo para dar seguimiento.', pass: 'Te escribo por el presupuesto del martes.' },
+      { lang: 'es', fire: 'Perdón por molestar.', pass: 'Perdón por la demora.' },
+    ],
+  },
+  {
+    kind: 'pattern',
+    id: 'SEG-02',
+    name: 'Follow-up that does not say what the earlier message was about',
+    lang: 'both',
+    level: 2,
+    severity: 'low',
+    patterns: {
+      en: String.raw`(?<=${FOLLOWS_UP_EN})(?:my|our) (?:previous|last|earlier) (?:e-?mail|mail|message|note)${SENTENCE_END}`,
+      es: String.raw`(?<=${FOLLOWS_UP_ES})mi (?:(?:${MESSAGE_ES}|nota) anterior|[uú]ltim[oa] (?:${MESSAGE_ES}|nota))${SENTENCE_END}`,
+    },
+    flags: 'giu',
+    quoteExempt: true,
+    message: 'The follow-up points at an earlier message and does not say what it was about. The reader has to go and look for it.',
+    suggestion: 'Name the topic, the date or the request: "the quote for the site", "my mail of 3 March".',
+    source: {
+      evidence: ['REPORTADO'],
+      ref:
+        'Read on the live pages on 2 January 2027: Grammarly, "How to Write a Follow-Up Email" (grammarly.com/blog/emailing/follow-up-email: "The opening line ' +
+        'should quickly remind the recipient what you’re referring to and why you’re reaching out"); Proton, on reminders ' +
+        '(proton.me/es-419/business/blog/follow-up-email: "Responda en un hilo existente o dé algo de contexto en una o dos frases")',
+      section: '11',
+    },
+    deviation:
+      'The sources ask for context and give no test. This rule reports one form of the gap: a sentence that follows up on "my previous email" and ends ' +
+      'there. The greeting may share the line ("Hi Dana, following up on my previous email."). A follow-up that never mentions the earlier message is not reported, because a topic named in other ' +
+      'words cannot be told from a missing one by pattern.',
+    falsePositives: 'A reply in the same thread, where the earlier message is right below, and a topic that comes in another sentence or clause.',
+    examples: [
+      { lang: 'en', fire: 'I am following up on my previous email.', pass: 'I am following up on my previous email about the stock dashboard.' },
+      { lang: 'es', fire: 'Te escribo por mi mensaje anterior.', pass: 'Te escribo por mi mensaje anterior sobre el tablero.' },
+    ],
+  },
   {
     kind: 'structural',
     id: 'SEG-03',
@@ -1552,7 +1654,43 @@ const followUp: Rule[] = [
   },
 ];
 
+/**
+ * WA-01: Markdown bold and headings. Bold holds text with no space at its edges, so a masked card number
+ * ("**** **** 4521") and a power ("2 ** 3") are not bold, and it is not read right inside backticks, which
+ * WhatsApp shows as code. One hash is a heading only before a capital, an emoji or a mark, because before a
+ * digit, a lowercase word or "De" it is a number sign ("# 4521", "# pedido 4521", "# De pedido").
+ */
+const WHATSAPP_MARKDOWN = String.raw`(?<![\p{L}\p{N}*\x60])\*{2,3}(?=[^\s*])[^*\n]*(?<=[^\s*])\*{2,3}(?![*\x60])|^#[ \t]+(?=[\p{Lu}\p{Extended_Pictographic}¿¡*])(?!Del?[ \t])|^#{2,6}[ \t]+(?=\S)`;
+
 const whatsapp: Rule[] = [
+  {
+    kind: 'pattern',
+    id: 'WA-01',
+    name: 'Markdown that WhatsApp does not format',
+    lang: 'both',
+    level: 1,
+    severity: 'high',
+    patterns: { en: WHATSAPP_MARKDOWN, es: WHATSAPP_MARKDOWN },
+    flags: 'gmu',
+    message: 'Markdown that WhatsApp does not format. The reader sees the extra asterisks or the hashes.',
+    suggestion: 'Use one asterisk on each side for bold (*text*), and write a heading as a plain line.',
+    source: {
+      evidence: ['NORMA'],
+      ref:
+        'WhatsApp Help Center, "How to format your messages" (faq.whatsapp.com/539178204879377), read on 2 January 2027: "To bold your message, place an ' +
+        'asterisk on both sides of the text". It documents italic, bold, strikethrough, monospace, bulleted and numbered lists, quotes and inline code, and no heading',
+      section: '4.4',
+    },
+    deviation:
+      'The page lists what WhatsApp formats; that double asterisks and hashes stay on screen follows from their not being on it. The rule takes the place of FMT-01, ' +
+      'at the same level, without what WhatsApp does format: a list with "-", "*" or "1." passes. "__text__" passes too, since the design named only these ' +
+      'two marks. One hash before a digit, a lowercase word or "De" passes, because "# 4521" and "# de pedido" are order numbers, and so does what sits right inside backticks.',
+    falsePositives: 'Code in a block of three backticks over several lines, where a mark is there on purpose.',
+    examples: [
+      { lang: 'en', fire: 'Here is the **March quote**', pass: 'Here is the *March quote*' },
+      { lang: 'es', fire: '# Presupuesto de marzo', pass: '# 4521 es el pedido' },
+    ],
+  },
   {
     kind: 'structural',
     id: 'WA-03',
